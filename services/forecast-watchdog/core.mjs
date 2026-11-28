@@ -28,7 +28,9 @@ export function reserveDecision(previous,now){
  return {allowed:true,attempts:[...attempts,now]};
 }
 async function json(fetcher,url,init,code){
- let response;try{response=await fetcher(url,{...init,redirect:'error',signal:AbortSignal.timeout(12000)});}catch(_){throw Error(code+'_transport');}
+ let response;try{response=await fetcher(url,{...init,redirect:'manual',signal:AbortSignal.timeout(12000)});}catch(_){throw Error(code+'_transport');}
+ // Workers do not implement redirect:error. Manual mode never follows redirects.
+ if(response.status>=300&&response.status<400)throw Error(code+'_redirect');
  if(!response.ok)throw Error(code+'_http_'+response.status);
  try{return await response.json();}catch(_){throw Error(code+'_json');}
 }
@@ -68,7 +70,7 @@ export async function tick({mode,token,fetcher=fetch,clock=Date.now,reserve}){
   const slot=await reserve(clock());
   if(!slot.allowed)return {status:slot.reason,...health};
   let response;
-  try{response=await fetcher(API+WORKFLOW+'/dispatches',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({ref:'main'}),redirect:'error',signal:AbortSignal.timeout(12000)});}catch(_){return {status:'dispatch_uncertain',...health};}
+  try{response=await fetcher(API+WORKFLOW+'/dispatches',{method:'POST',headers:{...headers,'Content-Type':'application/json'},body:JSON.stringify({ref:'main'}),redirect:'manual',signal:AbortSignal.timeout(12000)});}catch(_){return {status:'dispatch_uncertain',...health};}
   if(response.status===204)return {status:'dispatched',...health};
   if(response.status===200){
    let id=null;try{const r=await response.json();if(Number.isSafeInteger(r.workflow_run_id))id=r.workflow_run_id;}catch(_){}
@@ -77,7 +79,7 @@ export async function tick({mode,token,fetcher=fetch,clock=Date.now,reserve}){
   return {status:'dispatch_rejected',http_status:response.status,...health};
  }catch(e){
   // Never emit upstream bodies, tokens, exception stacks, or arbitrary strings.
-  const code=typeof e?.message==='string'&&/^(?:manifest_(?:schema|clock|expiry|transport|json|http_\d{3})|github_(?:transport|json|http_\d{3}|runs_schema|run_clock)|state_invalid)$/.test(e.message)?e.message:'internal_error';
+  const code=typeof e?.message==='string'&&/^(?:manifest_(?:schema|clock|expiry|transport|redirect|json|http_\d{3})|github_(?:transport|redirect|json|http_\d{3}|runs_schema|run_clock)|state_invalid)$/.test(e.message)?e.message:'internal_error';
   return {status:'check_failed',reason:code};
  }
 }
