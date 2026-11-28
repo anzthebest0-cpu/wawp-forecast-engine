@@ -10,13 +10,14 @@ function fixture({m=manifest(),mode='active',busy=null,recent=null,post=200,mani
  const calls=[];let attempts=previous;
  const fetcher=async(url,opts={})=>{
   const u=new URL(url);calls.push({url,opts});
+  assert.equal(opts.redirect,'manual');
   if(u.hostname==='anzthebest0-cpu.github.io'){
    assert.equal(opts.headers.Authorization,undefined);
    return Response.json(m,{status:manifestStatus});
   }
   assert.equal(u.hostname,'api.github.com');
   assert.equal(opts.headers.Authorization,'Bearer '+token);
-  assert.equal(opts.redirect,'error');
+  assert.equal(opts.redirect,'manual');
   if(u.pathname.endsWith('/dispatches')){
    assert.equal(u.pathname.endsWith('/'+WORKFLOW+'/dispatches'),true);
    assert.deepEqual(JSON.parse(opts.body),{ref:'main'});
@@ -98,4 +99,11 @@ test('no public HTTP endpoint; guard accepts internal POST only',async()=>{
  const guard=new DispatchGuard({},{});
  assert.equal((await guard.fetch(new Request('https://watchdog.internal/tick'))).status,404);
  assert.equal((await guard.fetch(new Request('https://watchdog.internal/other',{method:'POST'}))).status,404);
+});
+
+test('redirects are rejected without following or forwarding credentials',async()=>{
+ for(const opts of [{manifestStatus:302},{githubStatus:301}]){
+  const f=fixture(opts);const r=await f.run();assert.equal(r.status,'check_failed');assert.match(r.reason,/_redirect$/);assert.equal(f.posts(),0);
+ }
+ const f=fixture({post:307});assert.equal((await f.run()).status,'dispatch_rejected');assert.equal(f.posts(),1);
 });
