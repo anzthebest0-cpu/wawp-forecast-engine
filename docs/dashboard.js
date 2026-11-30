@@ -1110,72 +1110,34 @@ function renderEventWindowVerification(lbMetrics) {
 }
 
 function setupPersistency(persData) {
-    const coverage=document.getElementById('archive-coverage');
-    if(coverage){const times=(Array.isArray(persData)?persData:[]).map(r=>Date.parse(String(r?.Datetime||'').replace(' ','T')+'Z')).filter(Number.isFinite).sort((a,b)=>a-b);const unique=[...new Set(times)];coverage.textContent=unique.length?unique.length+' distinct archived hourly timestamps · '+TitanPreview.label(unique[0],'UTC')+' to '+TitanPreview.label(unique.at(-1),'UTC')+' · '+Math.max(0,Math.floor((unique.at(-1)-unique[0])/3600000)+1-unique.length)+' unrepresented hours within span. Not live.':'No valid archived timestamps available.';}
-    if(!persData || persData.length === 0) {
-        document.getElementById('persistency-temp-chart').innerText = 'No historical observation data found.';
-        document.getElementById('persistency-rain-chart').innerText = 'No historical observation data found.';
-        document.getElementById('persistency-pressure-chart').innerText = 'No historical observation data found.';
-        return;
-    }
-    
-    const times = persData.map(d => new Date(d.Datetime.replace(' ', 'T') + 'Z').getTime());
-    const temp = persData.map(d => d.temperature);
-    const dew = persData.map(d => d.dewpoint);
-    const rain = persData.map(d => d.rain_1h);
-    const wind = persData.map(d => d.wind_speed);
-    const pressure = persData.map(d => d.pressure);
-
-    // Temp/Dew Chart
-    const tempOptions = {
-        series: [
-            { name: 'Temperature (°C)', data: temp },
-            { name: 'Dewpoint (°C)', data: dew }
-        ],
-        chart: { type: 'area', height: 300, background: 'transparent', toolbar: { show: false } },
-        stroke: { width: 2, curve: 'smooth' },
-        fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.7, opacityTo: 0.1 } },
-        colors: ['#ef4444', '#3b82f6'],
-        dataLabels: { enabled: false },
-        xaxis: { type: 'datetime', categories: times, labels: { style: { colors: '#94a3b8' } } },
-        yaxis: { labels: { style: { colors: '#94a3b8' } } },
-        theme: { mode: 'dark' }
-    };
-    document.getElementById('persistency-temp-chart').innerHTML = '';
-    new ApexCharts(document.getElementById('persistency-temp-chart'), tempOptions).render();
-
-    // Rain/Wind Chart
-    const rainOptions = {
-        series: [
-            { name: 'Rainfall (mm)', type: 'bar', data: rain },
-            { name: 'Wind Speed (kt)', type: 'line', data: wind }
-        ],
-        chart: { height: 300, background: 'transparent', toolbar: { show: false } },
-        colors: ['#0ea5e9', '#10b981'],
-        dataLabels: { enabled: false },
-        stroke: { curve: 'smooth', width: [0, 2] },
-        xaxis: { type: 'datetime', categories: times, labels: { style: { colors: '#94a3b8' } } },
-        yaxis: [
-            { title: { text: 'Rain (mm)' }, labels: { style: { colors: '#0ea5e9' } } },
-            { opposite: true, title: { text: 'Wind (kt)' }, labels: { style: { colors: '#10b981' } } }
-        ],
-        theme: { mode: 'dark' }
-    };
-    document.getElementById('persistency-rain-chart').innerHTML = '';
-    new ApexCharts(document.getElementById('persistency-rain-chart'), rainOptions).render();
-
-    const pressureOptions = {
-        series: [{ name: 'Pressure (hPa)', data: pressure }],
-        chart: { type: 'line', height: 260, background: 'transparent', toolbar: { show: false } },
-        stroke: { width: 2, curve: 'smooth' },
-        colors: ['#8b5cf6'],
-        dataLabels: { enabled: false },
-        xaxis: { type: 'datetime', categories: times, labels: { style: { colors: '#94a3b8' } } },
-        yaxis: { title: { text: 'Pressure (hPa)' }, labels: { style: { colors: '#8b5cf6' } } },
-        theme: { mode: 'dark' }
-    };
-    document.getElementById('persistency-pressure-chart').innerHTML = '';
-    new ApexCharts(document.getElementById('persistency-pressure-chart'), pressureOptions).render();
+ const groups=new Map();
+ for(const r of Array.isArray(persData)?persData:[]){
+  const t=Date.parse(String(r?.Datetime||'').replace(' ','T')+'Z');if(!Number.isFinite(t))continue;
+  if(!groups.has(t))groups.set(t,[]);groups.get(t).push(r);
+ }
+ const times=[...groups.keys()].sort((a,b)=>a-b),coverage=document.getElementById('archive-coverage');
+ if(coverage)coverage.textContent=times.length?times.length+' distinct archived hourly timestamps · '+TitanPreview.label(times[0],'UTC')+' to '+TitanPreview.label(times.at(-1),'UTC')+' · '+Math.max(0,Math.floor((times.at(-1)-times[0])/3600000)+1-times.length)+' unrepresented hours within span. Not live.':'No valid archived timestamps available.';
+ const seriesFor=key=>{
+  const result=[];let prev=null;
+  for(const t of times){
+   if(prev!==null&&t-prev>3600000)result.push([prev+3600000,null]);
+   const values=groups.get(t).map(r=>TitanPreview.numeric(r[key]));
+   result.push([t,values.every(v=>v===values[0])?values[0]:null]);prev=t;
+  }
+  return result;
+ };
+ const bounds=times.length?{min:times[0],max:Math.max(times.at(-1),times[0]+3600000)}:{};
+ const draw=(id,title,fields,type)=>{
+  const root=document.getElementById(id);if(!root)return;root.replaceChildren();
+  const series=fields.map(([name,key])=>({name,data:seriesFor(key)}));
+  if(!series.some(s=>s.data.some(p=>p[1]!==null))){root.textContent='No valid '+title.toLowerCase()+' values in this archive.';return;}
+  const chart=new ApexCharts(root,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'archive-'+id,type,height:190,animations:{enabled:false}},title:{text:title},series,colors:fields.map(f=>f[2]),stroke:{curve:'straight',width:type==='bar'?0:2},dataLabels:{enabled:false},xaxis:{type:'datetime',...bounds,labels:{datetimeUTC:true,formatter:(_v,t)=>TitanPreview.label(t,'UTC',true)},title:{text:'Archived observation time · UTC'}},tooltip:{...TITAN_BASE.tooltip,x:{formatter:t=>TitanPreview.label(t,'UTC')}},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'}}});
+  chart.render().catch(e=>{root.textContent='Archive chart unavailable; no continuous coverage inferred.';console.error(e);});
+ };
+ draw('persistency-temp-chart','Temperature / dewpoint (°C)',[['Temperature','temperature','#d55e00'],['Dewpoint','dewpoint','#0072b2']],'line');
+ draw('persistency-rain-chart','Hourly rain (mm)',[['Rain','rain_1h','#0072b2']],'bar');
+ draw('persistency-wind-chart','Wind speed (kt)',[['Wind','wind_speed','#009e73']],'line');
+ draw('persistency-pressure-chart','Pressure (hPa)',[['Pressure','pressure','#8c6bb1']],'line');
 }
 
 function setupClimatology(clim, valid_start_str) {
