@@ -1478,3 +1478,5 @@ body:not(.point-active) .preview-controls{display:none;}
  #terminal-prev,#terminal-next,#terminal-map,#terminal-time,#unified-now,#unified-history-refresh,#unified-history-hours,.workspace-subnav button{min-height:44px;}
  #terminal-slider,#unified-time-slider{min-height:44px;}
 }
+
+#unified-secondary{margin-top:8px;border:1px solid var(--border-glass);border-radius:6px;padding:8px;}#unified-secondary summary{cursor:pointer;font-size:.85rem;font-weight:600;min-height:32px;}#unified-secondary .unified-track{margin-top:6px;}
