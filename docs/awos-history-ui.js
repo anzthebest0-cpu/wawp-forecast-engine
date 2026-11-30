@@ -240,6 +240,7 @@ function setup(){
  el('unified-now')?.addEventListener('click',()=>selectUnifiedTime(unifiedState?.rows.at(-1)?.at??Date.now()));
  el('unified-time-slider')?.addEventListener('input',e=>{if(unifiedState)selectUnifiedTime(unifiedState.start+Number(e.target.value)*60000);});
  window.addEventListener('resize',()=>renderMeteogram());
+ window.addEventListener('titan-preview-settings',()=>{if(data)paint();renderMeteogram(true);});
  el('awos-history-refresh').addEventListener('click',()=>{stop();refresh();});
  document.addEventListener('visibilitychange',schedule);
  const watch=new MutationObserver(schedule);for(const id of ['tab-intel','tab-observations','tab-meteogram']){const p=el(id);if(p)watch.observe(p,{attributes:true,attributeFilter:['class']});}
