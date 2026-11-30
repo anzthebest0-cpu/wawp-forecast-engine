@@ -57,6 +57,7 @@ async function checkImage(frame){
    const frame=p.frameLocator("#spatial-viewer");
    await frame.locator("#product option").first().waitFor({state:"attached"});
    assert.equal(await frame.locator("#product option").count(),25);
+   if(!(await frame.locator("#control-rail").isVisible()))await frame.locator("#map-expand").click();
    await frame.locator("#product").selectOption("wind850");
    await frame.locator("#map-heading").waitFor();
    assert(await frame.locator("html").evaluate(x=>x.scrollWidth<=x.clientWidth+1),"Embedded horizontal overflow");
