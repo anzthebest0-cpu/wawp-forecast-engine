@@ -667,7 +667,7 @@ function switchTab(tabId) {
     loadReferenceWorkspace(tabId);
     if(typeof loadWorkflowReadiness==='function'&&['tab-health','tab-verify'].includes(tabId))loadWorkflowReadiness();
     if(window.location.hash !== '#'+tabId) window.history.replaceState(null,'','#'+tabId);
-    setTimeout(()=>window.dispatchEvent(new Event('resize')),0);
+    requestAnimationFrame(()=>{if(typeof resizeVisiblePointCharts==='function')resizeVisiblePointCharts();updateTerminalCrosshairs();});
 
     if(tabId==='tab-observations'||tabId==='tab-regional') {document.querySelector('.content').scrollTop=0;}
     if(tabId==='tab-regional') setupRegionalCharts();
@@ -687,7 +687,7 @@ function switchTab(tabId) {
     }
     if (tabId === 'tab-weighter') {
         if (weightDriftChart) {
-            setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
+            requestAnimationFrame(()=>{const mount=document.getElementById('weight-drift-chart');if(mount?.clientWidth>0)weightDriftChart.updateOptions({chart:{width:mount.clientWidth}},false,false,false).catch(console.error);});
         }
     }
 }
@@ -772,7 +772,7 @@ function setupSpreadCharts(modelsData, timeLabels) {
         el.append(note);
         const mount=document.createElement('div');el.append(mount);
         const chart=new ApexCharts(mount,{
-            ...TITAN_BASE,chart:{...TITAN_BASE.chart,id:id+'-distribution',type:'line',height:280,animations:{enabled:false}},
+            ...TITAN_BASE,chart:{...TITAN_BASE.chart,id:id+'-distribution',type:'line',height:280,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false}},
             title:{text:title},series,colors:['#94a3b8','#38bdf8','#0ea5e9','#38bdf8','#94a3b8'],
             stroke:{curve:'straight',width:[1,1.5,3,1.5,1],dashArray:[4,2,0,2,4]},
             dataLabels:{enabled:false},xaxis:previewXAxis(),tooltip:{...TITAN_BASE.tooltip,shared:true},
@@ -1131,7 +1131,7 @@ function setupPersistency(persData) {
   const root=document.getElementById(id);if(!root)return;root.replaceChildren();
   const series=fields.map(([name,key])=>({name,data:seriesFor(key)}));
   if(!series.some(s=>s.data.some(p=>p[1]!==null))){root.textContent='No valid '+title.toLowerCase()+' values in this archive.';return;}
-  const chart=new ApexCharts(root,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'archive-'+id,type,height:190,animations:{enabled:false}},title:{text:title},series,colors:fields.map(f=>f[2]),stroke:{curve:'straight',width:type==='bar'?0:2},dataLabels:{enabled:false},xaxis:{type:'datetime',...bounds,labels:{datetimeUTC:true,formatter:(_v,t)=>TitanPreview.label(t,'UTC',true)},title:{text:'Archived observation time · UTC'}},tooltip:{...TITAN_BASE.tooltip,x:{formatter:t=>TitanPreview.label(t,'UTC')}},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'}}});
+  const chart=new ApexCharts(root,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'archive-'+id,type,height:190,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false}},title:{text:title},series,colors:fields.map(f=>f[2]),stroke:{curve:'straight',width:type==='bar'?0:2},dataLabels:{enabled:false},xaxis:{type:'datetime',...bounds,labels:{datetimeUTC:true,formatter:(_v,t)=>TitanPreview.label(t,'UTC',true)},title:{text:'Archived observation time · UTC'}},tooltip:{...TITAN_BASE.tooltip,x:{formatter:t=>TitanPreview.label(t,'UTC')}},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'}}});
   chart.render().catch(e=>{root.textContent='Archive chart unavailable; no continuous coverage inferred.';console.error(e);});
  };
  draw('persistency-temp-chart','Temperature / dewpoint (°C)',[['Temperature','temperature','#d55e00'],['Dewpoint','dewpoint','#0072b2']],'line');
