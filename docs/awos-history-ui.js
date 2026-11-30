@@ -126,7 +126,7 @@ function modelSample(r){
  values.cloud_high=finite(r['High Clouds'])?r['High Clouds']:null;
  return {at:previewValidEpoch(r.Datetime),values};
 }
-function selectUnifiedTime(t){
+function selectUnifiedTime(t,fromTerminal=false){
  if(!unifiedState)return;
  const {rows,models,now,start,end}=unifiedState;
  const isObs=t<=now,points=isObs?rows:models;
@@ -141,7 +141,7 @@ function selectUnifiedTime(t){
   add((isObs?'AWOS · ':'Model · ')+titanPreviewLabel(match.at));
   const fields=[['T','temperature_c','°C'],['Td','dewpoint_c','°C'],['Wind','wind_speed_kt','kt'],['Gust','gust_kt','kt'],['Bearing','direction','°']];
   for(const [label,k,unit] of fields){const v=k==='direction'?(isObs?direction(match):match.values.direction):match.values[k];add(label+' '+(finite(v)?v.toFixed(k==='direction'?0:1)+' '+unit:'—'));}
-  if(!isObs&&typeof terminalState!=='undefined'){const idx=terminalState.rows.findIndex(r=>previewValidEpoch(r.Datetime)===match.at);if(idx>=0&&terminalState.index!==idx)selectTerminalHour(idx);}
+  if(!fromTerminal&&!isObs&&typeof terminalState!=='undefined'){const idx=terminalState.rows.findIndex(r=>previewValidEpoch(r.Datetime)===match.at);if(idx>=0&&terminalState.index!==idx)selectTerminalHour(idx);}
  }
  for(const svg of document.querySelectorAll('#awos-history-meteogram svg[data-start]')){
   const c=svg.querySelector('.unified-cursor'),a=Number(svg.dataset.start),b=Number(svg.dataset.end),l=Number(svg.dataset.left),r=Number(svg.dataset.right),x=l+(selectedTime-a)/(b-a)*(r-l);
@@ -178,6 +178,7 @@ function renderMeteogram(force=false){
  for(const [track,o,m,note] of core)mount.append(plot(o,start,end,track,m,{now,note}));
  selectUnifiedTime(selectedTime!==null&&selectedTime>=start&&selectedTime<=end?selectedTime:rows.length?rows[rows.length-1].at:models.length?models[0].at:now);
 }
+root.syncUnifiedForecastTime=t=>{if(unifiedState&&Number.isFinite(t)&&t>unifiedState.now&&t>=unifiedState.start&&t<=unifiedState.end)selectUnifiedTime(t,true);};
 root.refreshUnifiedMeteogram=()=>renderMeteogram(true);
 function paintBrief(){
  const mount=el('brief-history-tracks'),status=el('brief-history-status');
