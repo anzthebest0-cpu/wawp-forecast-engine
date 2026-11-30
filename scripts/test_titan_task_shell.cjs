@@ -9,7 +9,7 @@ await p.locator('#global-handover').click();assert(await p.locator('#handover-di
 await p.locator('[data-tab="tab-intel"]').click();assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');assert(!(await p.locator('#taf-text-display').isVisible()));
 if(width===1366){
  await p.locator('[data-tab="tab-meteogram"]').click();
- await p.locator('#preview-hours').selectOption('12');await p.waitForURL('**/*hours=12*');
+ await p.locator('#preview-hours').selectOption('12');await p.waitForURL(u=>u.searchParams.get('hours')==='12');
  await p.waitForSelector('[data-workflow-step="observe"]');
  assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');
  await p.locator('[data-tab="tab-meteogram"]').click();
@@ -17,6 +17,10 @@ if(width===1366){
  await p.waitForSelector('[data-workflow-step="observe"]');
  assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');
  await p.locator('#global-handover').click();await p.locator('#shift-reset').click();await p.locator('#handover-close').click();
+ await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('[data-workflow-step="observe"]');
+ assert.equal(await p.locator('#shift-evidence').inputValue(),'');
+ await p.locator('#global-handover').click();await p.locator('#shift-evidence').fill('Prior shift');await p.locator('#handover-close').click();
+ await p.evaluate(()=>{const k='titan:wawp:shift-draft:v1',d=JSON.parse(sessionStorage.getItem(k));d.started=Date.now()-13*3600000;sessionStorage.setItem(k,JSON.stringify(d));});
  await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('[data-workflow-step="observe"]');
  assert.equal(await p.locator('#shift-evidence').inputValue(),'');
  await p.locator('[data-tab="tab-intel"]').click();
