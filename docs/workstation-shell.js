@@ -10,6 +10,7 @@ const WORKSPACE_GROUPS=[
 function updateWorkspaceNavigation(tabId){
  const group=WORKSPACE_GROUPS.find(g=>g.views.some(v=>v[0]===tabId)),sub=document.getElementById('workspace-subnav');
  if(!group||!sub)return;
+ document.body.classList.toggle('briefing-active',tabId==='tab-intel');
  document.body.classList.toggle('point-active',group.primary==='tab-meteogram');
  document.body.classList.toggle('utility-active',group.primary==='tab-health');
  document.body.classList.toggle('reference-active',group.primary==='tab-climatology');
@@ -22,7 +23,7 @@ function renderBriefHourly(rows,manifest){
  const root=document.getElementById('brief-hourly');if(!root)return;root.replaceChildren();
  if(!manifest||!previewIsCurrent(manifest)||!rows.length){root.textContent='Current point guidance unavailable. Review the source status and observations.';return;}
  const wrap=document.createElement('div');wrap.className='preview-scroll';const table=document.createElement('table');table.className='brief-table';
- const first=rows.slice(0,8),head=table.createTHead().insertRow();previewCell(head,'th','Parameter');
+ const first=rows.slice(0,6),head=table.createTHead().insertRow();previewCell(head,'th','Parameter');
  for(const row of first){const t=previewValidEpoch(row.Datetime);const cell=previewCell(head,'th',TitanPreview.label(t,'UTC',true)+'Z');const local=document.createElement('small');local.textContent=TitanPreview.label(t,'WITA',true)+' WITA';cell.append(local);}
  for(const [name,key] of [['Wind (kt)','Wind'],['Gust (kt)','Gust'],['Rain (mm/output h)','Rain'],['Temp (°C)','Temperature'],['Td (°C)','Dewpoint'],['Models (row count)','Model_Count']]){const r=table.createTBody().insertRow();previewCell(r,'th',name);for(const row of first){const v=TitanPreview.numeric(row[key]);previewCell(r,'td',v===null?'—':key==='Model_Count'?String(v):v.toFixed(1));}}
  wrap.append(table);root.append(wrap);
@@ -38,13 +39,18 @@ function setupWorkstationShell(){
   const report=read('obs-metar-text'),metarStatus=read('obs-metar-status'),awos=read('obs-status');
   el('aero-metar').textContent=report==='—'?'METAR: '+metarStatus:report;
   el('aero-metar').title=metarStatus+' · '+read('obs-metar-time');
-  const wind=read('obs-wind_speed_kt'),qnh=read('obs-qnh_hpa');
-  el('aero-awos').textContent=wind==='—'?'AWOS: '+awos:'AWOS '+read('obs-wind_direction_deg')+' / '+wind+' · QNH '+qnh;
+  const wind=read('obs-wind_speed_kt'),qnh=read('obs-report-qnh');
+  el('aero-awos').textContent=wind==='—'?'AWOS: '+awos:'AWOS '+read('obs-wind_direction_deg')+' / '+wind+' · report QNH '+qnh;
   el('aero-awos').title=awos+' · '+read('obs-time');
   el('brief-source-status').textContent=metarStatus+' · '+awos;
+  const pairs={'brief-report-time':'obs-metar-time','brief-awos-time':'obs-time','brief-vis':'obs-report-visibility','brief-weather':'obs-report-weather','brief-sky':'obs-report-sky','brief-qnh':'obs-report-qnh','brief-rain':'obs-rain_current_hour_mm','brief-altimeter':'obs-altimeter_setting_hpa'};
+  for(const [target,source] of Object.entries(pairs))el(target).textContent=read(source);
+  el('brief-wind').textContent=read('obs-wind_direction_deg')+' / '+wind;
+  el('brief-tt').textContent=read('obs-temperature_c')+' / '+read('obs-dewpoint_c');
  }
- const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
+ const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
  function clock(){const now=Date.now();el('aero-clock').textContent=TitanPreview.label(now,'UTC',true)+'Z · '+TitanPreview.label(now,'WITA',true)+' WITA';}
+ document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>{switchTab('tab-observations');const product=document.querySelector('[data-product="'+b.dataset.briefProduct+'"]');if(product){product.click();el('remote-title')?.scrollIntoView({block:'start'});}}));
  sync();clock();setInterval(clock,30000);
  updateWorkspaceNavigation(document.querySelector('.tab-pane.active')?.id||'tab-intel');
 }
