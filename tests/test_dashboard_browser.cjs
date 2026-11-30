@@ -15,7 +15,7 @@ const individual={Preview_Manifest:manifest,Temperature:{ECMWF_HRES:Object.fromE
 const archive={metrics:{Month:{Temperature:{overall:{ECMWF_HRES:{MAE:1,RMSE:1.2,Bias:0.2}}},Rainfall:{overall:{ECMWF_HRES:{HSS:.3,CSI:.4}},significance:{fused:{dm_stat:1,p_value:.01,nw_bandwidth:4}}}}}};
 async function fixture(browser,mode,viewport){
   const page=await browser.newPage({viewport});
-  const errors=[],requested=[];let documentRequests=0;
+  const errors=[],requested=[];let documentRequests=0,releaseMembers;const memberGate=new Promise(resolve=>releaseMembers=resolve);
   let awosRequests=0;
   const proxy='https://awos-fixture.invalid/awos';
   page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',mode,e.stack||e.message);});
@@ -30,7 +30,7 @@ async function fixture(browser,mode,viewport){
     const name=u.pathname.split('/').pop();requested.push(name);
     let data={};
     if(name==='taf_guidance.json')data={metadata:{preview_manifest:mode==='expired'?{...manifest,expires_at_utc:iso(now-1000)}:manifest,latest_data_pull_utc:iso(now-60000)},data:rows};
-    else if(name==='individual_models.json')data=mode==='mismatch'?{...individual,Preview_Manifest:{...manifest,as_of_utc:iso(now-120000)}}:individual;
+    else if(name==='individual_models.json'){if(mode==='fresh')await memberGate;data=mode==='mismatch'?{...individual,Preview_Manifest:{...manifest,as_of_utc:iso(now-120000)}}:individual;}
     else if(name==='latest_weights.json')data={weights:{}};
     else if(name==='latest_performance.json')data=archive;
     else if(name==='persistency.json')data=[{Datetime:iso(hour-7200000).slice(0,19).replace('T',' '),temperature:27},{Datetime:iso(hour).slice(0,19).replace('T',' '),temperature:28}];
@@ -45,6 +45,7 @@ async function fixture(browser,mode,viewport){
   assert.match(await loc('#taf-text-display').textContent(),/withheld/i);
   assert.equal(await loc('#github-pat-input').count(),0);
   assert(requested.includes('taf_guidance.json')&&requested.includes('individual_models.json'));assert(requested.every(x=>['individual_models.json','taf_guidance.json'].includes(x)),'Initial point rendering must not fetch reference exports');
+  if(mode==='fresh'){assert.equal(await loc('#tab-spread').getAttribute('data-point-state'),'pending');assert.equal(await loc('#data-table tbody tr').count(),12,'Point mean must be available while member response is deliberately blocked');releaseMembers();console.log('TITAN_INDEPENDENT_MEAN_PASS');}
   const open=async id=>{
     const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
     await loc('.nav-links [data-tab="'+parent+'"]').click();
@@ -137,7 +138,7 @@ async function fixture(browser,mode,viewport){
   for(const id of ['tab-weighter','tab-models','tab-climatology','tab-persistency','tab-health']){await open(id);if(id==='tab-models'&&mode==='fresh')assert.deepEqual(await loc('#model-select option').evaluateAll(els=>els.map(e=>e.value)),['ECMWF_HRES','GFS_GLOBAL']);}
   await open('tab-persistency');
   await page.waitForFunction(()=>document.querySelector('#archive-coverage').textContent.includes('2 distinct archived hourly timestamps'));
-  assert.match(await loc('#archive-coverage').textContent(),/1 unrepresented hours/);
+  assert.match(await loc('#archive-coverage').textContent(),/1 unrepresented hours/);assert.match(await loc('#persistency-wind-chart').textContent(),/No valid wind speed/);
   assert.equal(requested.filter(x=>x==='persistency.json').length,1);
   await open('tab-verify');assert.equal(requested.filter(x=>x==='latest_performance.json').length,1);
   if(mode==='fresh'){
