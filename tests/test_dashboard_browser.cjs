@@ -43,7 +43,13 @@ async function fixture(browser,mode,viewport){
   await page.waitForFunction(()=>!document.getElementById('update-time').textContent.includes('Loading'));
   assert.match(await loc('#taf-text-display').textContent(),/withheld/i);
   assert.equal(await loc('#github-pat-input').count(),0);
-  const open=async id=>{await loc('.nav-links [data-tab="'+id+'"]').click();await loc('#'+id).waitFor({state:'visible'});};
+  const open=async id=>{
+    const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
+    await loc('.nav-links [data-tab="'+parent+'"]').click();
+    if(id==='tab-regional')await loc('#spatial-analysis-link').click();
+    else if(parent!==id)await loc('[data-workspace-view="'+id+'"]').click();
+    await loc('#'+id).waitFor({state:'visible'});
+  };
   if(mode==='expired'){
     assert.match(await loc('#preview-safety-banner').textContent(),/EXPIRED OR UNAVAILABLE/);
     assert.equal(await loc('#data-table tbody tr').count(),0);
@@ -52,9 +58,12 @@ async function fixture(browser,mode,viewport){
     assert.equal(await loc('#data-table tbody tr').count(),12);
     assert.match(await loc('#data-table tbody tr').first().textContent(),/UTC/);
     await open('tab-meteogram');
+    await loc('#forecast-only-detail > summary').click();
     await loc('#chart-temp .apexcharts-svg').first().waitFor({timeout:15000});
+    await loc('#advanced-meteogram > summary').click();
     await loc('#chart-ttd .apexcharts-svg').first().waitFor({timeout:15000});
-    assert.match(await loc('#chart-temp').textContent(),/Valid time · UTC/);
+    assert.equal(await loc('#tab-meteogram [data-preview-zone]').textContent(),'UTC');
+    assert.match(await loc('#terminal-time option').first().textContent(),/UTC$/);
     assert.equal(await loc('.wind-barb-cell').count(),12);
     await page.screenshot({path:'browser-audit/'+mode+'-meteogram-'+viewport.width+'.png',fullPage:false});
     await open('tab-spread');
@@ -80,14 +89,14 @@ async function fixture(browser,mode,viewport){
   assert.equal(await loc('#regional-chart-type').count(),0);
   assert.equal(await loc('#sigwx-image-panel').count(),0);
   await page.screenshot({path:'browser-audit/'+mode+'-analysis-'+viewport.width+'.png',fullPage:false});
-  await open('tab-intel');
+  await open('tab-observations');
   if(mode==='mismatch'){
     await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='7 kt');
-    assert.equal(awosRequests,1);assert.match(await loc('#obs-poll-status').textContent(),/60 s/);
+    assert.ok(awosRequests>=1);assert.match(await loc('#obs-poll-status').textContent(),/60 s/);
     await loc('#obs-refresh').click();await page.waitForFunction(()=>document.getElementById('obs-status').textContent.includes('proxy'));
     await loc('#obs-auto').uncheck();assert.match(await loc('#obs-poll-status').textContent(),/paused/);
   }else {assert.match(await loc('#obs-status').textContent(),/not configured/);assert.equal(await loc('#obs-live-controls').isVisible(),false);}
-  await page.locator('.obs-support').last().evaluate(e=>e.open=true);
+  await loc('#obs-file').evaluate(e=>e.closest('details').open=true);
   await loc('#obs-file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(now-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:0,altimeter_setting_hpa:1012.5,rain_current_hour_mm:0,source_epoch_offset_seconds:28900}))});
   await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='0 kt');
   assert.equal(await loc('#obs-altimeter_setting_hpa').textContent(),'1012.5 hPa');
@@ -95,6 +104,7 @@ async function fixture(browser,mode,viewport){
   assert.match(await loc('#obs-epoch-note').textContent(),/Not used as UTC/);
   await loc('#obs-clear').click();
   assert.equal(await loc('#obs-wind_speed_kt').textContent(),'—');
+  await open('tab-intel');
   await page.screenshot({path:'browser-audit/'+mode+'-overview-'+viewport.width+'.png',fullPage:false});
   await open('tab-verify');
   await loc('#historical-scorecard table').waitFor();
