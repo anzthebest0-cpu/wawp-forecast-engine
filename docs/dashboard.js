@@ -421,8 +421,8 @@ async function loadReferenceWorkspace(id){
   }else if(id==='tab-persistency'){
    setupPersistency(Array.isArray(values[0])?values[0]:[]);
   }
-  if(values.every(v=>v===null)){
-   const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Reference export unavailable. No current evidence inferred.';
+  if(values.some(v=>v===null)){
+   const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Unavailable reference export(s): '+referenceGroups[id].filter((_,i)=>values[i]===null).join(', ')+'. No current evidence inferred; refresh to retry.';
    document.getElementById(id).prepend(note);
   }
  }catch(err){console.error('Reference workspace failed',id,err);const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Reference display unavailable. Forecast guidance is independent.';document.getElementById(id).prepend(note);}
