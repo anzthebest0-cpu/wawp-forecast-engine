@@ -12,6 +12,7 @@ SEEDS={45902498571:"f0acc90bf3b1df25f7ccb6c18c2a8148e11e5fb3",45822462754:"63802
 def gh(*args):return subprocess.check_output(["gh",*map(str,args)],text=True)
 def api(path):return json.loads(gh("api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/"+path))
 from titan_numeric_drive import DriveArchive,NAME
+from titan_archive_queue import plan
 def put(path,a,work,drive):
     name=path.name;need(NAME.fullmatch(name),"Unsafe archive object")
     existing=name in a
@@ -80,19 +81,13 @@ def archive(run,drive,a):
         print("TITAN_PRIVATE_NUMERIC_ARCHIVE_PASS",run,flush=True)
         return True
 def queue(a):
-    # Auto recover any uncommitted advancing run still backed by Actions
-    # artifacts, even after a no-change cycle. Prioritize newest so ongoing
-    # operations stay protected; process one generation per invocation.
-    runs=api("actions/runs?branch=main&status=success&per_page=50")["workflow_runs"]
-    candidates=[r["id"] for r in runs if valid_source(r,r["id"])]
-    candidates.extend(SEEDS)
-    for run in sorted(set(candidates),reverse=True):
-        if f"generation-{run}.json" in a:continue
-        arts=source_artifacts(run)
-        if "titan-rolling-baseline" not in arts:continue
-        if arts["titan-rolling-baseline"]["expired"]:
-            raise ValueError("Uncommitted archive source expired: "+str(run))
-        return run
+    report=plan(api,source_artifacts,valid_source,a,SEEDS)
+    Path("titan-numeric-archive-queue.json").write_bytes(dump(report))
+    print("TITAN_PRIVATE_QUEUE",json.dumps(report),flush=True)
+    if report["recoverable"]:
+        return report["recoverable"][0]["run"]
+    if report["source_gaps"]:
+        raise ValueError("Unrecoverable source gaps remain; inspect queue report")
     return None
 def main(arg):
     drive=DriveArchive();a=drive.inventory()
