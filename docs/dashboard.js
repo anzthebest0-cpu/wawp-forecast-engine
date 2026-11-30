@@ -471,19 +471,44 @@ function startShiftCountdown() {
     setInterval(update, 1000);
 }
 
-async function loadDashboard() {
-    try {
-        const cb = '?t=' + new Date().getTime();
-        const request=name=>fetch('data/'+name+cb,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();});
-        const [guidanceResult,modelResult]=await Promise.allSettled([request('taf_guidance.json'),request('individual_models.json')]);
-        const guidanceJson=guidanceResult.status==='fulfilled'&&guidanceResult.value?guidanceResult.value:{data:[]};
+
+let pointPayload=null,pointMemberPayload=null,pointMembersPending=true,pointExpiryTimer=null;
+function matchingPointMembers(manifest,eligible){
+ return eligible&&pointMemberPayload&&JSON.stringify(pointMemberPayload.Preview_Manifest)===JSON.stringify(manifest)?pointMemberPayload:null;
+}
+function applyPointMembers(rows,manifest){
+ const eligible=previewIsCurrent(manifest)&&rows.length>0,modelsData=matchingPointMembers(manifest,eligible);
+ if(!eligible)return;
+ renderTerminalTimeline(rows,modelsData,manifest);
+ selectTerminalHour(terminalState.index);
+ if(modelsData){
+  setIndividualAvailability(true);
+  setupIndividualModels(modelsData,rows.map(d=>d.Datetime));
+  pendingSpreadModelsData=modelsData;
+  pendingSpreadTimeLabels=rows.map(d=>d.Datetime).slice(0,SPREAD_MAX_HOURS);
+  spreadChartsRendered=false;
+  if(document.getElementById('tab-spread')?.classList.contains('active'))setupSpreadCharts(modelsData,pendingSpreadTimeLabels);
+ }else{
+  setIndividualAvailability(false);
+  if(pointMembersPending)for(const id of ['tab-spread','tab-models']){
+   const pane=document.getElementById(id);pane.dataset.pointState='pending';
+   pane.querySelector('.point-empty').textContent='Checking matching individual-model payload. Eligible mean remains available separately.';
+  }
+ }
+}
+function renderPointPayload(guidanceJson){
+ try{
+  const priorEpoch=terminalState.rows.length?previewValidEpoch(terminalState.rows[terminalState.index]?.Datetime):null;
+  resetPointCharts();
+  pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];previewChartsRendered=false;spreadChartsRendered=false;
+  document.querySelector('#model-table tbody')?.replaceChildren();
+  const select=document.getElementById('model-select');if(select){select.disabled=true;select.onchange=null;}
         const data = guidanceJson.data || [];
         const generatedAt = guidanceJson.metadata?.latest_data_pull_utc || "Unknown";
 
         // Filter data to only show current and future hours
         const now = new Date();
-        const localNow = new Date(now.getTime() + (8 * 60 * 60 * 1000));
-        const witaHourStr = localNow.toISOString().replace('T', ' ').substring(0, 13) + ':00:00';
+
         
         const futureData = Array.isArray(data) ? data.filter(d => d && Number.isFinite(previewValidEpoch(d.Datetime))) : [];
         const previewManifest = guidanceJson.metadata?.preview_manifest;
@@ -497,7 +522,8 @@ async function loadDashboard() {
         if (safetyBanner) safetyBanner.textContent = currentPreview
             ? `RAW MODEL PREVIEW — ${Object.keys(previewManifest.models || {}).length} fresh model collections; unverified equal-model mean of original models (IFS 9 km independent), not an operational forecast. TAF withheld. Expires ${previewManifest.expires_at_utc}. Historical verification remains research-only.`
             : 'EXPIRED OR UNAVAILABLE — no current model guidance. Automated TAF withheld. Historical verification is research-only.';
-        if (currentPreview) setTimeout(() => {
+        clearTimeout(pointExpiryTimer);
+        if (currentPreview) pointExpiryTimer=setTimeout(() => {
             if (safetyBanner) safetyBanner.textContent = 'EXPIRED — current guidance unavailable. Reloading…';
             for (const id of ['tab-meteogram', 'tab-spread', 'tab-matrix', 'tab-models']) {
                 const el = document.getElementById(id); if (el) el.replaceChildren();
@@ -511,12 +537,10 @@ async function loadDashboard() {
             window.location.reload();
         }, Math.max(0, Date.parse(previewManifest.expires_at_utc) - Date.now()));
 
-        const modelsData=currentPreview&&modelResult.status==='fulfilled'&&JSON.stringify(modelResult.value?.Preview_Manifest)===JSON.stringify(previewManifest)?modelResult.value:null;
+        const modelsData=matchingPointMembers(previewManifest,currentPreview);
         renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
-        setupTerminalCursor(renderData,currentPreview?previewManifest:null);
+        setupTerminalCursor(renderData,currentPreview?previewManifest:null,priorEpoch);
 
-
-        
         renderThunderstormProxy(null, []);
 
         // 1. Update Header
@@ -564,6 +588,7 @@ async function loadDashboard() {
         
         // 5. Matrix Tab
         const tbody = document.querySelector("#data-table tbody");
+        tbody.replaceChildren();
         renderData.forEach((d, idx) => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -586,32 +611,29 @@ async function loadDashboard() {
             tbody.appendChild(tr);
         });
         
-        // 5.5 Individual Models
-        if (modelsData && renderData.length) {
-            setupIndividualModels(modelsData, renderData.map(d=>d.Datetime));
-            pendingSpreadModelsData = modelsData;
-            pendingSpreadTimeLabels = renderData.map(d=>d.Datetime).slice(0, SPREAD_MAX_HOURS);
-            spreadChartsRendered = false;
-            if (document.getElementById('tab-spread')?.classList.contains('active')) {
-                setupSpreadCharts(pendingSpreadModelsData, pendingSpreadTimeLabels);
-            }
-        }
-        
-        else if (currentPreview) setIndividualAvailability(false);
-        // Reference products load on demand, independently of this result.
-    } catch (e) {
-        console.error(e);
-        document.getElementById('update-time').innerText = "Load failed: " + (e.message || e);
-        updatePullStatus("Unknown");
-        const tafDisplay = document.getElementById('taf-text-display');
-        if (tafDisplay) tafDisplay.textContent = 'Automated TAF withheld. Dashboard data load failed.';
-        pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
-        setObservationModelContext([],null);
-        renderBriefHourly([],null);renderTerminalTimeline([],null,null);setupTerminalCursor([],null);setPointAvailability(false,null);
-        const banner=document.getElementById('preview-safety-banner');if(banner)banner.textContent='UNAVAILABLE — dashboard data load failed. Automated TAF withheld.';
-        for(const id of ['tab-meteogram','tab-spread','tab-matrix','tab-models']){const panel=document.getElementById(id);if(panel&&id!=='tab-meteogram'){panel.replaceChildren();const note=document.createElement('p');note.textContent='Current model guidance unavailable.';panel.append(note);}}
-    }
+        applyPointMembers(renderData,currentPreview?previewManifest:null);
+        refreshUnifiedMeteogram();
+
+ }catch(e){
+  console.error(e);
+  resetPointCharts();
+  document.getElementById('update-time').innerText='Load failed: '+(e.message||e);
+  updatePullStatus('Unknown');
+  document.getElementById('taf-text-display').textContent='Automated TAF withheld. Dashboard data load failed.';
+  pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
+  document.querySelector('#data-table tbody')?.replaceChildren();document.querySelector('#model-table tbody')?.replaceChildren();
+  setObservationModelContext([],null);renderBriefHourly([],null);renderTerminalTimeline([],null,null);setupTerminalCursor([],null);setPointAvailability(false,null);
+  document.getElementById('preview-safety-banner').textContent='UNAVAILABLE — dashboard data load failed. Automated TAF withheld.';
+ }
 }
+async function loadDashboard(){
+ const cb='?t='+Date.now();
+ const request=name=>fetch('data/'+name+cb,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).catch(()=>null);
+ const members=request('individual_models.json').then(payload=>{pointMemberPayload=payload;pointMembersPending=false;if(pointPayload)try{applyPointMembers(terminalState.rows,terminalState.manifest);}catch(e){console.error('Member display failed',e);setIndividualAvailability(false);}});
+ pointPayload=(await request('taf_guidance.json'))||{data:[]};renderPointPayload(pointPayload);
+ await members;
+}
+window.addEventListener('titan-preview-settings',()=>{if(pointPayload)renderPointPayload(pointPayload);else refreshUnifiedMeteogram();});
 
 function syncSpatialTheme() {
     const frame = document.getElementById('spatial-viewer');
@@ -756,7 +778,7 @@ function setupSpreadCharts(modelsData, timeLabels) {
             dataLabels:{enabled:false},xaxis:previewXAxis(),tooltip:{...TITAN_BASE.tooltip,shared:true},
             yaxis:{title:{text:unit},labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'}}
         });
-        chart.render().catch(err=>{console.error('Distribution render failed: '+id,err);mount.textContent='Chart rendering failed; use individual model table.';});
+        const generation=terminalRenderGeneration;pointCharts.add(chart);chart.render().catch(err=>{if(generation===terminalRenderGeneration){console.error('Distribution render failed: '+id,err);mount.textContent='Chart rendering failed; use individual model table.';}});
     };
     draw('spread-temp','Temperature model distribution','°C','Temperature');
     draw('spread-t-td','Temperature − dewpoint distribution','°C','Temperature',true);
@@ -1541,9 +1563,11 @@ function setupIndividualModels(modelsData, timeLabels) {
     const keys=['Temperature','Dewpoint','Pressure','Wind Dir.','Wind Speed','Wind Gust','Rainfall','Precip Probability','Prob Precip 1.0mm'];
     const present=[...new Set(keys.flatMap(k=>Object.keys(modelsData[k]||{})))];
     const names={ECMWF_HRES:'ECMWF IFS 0.25°',ECMWF_IFS_9KM:'ECMWF IFS HRES 9 km (independent)',GFS_GLOBAL:'NOAA GFS Global',ICON_SEAMLESS:'DWD ICON Seamless',GEM_GLOBAL:'ECCC GEM Global',CMA_GRAPES_GLOBAL:'CMA GRAPES Global',JMA_GSM:'JMA GSM',METEOFRANCE_ARPEGE_WORLD:'Météo-France ARPEGE World',UKMO_GLOBAL_10KM:'UKMO Global 10 km'};
+    const priorModel=modelSelect.value;
     modelSelect.replaceChildren();
     for(const key of present){const opt=document.createElement('option');opt.value=key;opt.textContent=names[key]||key;modelSelect.append(opt);}
     modelSelect.disabled=!present.length;
+    if(present.includes(priorModel))modelSelect.value=priorModel;
     function renderModel(modelName) {
         tbody.innerHTML = '';
         if(!timeLabels) return;
@@ -1606,9 +1630,7 @@ function setupIndividualModels(modelsData, timeLabels) {
         });
     }
     
-    modelSelect.addEventListener('change', (e) => {
-        renderModel(e.target.value);
-    });
+    modelSelect.onchange=e=>renderModel(e.target.value);
     
     // Render first model initially
     renderModel(modelSelect.value);
