@@ -58,9 +58,10 @@ function setupPreviewControls(){
     const zone=document.getElementById('preview-zone'),hours=document.getElementById('preview-hours');
     if(!zone||!hours)return;
     const s=titanPreviewSettings();zone.value=s.zone;hours.value=String(s.hours);
-    const update=()=>{const url=new URL(window.location.href);url.searchParams.set('tz',zone.value);url.searchParams.set('hours',hours.value);window.location.assign(url.href);};
+    const labels=()=>{const settings=titanPreviewSettings();document.querySelectorAll('[data-preview-zone]').forEach(el=>el.textContent=settings.zone+(settings.zone==='WITA'?' (UTC+8)':''));};
+    const update=()=>{const url=new URL(window.location.href);url.searchParams.set('tz',zone.value);url.searchParams.set('hours',hours.value);window.history.replaceState(null,'',url.href);labels();window.dispatchEvent(new Event('titan-preview-settings'));};
     zone.addEventListener('change',update);hours.addEventListener('change',update);
-    document.querySelectorAll('[data-preview-zone]').forEach(el=>el.textContent=s.zone+(s.zone==='WITA'?' (UTC+8)':''));
+    labels();
 }
 function previewCell(row,tag,value,cls){
     const el=document.createElement(tag);el.textContent=value;if(cls)el.className=cls;row.appendChild(el);return el;
