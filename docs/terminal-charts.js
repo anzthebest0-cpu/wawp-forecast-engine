@@ -102,15 +102,22 @@ function setupModelTraces(models,times){
  const root=terminalEl('trace-models'),param=terminalEl('trace-param'),mount=terminalEl('trace-chart'),note=terminalEl('trace-note');if(!root||!param||!mount)return;
  const keys=[...new Set(['Wind Speed','Wind Gust','Rainfall','Temperature','Dewpoint','Pressure'].flatMap(k=>Object.keys(models[k]||{})))];
  const ordered=[...Object.keys(TERMINAL_MODEL_STYLE).filter(k=>keys.includes(k)),...keys.filter(k=>!TERMINAL_MODEL_STYLE[k])];
- const selected=new Set(ordered);root.replaceChildren();
+ // Keep model identity across display settings reloads; preferences do not
+ // change model eligibility, consensus, or source payloads.
+ const preferenceKey='titan:wawp:hidden-trace-models:v1';
+ let hidden=new Set();
+ try{const saved=JSON.parse(sessionStorage.getItem(preferenceKey)||'[]');if(Array.isArray(saved))hidden=new Set(saved.filter(k=>typeof k==='string'&&k.length<=100));}catch(_){}
+ const selected=new Set(ordered.filter(k=>!hidden.has(k)));root.replaceChildren();
+ const save=()=>{try{sessionStorage.setItem(preferenceKey,JSON.stringify([...hidden]));}catch(_){}};
+ const dash=k=>Math.max(0,Object.keys(TERMINAL_MODEL_STYLE).indexOf(k))%3===1?4:Math.max(0,Object.keys(TERMINAL_MODEL_STYLE).indexOf(k))%3===2?7:0;
  const style=k=>TERMINAL_MODEL_STYLE[k]||[k,'#64748b'];
- for(const k of ordered){const l=document.createElement('label'),c=document.createElement('input'),sw=document.createElement('span');c.type='checkbox';c.checked=true;c.dataset.traceModel=k;sw.className='model-swatch';sw.style.backgroundColor=style(k)[1];l.append(c,sw,document.createTextNode(style(k)[0]));root.append(l);c.onchange=()=>{c.checked?selected.add(k):selected.delete(k);draw();};}
+ for(const k of ordered){const l=document.createElement('label'),c=document.createElement('input'),sw=document.createElement('span');c.type='checkbox';c.checked=selected.has(k);c.dataset.traceModel=k;sw.className='model-swatch';sw.style.backgroundColor=style(k)[1];l.append(c,sw,document.createTextNode(style(k)[0]));root.append(l);c.onchange=()=>{if(c.checked){selected.add(k);hidden.delete(k);}else{selected.delete(k);hidden.add(k);}save();draw();};}
  function draw(){const gen=++traceGeneration;if(traceChart){traceChart.destroy();traceChart=null;}mount.replaceChildren();if(!terminalCurrent())return;
-  const k=param.value,series=[],colors=[];
-  for(const m of ordered.filter(x=>selected.has(x))){const values=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!values.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data:values});colors.push(style(m)[1]);}
+  const k=param.value,series=[],colors=[],dashes=[];
+  for(const m of ordered.filter(x=>selected.has(x))){const values=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!values.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data:values});colors.push(style(m)[1]);dashes.push(dash(m));}
   note.textContent=series.length+' displayed model traces. Missing values remain gaps. Colors identify models, not relative skill.';
   if(!series.length){mount.textContent='No matching values in the selected models.';return;}
-  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:series.map((s,i)=>i%3===1?4:0)},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
+  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
   traceChart=chart;chart.render().catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
  }
  param.onchange=draw;draw();

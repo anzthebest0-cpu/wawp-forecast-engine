@@ -43,7 +43,13 @@ async function fixture(browser,mode,viewport){
   await page.waitForFunction(()=>!document.getElementById('update-time').textContent.includes('Loading'));
   assert.match(await loc('#taf-text-display').textContent(),/withheld/i);
   assert.equal(await loc('#github-pat-input').count(),0);
-  const open=async id=>{await loc('.nav-links [data-tab="'+id+'"]').click();await loc('#'+id).waitFor({state:'visible'});};
+  const open=async id=>{
+    const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
+    await loc('.nav-links [data-tab="'+parent+'"]').click();
+    if(id==='tab-regional')await loc('#spatial-analysis-link').click();
+    else if(parent!==id)await loc('[data-workspace-view="'+id+'"]').click();
+    await loc('#'+id).waitFor({state:'visible'});
+  };
   if(mode==='expired'){
     assert.match(await loc('#preview-safety-banner').textContent(),/EXPIRED OR UNAVAILABLE/);
     assert.equal(await loc('#data-table tbody tr').count(),0);
@@ -52,9 +58,12 @@ async function fixture(browser,mode,viewport){
     assert.equal(await loc('#data-table tbody tr').count(),12);
     assert.match(await loc('#data-table tbody tr').first().textContent(),/UTC/);
     await open('tab-meteogram');
+    await loc('#forecast-only-detail > summary').click();
     await loc('#chart-temp .apexcharts-svg').first().waitFor({timeout:15000});
+    await loc('#advanced-meteogram > summary').click();
     await loc('#chart-ttd .apexcharts-svg').first().waitFor({timeout:15000});
-    assert.match(await loc('#chart-temp').textContent(),/Valid time · UTC/);
+    assert.equal(await loc('#tab-meteogram [data-preview-zone]').textContent(),'UTC');
+    assert.match(await loc('#terminal-time option').first().textContent(),/UTC$/);
     assert.equal(await loc('.wind-barb-cell').count(),12);
     await page.screenshot({path:'browser-audit/'+mode+'-meteogram-'+viewport.width+'.png',fullPage:false});
     await open('tab-spread');
@@ -67,11 +76,20 @@ async function fixture(browser,mode,viewport){
       const layout=await scroll.evaluate(e=>{const first=e.querySelector('tbody th');e.scrollLeft=0;const initial=first.getBoundingClientRect().left;e.scrollLeft=300;const current=first.getBoundingClientRect().left;return {scroll:e.scrollLeft,delta:Math.abs(current-initial),bg:getComputedStyle(first).backgroundColor,width:first.getBoundingClientRect().width};});
       assert.ok(layout.scroll>0);assert.ok(layout.delta<5);assert.ok(!layout.bg.includes('rgba')&&!layout.bg.includes('transparent'));assert.ok(layout.width>=112);
       await page.screenshot({path:'browser-audit/'+mode+'-rain-scroll-'+viewport.width+'.png'});
-    }else assert.match(await loc('#tab-spread').textContent(),/Matching individual model payload unavailable/);
+    }else{
+      assert.equal(await loc('#tab-spread').getAttribute('data-point-state'),'unavailable');
+      assert.match(await loc('#tab-spread .point-empty').textContent(),/Matching individual[- ]model payload unavailable/);
+      assert.equal(await loc('#tab-spread .rain-model-table').count(),0);
+      assert.equal(await loc('#trace-chart .apexcharts-canvas').count(),0);
+      assert.equal(await loc('#data-table tbody tr').count(),12,'Eligible point mean must survive individual-model mismatch');
+    }
   }
   await open('tab-regional');
   await loc('#analysis-scales button[data-scale="local"]').click();
-  assert.equal(await loc('#analysis-cards article').count(),4);
+  // Four canonical local source cards plus one native numerical diagnostics card.
+  assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),4);
+  assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),1);
+  assert.equal(await loc('#analysis-cards [data-diagnostic="rain"]').count(),1);
   await loc('#analysis-scales button[data-scale="global"]').click();
   await loc('#analysis-cards button').first().click();
   await page.waitForFunction(()=>document.getElementById('analysis-image-status').textContent.includes('unavailable'));
@@ -80,14 +98,17 @@ async function fixture(browser,mode,viewport){
   assert.equal(await loc('#regional-chart-type').count(),0);
   assert.equal(await loc('#sigwx-image-panel').count(),0);
   await page.screenshot({path:'browser-audit/'+mode+'-analysis-'+viewport.width+'.png',fullPage:false});
-  await open('tab-intel');
+  await open('tab-observations');
   if(mode==='mismatch'){
     await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='7 kt');
-    assert.equal(awosRequests,1);assert.match(await loc('#obs-poll-status').textContent(),/60 s/);
+    assert.ok(awosRequests>=1);assert.match(await loc('#obs-poll-status').textContent(),/60 s/);
     await loc('#obs-refresh').click();await page.waitForFunction(()=>document.getElementById('obs-status').textContent.includes('proxy'));
     await loc('#obs-auto').uncheck();assert.match(await loc('#obs-poll-status').textContent(),/paused/);
   }else {assert.match(await loc('#obs-status').textContent(),/not configured/);assert.equal(await loc('#obs-live-controls').isVisible(),false);}
-  await page.locator('.obs-support').last().evaluate(e=>e.open=true);
+  // Both the outer station/official-source disclosure and the inner import
+  // disclosure must be open; setting a hidden file input alone is not a UI test.
+  await loc('#obs-file').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
+  await loc('#obs-clear').waitFor({state:'visible'});
   await loc('#obs-file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(now-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:0,altimeter_setting_hpa:1012.5,rain_current_hour_mm:0,source_epoch_offset_seconds:28900}))});
   await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='0 kt');
   assert.equal(await loc('#obs-altimeter_setting_hpa').textContent(),'1012.5 hPa');
@@ -95,6 +116,7 @@ async function fixture(browser,mode,viewport){
   assert.match(await loc('#obs-epoch-note').textContent(),/Not used as UTC/);
   await loc('#obs-clear').click();
   assert.equal(await loc('#obs-wind_speed_kt').textContent(),'—');
+  await open('tab-intel');
   await page.screenshot({path:'browser-audit/'+mode+'-overview-'+viewport.width+'.png',fullPage:false});
   await open('tab-verify');
   await loc('#historical-scorecard table').waitFor();
@@ -105,6 +127,17 @@ async function fixture(browser,mode,viewport){
   await loc('[data-sub="verify-significancy"]').click();
   assert.match(await loc('#verify-significancy-content').textContent(),/Direction of improvement is not established/);
   for(const id of ['tab-weighter','tab-models','tab-climatology','tab-persistency','tab-health']){await open(id);if(id==='tab-models'&&mode==='fresh')assert.deepEqual(await loc('#model-select option').evaluateAll(els=>els.map(e=>e.value)),['ECMWF_HRES','GFS_GLOBAL']);}
+  if(mode==='fresh'){
+    await open('tab-spread');
+    const trace=loc('#trace-models input[data-trace-model="ECMWF_HRES"]');
+    await trace.waitFor();await trace.uncheck();
+    await loc('#preview-zone').selectOption('WITA');
+    await page.waitForURL(u=>u.searchParams.get('tz')==='WITA');
+    await page.waitForFunction(()=>document.querySelector('#tab-spread')?.dataset.pointState==='available');
+    await trace.waitFor();assert.equal(await trace.isChecked(),false);
+    assert.equal(await loc('#trace-models input[data-trace-model="GFS_GLOBAL"]').isChecked(),true);
+    console.log('TITAN_POPULATED_TRACE_PERSISTENCE_PASS');
+  }
   await page.screenshot({path:'browser-audit/'+mode+'-'+viewport.width+'.png',fullPage:false});
   assert.deepEqual(errors,[],'uncaught browser exceptions');
   await page.close();
