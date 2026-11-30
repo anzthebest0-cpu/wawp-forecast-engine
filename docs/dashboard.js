@@ -285,81 +285,35 @@ function renderThunderstormProxy(proxy, renderData) {
     }
 }
 
-async function loadDashboard() {
-    try {
-        const cb = '?t=' + new Date().getTime();
-        const results = await Promise.allSettled([
-            fetch('data/tafor_intel.json' + cb).then(r => r.json()),
-            fetch('data/latest_weights.json' + cb).then(r => r.json()),
-            fetch('data/latest_performance.json' + cb).then(r => r.json()),
-            fetch('data/taf_guidance.json' + cb).then(r => r.json()),
-            fetch('data/climatology.json' + cb).then(r => r.json()),
-            fetch('data/individual_models.json' + cb).then(r => r.json()),
-            fetch('data/db_health.json' + cb).then(r => r.json()),
-            fetch('data/persistency.json' + cb).then(r => r.json()),
-            fetch('data/diurnal_climatology.json' + cb).then(r => r.json()),
-            fetch('data/system_workflow.json' + cb).then(r => r.json()),
-            fetch('data/operational_residuals.json' + cb).then(r => r.json()),
-            fetch('data/tafor_shadow.json' + cb).then(r => r.json()),
-            fetch('data/weight_history.jsonl' + cb).then(response => {
-                if (!response.ok) throw new Error(`weight history HTTP ${response.status}`);
-                return response.text();
-            })
-        ]);
-        
-        const intelData = results[0].status === 'fulfilled' && results[0].value ? results[0].value : {};
-        const hasValidatedDefault = intelData.default?.default_selection?.selection_status === 'selected';
-        let currentIssuance = hasValidatedDefault ? "default" : "2300";
-        let intel = intelData[currentIssuance] || intelData || {};
-        const weights = results[1].status === 'fulfilled' && results[1].value ? results[1].value : {weights: {}};
-        const perf = results[2].status === 'fulfilled' ? results[2].value : null;
-        const guidanceJson = results[3].status === 'fulfilled' && results[3].value ? results[3].value : {data: []};
-        const data = guidanceJson.data || [];
-        const generatedAt = guidanceJson.metadata?.latest_data_pull_utc || "Unknown";
 
-        // Filter data to only show current and future hours
-        const now = new Date();
-        const localNow = new Date(now.getTime() + (8 * 60 * 60 * 1000));
-        const witaHourStr = localNow.toISOString().replace('T', ' ').substring(0, 13) + ':00:00';
-        
-        const futureData = Array.isArray(data) ? data.filter(d => d && Number.isFinite(previewValidEpoch(d.Datetime))) : [];
-        const previewManifest = guidanceJson.metadata?.preview_manifest;
-        const candidateRows = TitanPreview.windowRows(futureData,now.getTime(),titanPreviewSettings().hours);
-        const currentPreview = previewIsCurrent(previewManifest) && candidateRows.length > 0;
-        const renderData = currentPreview ? candidateRows : [];
-        renderBriefHourly(renderData, currentPreview ? previewManifest : null);
-        setObservationModelContext(currentPreview?futureData:[],currentPreview?previewManifest:null);
-        setPointAvailability(currentPreview,previewManifest);
-        const safetyBanner = document.getElementById('preview-safety-banner');
-        if (safetyBanner) safetyBanner.textContent = currentPreview
-            ? `RAW MODEL PREVIEW — ${Object.keys(previewManifest.models || {}).length} fresh model collections; unverified equal-model mean of original models (IFS 9 km independent), not an operational forecast. TAF withheld. Expires ${previewManifest.expires_at_utc}. Historical verification remains research-only.`
-            : 'EXPIRED OR UNAVAILABLE — no current model guidance. Automated TAF withheld. Historical verification is research-only.';
-        if (currentPreview) setTimeout(() => {
-            if (safetyBanner) safetyBanner.textContent = 'EXPIRED — current guidance unavailable. Reloading…';
-            for (const id of ['tab-meteogram', 'tab-spread', 'tab-matrix', 'tab-models']) {
-                const el = document.getElementById(id); if (el) el.replaceChildren();
-            }
-            pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
-            setObservationModelContext([],null);
-            renderBriefHourly([],null);
-            renderTerminalTimeline([],null,null);
-            setupTerminalCursor([],null);
-            setPointAvailability(false,null);
-            window.location.reload();
-        }, Math.max(0, Date.parse(previewManifest.expires_at_utc) - Date.now()));
-
-        const clim_data = results[4].status === 'fulfilled' ? results[4].value : null;
-        const modelsData = currentPreview && results[5].status === 'fulfilled' &&
-            JSON.stringify(results[5].value?.Preview_Manifest) === JSON.stringify(previewManifest) ? results[5].value : null;
-        renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
-        setupTerminalCursor(renderData,currentPreview?previewManifest:null);
-        const diurnalData = results[8].status === 'fulfilled' ? results[8].value : null;
-        const workflowData = results[9].status === 'fulfilled' ? results[9].value : null;
-        const residualData = results[10].status === 'fulfilled' ? results[10].value : null;
-        const shadowTafData = results[11].status === 'fulfilled' ? results[11].value : null;
-        pendingWeightHistoryText = results[12].status === 'fulfilled' ? results[12].value : null;
-        
-        const healthData = results[6].status === 'fulfilled' ? results[6].value : null;
+/* Reference and research data are requested only on entry to the relevant workspace.
+   Each request is memoized for this page; none participates in point eligibility. */
+const referenceRequests=new Map(),referenceRendered=new Set();
+function fetchReference(name){
+ if(!referenceRequests.has(name)){
+  const task=fetch('data/'+name+'?t='+Date.now()).then(r=>{
+   if(!r.ok)throw Error('HTTP '+r.status);
+   return name.endsWith('.jsonl')?r.text():r.json();
+  }).catch(()=>null);
+  referenceRequests.set(name,task);
+ }
+ return referenceRequests.get(name);
+}
+const referenceGroups={
+ 'tab-health':['db_health.json','operational_residuals.json'],
+ 'tab-weighter':['latest_weights.json','weight_history.jsonl'],
+ 'tab-climatology':['diurnal_climatology.json'],
+ 'tab-verify':['latest_performance.json'],
+ 'tab-persistency':['persistency.json']
+};
+async function loadReferenceWorkspace(id){
+ if(!referenceGroups[id]||referenceRendered.has(id))return;
+ const values=await Promise.all(referenceGroups[id].map(fetchReference));
+ if(!document.getElementById(id)?.classList.contains('active')||referenceRendered.has(id))return;
+ referenceRendered.add(id);
+ try{
+  if(id==='tab-health'){
+   const [healthData,residualData]=values;
         if (healthData) {
             const fcElem = document.getElementById('db-forecast-count');
             const histFcElem = document.getElementById('db-historical-forecast-count');
@@ -400,6 +354,123 @@ async function loadDashboard() {
             setupQMProvenance(healthData.qm_provenance || null);
             setupOperationalResiduals(residualData || {metadata: healthData.operational_residuals || {}});
         }
+
+
+  }else if(id==='tab-weighter'){
+   const weights=values[0]||{weights:{}};pendingWeightHistoryText=values[1];
+        // 3. Weighter Tab
+        const wContainer = document.getElementById('weighter-container');
+        let wHtml = '';
+        const weightGroups = Object.values(weights.weights || {});
+        const allWeightsEqual = weightGroups.length > 0 && weightGroups.every(group => {
+            const vals = Object.values(group || {}).map(Number).filter(v => !Number.isNaN(v));
+            return vals.length > 0 && Math.max(...vals) - Math.min(...vals) < 0.0001;
+        });
+        if (allWeightsEqual) {
+            wHtml += `
+                <div class="weight-status-card">
+                    Dynamic weights are using equal fallback because verified forecast-observation skill pairs are not available in this export.
+                </div>
+            `;
+        }
+        const eventDiagnostics = weights.metadata?.event_weight_diagnostics || {};
+        const eventWeightNotes = ['Rainfall', 'Wind Gust']
+            .map(param => {
+                const diag = eventDiagnostics[param];
+                if (!diag) return '';
+                const status = diag.applied ? 'event-window blend active' : 'event-window blend pending';
+                const reason = diag.reason || 'waiting for enough verified events';
+                const blend = diag.blend_factor !== undefined ? ` (${(Number(diag.blend_factor) * 100).toFixed(0)}% event nudge)` : '';
+                return `<div><strong>${param}:</strong> ${status}${blend}. ${reason}</div>`;
+            })
+            .filter(Boolean)
+            .join('');
+        if (eventWeightNotes) {
+            wHtml += `
+                <div class="weight-status-card">
+                    ${eventWeightNotes}
+                </div>
+            `;
+        }
+        for (const [param, modelWeights] of Object.entries(weights.weights || {})) {
+            wHtml += `<div class="weight-card"><h3 style="color:var(--accent); margin-top:0;">${param} Weights</h3>`;
+            const sortedModels = Object.entries(modelWeights).sort((a,b) => b[1] - a[1]);
+            for (const [model, weight] of sortedModels) {
+                const wPct = (weight * 100).toFixed(1);
+                wHtml += `
+                    <div class="weight-row">
+                        <span>${model}</span>
+                        <span>${wPct}%</span>
+                    </div>
+                    <div class="weight-bar-bg">
+                        <div class="weight-bar-fill" style="width: ${wPct}%"></div>
+                    </div>
+                `;
+            }
+            wHtml += `</div>`;
+        }
+        wContainer.innerHTML = wHtml;
+        if (document.getElementById('tab-weighter')?.classList.contains('active')) {
+            renderWeightDriftChart();
+        }
+
+  }else if(id==='tab-climatology'){
+   if(values[0])setupDiurnalClimatology(values[0]);
+  }else if(id==='tab-verify'){
+   if(values[0])setupVerification(values[0]);
+  }else if(id==='tab-persistency'){
+   setupPersistency(Array.isArray(values[0])?values[0]:[]);
+  }
+  if(values.every(v=>v===null)){
+   const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Reference export unavailable. No current evidence inferred.';
+   document.getElementById(id).prepend(note);
+  }
+ }catch(err){console.error('Reference workspace failed',id,err);const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Reference display unavailable. Forecast guidance is independent.';document.getElementById(id).prepend(note);}
+}
+
+async function loadDashboard() {
+    try {
+        const cb = '?t=' + new Date().getTime();
+        const request=name=>fetch('data/'+name+cb).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();});
+        const [guidanceResult,modelResult]=await Promise.allSettled([request('taf_guidance.json'),request('individual_models.json')]);
+        const guidanceJson=guidanceResult.status==='fulfilled'&&guidanceResult.value?guidanceResult.value:{data:[]};
+        const data = guidanceJson.data || [];
+        const generatedAt = guidanceJson.metadata?.latest_data_pull_utc || "Unknown";
+
+        // Filter data to only show current and future hours
+        const now = new Date();
+        const localNow = new Date(now.getTime() + (8 * 60 * 60 * 1000));
+        const witaHourStr = localNow.toISOString().replace('T', ' ').substring(0, 13) + ':00:00';
+        
+        const futureData = Array.isArray(data) ? data.filter(d => d && Number.isFinite(previewValidEpoch(d.Datetime))) : [];
+        const previewManifest = guidanceJson.metadata?.preview_manifest;
+        const candidateRows = TitanPreview.windowRows(futureData,now.getTime(),titanPreviewSettings().hours);
+        const currentPreview = previewIsCurrent(previewManifest) && candidateRows.length > 0;
+        const renderData = currentPreview ? candidateRows : [];
+        renderBriefHourly(renderData, currentPreview ? previewManifest : null);
+        setObservationModelContext(currentPreview?futureData:[],currentPreview?previewManifest:null);
+        setPointAvailability(currentPreview,previewManifest);
+        const safetyBanner = document.getElementById('preview-safety-banner');
+        if (safetyBanner) safetyBanner.textContent = currentPreview
+            ? `RAW MODEL PREVIEW — ${Object.keys(previewManifest.models || {}).length} fresh model collections; unverified equal-model mean of original models (IFS 9 km independent), not an operational forecast. TAF withheld. Expires ${previewManifest.expires_at_utc}. Historical verification remains research-only.`
+            : 'EXPIRED OR UNAVAILABLE — no current model guidance. Automated TAF withheld. Historical verification is research-only.';
+        if (currentPreview) setTimeout(() => {
+            if (safetyBanner) safetyBanner.textContent = 'EXPIRED — current guidance unavailable. Reloading…';
+            for (const id of ['tab-meteogram', 'tab-spread', 'tab-matrix', 'tab-models']) {
+                const el = document.getElementById(id); if (el) el.replaceChildren();
+            }
+            pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
+            setObservationModelContext([],null);
+            renderBriefHourly([],null);
+            renderTerminalTimeline([],null,null);
+            setupTerminalCursor([],null);
+            setPointAvailability(false,null);
+            window.location.reload();
+        }, Math.max(0, Date.parse(previewManifest.expires_at_utc) - Date.now()));
+
+        const modelsData=currentPreview&&modelResult.status==='fulfilled'&&JSON.stringify(modelResult.value?.Preview_Manifest)===JSON.stringify(previewManifest)?modelResult.value:null;
+        renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
+        setupTerminalCursor(renderData,currentPreview?previewManifest:null);
 
         function startShiftCountdown() {
             const labelEl = document.getElementById('next-taf-issuance-label');
@@ -466,61 +537,6 @@ async function loadDashboard() {
         if (shadowPanel) shadowPanel.hidden = true;
 
         
-        // 3. Weighter Tab
-        const wContainer = document.getElementById('weighter-container');
-        let wHtml = '';
-        const weightGroups = Object.values(weights.weights || {});
-        const allWeightsEqual = weightGroups.length > 0 && weightGroups.every(group => {
-            const vals = Object.values(group || {}).map(Number).filter(v => !Number.isNaN(v));
-            return vals.length > 0 && Math.max(...vals) - Math.min(...vals) < 0.0001;
-        });
-        if (allWeightsEqual) {
-            wHtml += `
-                <div class="weight-status-card">
-                    Dynamic weights are using equal fallback because verified forecast-observation skill pairs are not available in this export.
-                </div>
-            `;
-        }
-        const eventDiagnostics = weights.metadata?.event_weight_diagnostics || {};
-        const eventWeightNotes = ['Rainfall', 'Wind Gust']
-            .map(param => {
-                const diag = eventDiagnostics[param];
-                if (!diag) return '';
-                const status = diag.applied ? 'event-window blend active' : 'event-window blend pending';
-                const reason = diag.reason || 'waiting for enough verified events';
-                const blend = diag.blend_factor !== undefined ? ` (${(Number(diag.blend_factor) * 100).toFixed(0)}% event nudge)` : '';
-                return `<div><strong>${param}:</strong> ${status}${blend}. ${reason}</div>`;
-            })
-            .filter(Boolean)
-            .join('');
-        if (eventWeightNotes) {
-            wHtml += `
-                <div class="weight-status-card">
-                    ${eventWeightNotes}
-                </div>
-            `;
-        }
-        for (const [param, modelWeights] of Object.entries(weights.weights || {})) {
-            wHtml += `<div class="weight-card"><h3 style="color:var(--accent); margin-top:0;">${param} Weights</h3>`;
-            const sortedModels = Object.entries(modelWeights).sort((a,b) => b[1] - a[1]);
-            for (const [model, weight] of sortedModels) {
-                const wPct = (weight * 100).toFixed(1);
-                wHtml += `
-                    <div class="weight-row">
-                        <span>${model}</span>
-                        <span>${wPct}%</span>
-                    </div>
-                    <div class="weight-bar-bg">
-                        <div class="weight-bar-fill" style="width: ${wPct}%"></div>
-                    </div>
-                `;
-            }
-            wHtml += `</div>`;
-        }
-        wContainer.innerHTML = wHtml;
-        if (document.getElementById('tab-weighter')?.classList.contains('active')) {
-            renderWeightDriftChart();
-        }
         // Render data is already filtered above
 
         // 4. Meteogram Tab (using apexcharts from guidance)
@@ -581,40 +597,7 @@ async function loadDashboard() {
         }
         
         else if (currentPreview) setIndividualAvailability(false);
-        // 6. Regional & Climatology
-        try {
-            if(document.getElementById('tab-regional')?.classList.contains('active'))setupRegionalCharts();
-        } catch (sectionError) {
-            console.error("Regional charts failed", sectionError);
-        }
-        try {
-            if (diurnalData) setupDiurnalClimatology(diurnalData);
-        } catch (sectionError) {
-            console.error("Diurnal climatology failed", sectionError);
-            const el = document.getElementById('climatology-text');
-            if (el) el.innerText = 'Climatology data is temporarily unavailable.';
-        }
-        try {
-            if (workflowData && (!healthData || !(healthData.model_freshness || []).length)) {
-                setupHealthFreshness([]); // never promote legacy freshness rows to current evidence
-            }
-        } catch (sectionError) {
-            console.error("System workflow fallback failed", sectionError);
-        }
-
-        // 7. Verification & Persistency
-        const persData = results[7].status === 'fulfilled' ? results[7].value : null;
-        try {
-            if (perf) setupVerification(perf);
-        } catch (sectionError) {
-            console.error("Live verification failed", sectionError);
-        }
-        try {
-            if (persData) setupPersistency(persData);
-        } catch (sectionError) {
-            console.error("Persistency failed", sectionError);
-        }
-        
+        // Reference products load on demand, independently of this result.
     } catch (e) {
         console.error(e);
         document.getElementById('update-time').innerText = "Load failed: " + (e.message || e);
@@ -658,6 +641,8 @@ function switchTab(tabId) {
     document.querySelector(`.nav-links li[data-tab="${tabId}"]`).classList.add('active');
     document.querySelectorAll('.nav-links li[data-tab]').forEach(el=>el.setAttribute('aria-current',el.getAttribute('data-tab')===tabId?'page':'false'));
     updateWorkspaceNavigation(tabId);
+    loadReferenceWorkspace(tabId);
+    if(typeof loadWorkflowReadiness==='function'&&['tab-health','tab-verify'].includes(tabId))loadWorkflowReadiness();
     if(window.location.hash !== '#'+tabId) window.history.replaceState(null,'','#'+tabId);
     setTimeout(()=>window.dispatchEvent(new Event('resize')),0);
 
@@ -680,8 +665,6 @@ function switchTab(tabId) {
     if (tabId === 'tab-weighter') {
         if (weightDriftChart) {
             setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
-        } else {
-            renderWeightDriftChart();
         }
     }
 }
