@@ -26,6 +26,7 @@ function selectTerminalHour(i){
  for(const [label,key,unit] of [['Wind','Wind','kt'],['Direction','Wind Dir.','°'],['Gust','Gust','kt'],['Rain','Rain','mm/output h'],['Temp','Temperature','°C'],['Td','Dewpoint','°C']]){
   const b=document.createElement('span'),v=TitanPreview.numeric(row[key]);b.textContent=label+' '+(v===null?'—':v.toFixed(key==='Wind Dir.'?0:1)+' '+unit);root.append(b);}
  terminalEl('terminal-timeline')?.onterminalselect?.(i);
+ if(typeof syncUnifiedForecastTime==='function')syncUnifiedForecastTime(t);
  updateTerminalCrosshairs();
 }
 function terminalBounds(rows){const t=rows.map(r=>previewValidEpoch(r.Datetime));return {min:t[0],max:t[t.length-1]===t[0]?t[0]+3600000:t[t.length-1]};}
@@ -117,8 +118,8 @@ function setupModelTraces(models,times){
   for(const m of ordered.filter(x=>selected.has(x))){const values=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!values.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data:values});colors.push(style(m)[1]);dashes.push(dash(m));}
   note.textContent=series.length+' displayed model traces. Missing values remain gaps. Colors identify models, not relative skill.';
   if(!series.length){mount.textContent='No matching values in the selected models.';return;}
-  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
-  traceChart=chart;chart.render().catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
+  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true},chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false},events:{mounted:ctx=>attachTerminalCursor(mount,terminalState.rows,ctx),updated:ctx=>attachTerminalCursor(mount,terminalState.rows,ctx)}}});
+  traceChart=chart;chart.render().then(()=>{if(gen===traceGeneration&&terminalCurrent())attachTerminalCursor(mount,terminalState.rows,chart);}).catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
  }
  param.onchange=draw;draw();
 }
