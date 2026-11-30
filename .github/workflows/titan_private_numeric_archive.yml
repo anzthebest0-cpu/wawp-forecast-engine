@@ -1,14 +1,7 @@
 name: TITAN private numerical archive
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/titan_private_numeric_archive.yml', 'scripts/titan_private_numeric_archive.py', 'scripts/titan_numeric_drive.py', 'scripts/titan_archive_queue.py', 'scripts/titan_drive_quota.py']
-  schedule:
-    - cron: '17 2,8,14,20 * * *' # independent archive recovery checks
-  workflow_run:
-    workflows: ['TITAN rolling spatial research refresh']
-    types: [completed]
-    branches: [main]
+  # Automatic regional archive paused for the R2-only trial.
+  # Manual recovery remains available; no existing Drive data is deleted.
   workflow_dispatch:
     inputs:
       source_run:
