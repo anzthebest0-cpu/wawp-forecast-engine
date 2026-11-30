@@ -6,7 +6,7 @@ BUCKET="titan-numerical-archive"
 PREFIX="spatial-numerical-v1/"
 CAP=1_000_000_000
 MAX_OBJECT=200_000_000
-NAME=re.compile(r"model-(gfs|ifs-025|ifs-010|aifs-025|icon)-[0-9a-f]{64}\.zip|generation-[0-9]+\.json")
+NAME=re.compile(r"model-(gfs|ifs-025|ifs-010|aifs-025|icon)-[0-9a-f]{64}\.zip|(?:generation|verified)-[0-9]+\.json")
 ENDPOINT="https://8164c3ae90023957d057f8b529ea84ac.r2.cloudflarestorage.com"
 def require(ok,message):
     if not ok:raise ValueError(message)
@@ -33,8 +33,9 @@ def key(name):
     require(isinstance(name,str) and NAME.fullmatch(name),"Unexpected archive name")
     return PREFIX+name
 class R2Archive:
-    def __init__(self,call=aws):
-        self.call=call;self.calls=0
+    def __init__(self,call=aws,cap=CAP):
+        require(type(cap) is int and CAP<=cap<=4_000_000_000,"Invalid archive cap")
+        self.call=call;self.calls=0;self.cap=cap
     def request(self,op,*args):
         self.calls+=1;return self.call(op,args)
     def inventory(self):
@@ -53,7 +54,7 @@ class R2Archive:
             require(0<size<=MAX_OBJECT,"Object exceeds pilot limit")
             if k in a:require(a[k]==size,"Existing object size differs")
             else:needed+=size
-        require(sum(a.values())+needed<=CAP,"Pilot storage cap exceeded")
+        require(sum(a.values())+needed<=self.cap,"Pilot storage cap exceeded")
         return sum(a.values()),needed
     def read(self,name,dest,size,expected):
         k=key(name);require(0<size<=MAX_OBJECT and re.fullmatch(r"[0-9a-f]{64}",expected),"Invalid readback expectation")
@@ -69,7 +70,7 @@ class R2Archive:
         try:
             self.request("put-object","--key",k,"--body",str(path),"--if-none-match","*","--content-type","application/json" if path.suffix==".json" else "application/zip")
         except R2Error as e:
-            if e.code not in ("PreconditionFailed","412","ObjectLockedByBucketPolicy"):raise
+            if e.code not in ("PreconditionFailed","412"):raise
             reused=True
         self.read(path.name,back,size,sha)
         return {"name":path.name,"key":k,"bytes":size,"sha256":sha,"reused":reused}
