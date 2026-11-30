@@ -110,9 +110,9 @@ function plot(rows,start,end,track,models=[],options={}){
  card.append(legend);return card;
 }
 let data=null,controller=null,timer=null,sequence=0,lastRequest=0;
-function visible(){return document.visibilityState==='visible'&&['tab-observations','tab-meteogram'].some(id=>el(id)?.classList.contains('active'));}
+function visible(){return document.visibilityState==='visible'&&['tab-intel','tab-observations','tab-meteogram'].some(id=>el(id)?.classList.contains('active'));}
 function clear(message){
- data=null;unifiedSignature='';el('awos-history-status').textContent=message;el('awos-history-tracks').replaceChildren();el('awos-history-tendency').replaceChildren();el('awos-history-reports').replaceChildren();
+ data=null;unifiedSignature='';if(el('brief-history-status'))el('brief-history-status').textContent=message;el('brief-history-tracks')?.replaceChildren();el('awos-history-status').textContent=message;el('awos-history-tracks').replaceChildren();el('awos-history-tendency').replaceChildren();el('awos-history-reports').replaceChildren();
  renderMeteogram(true);
 }
 let unifiedState=null,selectedTime=null,unifiedSignature='';
@@ -179,8 +179,20 @@ function renderMeteogram(force=false){
  selectUnifiedTime(selectedTime!==null&&selectedTime>=start&&selectedTime<=end?selectedTime:rows.length?rows[rows.length-1].at:models.length?models[0].at:now);
 }
 root.refreshUnifiedMeteogram=()=>renderMeteogram(true);
+function paintBrief(){
+ const mount=el('brief-history-tracks'),status=el('brief-history-status');
+ if(!mount||!status||!el('tab-intel')?.classList.contains('active')||!data)return;
+ const now=Date.now(),hours=Math.min(6,data.hours),start=now-hours*HOUR;
+ if(now-data.generated>600000){mount.replaceChildren();status.textContent='History retrieval expired — trends withheld.';return;}
+ const rows=data.rows.filter(s=>s.at>=start&&s.at<=now);
+ mount.replaceChildren();
+ const latest=rows.at(-1);
+ status.textContent=latest?hours+' h window · '+rows.length+' samples · last '+stamp(latest.at)+' · '+(now-latest.at>300000?'latest sample stale':'recent sample'):'No samples in the recent '+hours+' h window.';
+ if(latest)for(const track of [tracks[0],tracks[1],tracks[5]])mount.append(plot(rows,start,now,track));
+}
 function paint(){
  if(!data)return;
+ paintBrief();
  if(!el('tab-observations')?.classList.contains('active')){renderMeteogram();return;}
  const mount=el('awos-history-tracks');mount.replaceChildren();
  const axis=el('awos-history-axis-zone');if(axis)axis.textContent=titanPreviewSettings().zone;
@@ -229,7 +241,7 @@ function setup(){
  window.addEventListener('resize',()=>renderMeteogram());
  el('awos-history-refresh').addEventListener('click',()=>{stop();refresh();});
  document.addEventListener('visibilitychange',schedule);
- const watch=new MutationObserver(schedule);for(const id of ['tab-observations','tab-meteogram']){const p=el(id);if(p)watch.observe(p,{attributes:true,attributeFilter:['class']});}
+ const watch=new MutationObserver(schedule);for(const id of ['tab-intel','tab-observations','tab-meteogram']){const p=el(id);if(p)watch.observe(p,{attributes:true,attributeFilter:['class']});}
  timer=setInterval(()=>{if(visible()){if(data&&Date.now()-data.generated>600000)clear('History retrieval expired — trends withheld.');else if(data)paint();schedule();}},30000);
  window.addEventListener('pagehide',stop);window.addEventListener('pageshow',schedule);
  schedule();

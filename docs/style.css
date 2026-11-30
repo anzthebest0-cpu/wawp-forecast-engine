@@ -1443,3 +1443,27 @@ body:not(.point-active) .preview-controls{display:none;}
 #forecast-only-detail{margin:10px 0;padding:9px;}
 #forecast-only-detail>summary{font-size:.82rem;cursor:pointer;font-weight:600;}
 @media(max-width:660px){.unified-meteogram-panel{padding:7px;}.unified-track{padding:4px;}.unified-track svg{min-height:105px;}.unified-track .obs-context-label{font-size:10px;}.unified-toolbar{gap:6px;}.unified-toolbar button,.unified-toolbar select{min-height:40px;}}
+
+/* Astra P1: station-first briefing; reuse gated station and history values. */
+.briefing-active #preview-safety-banner{padding:7px 10px!important;margin-bottom:8px!important;border-width:1px!important;font-size:.78rem;line-height:1.35;color:var(--text-primary)!important;}
+.briefing-active #tab-intel>.header-bar{margin-bottom:8px;}
+.brief-grid{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:8px;}
+.brief-grid .panel{padding:10px;margin:0;}
+.brief-history,.brief-guidance{grid-column:1/-1;}
+.brief-heading{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;}
+.brief-values{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;}
+.brief-values div{min-width:0;}
+.brief-values span{display:block;color:var(--text-secondary);font-size:.72rem;}
+.brief-values strong{display:block;overflow-wrap:anywhere;font-size:.87rem;font-variant-numeric:tabular-nums;}
+.brief-source-group{margin-bottom:6px;}
+.brief-grid h3{font-size:.95rem;margin:0 0 5px;}
+.brief-grid .section-note{margin:4px 0;font-size:.72rem;line-height:1.35;}
+.brief-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.brief-grid button,.brief-shortcuts a{font:inherit;font-size:.78rem;color:var(--text-primary);background:var(--bg-tertiary);border:1px solid var(--border-glass);border-radius:4px;min-height:32px;padding:5px 8px;cursor:pointer;text-decoration:none;}
+.brief-shortcuts a{display:flex;align-items:center;}
+.brief-trend-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
+.brief-trend-grid .awos-history-track{padding:5px;border:0;background:none;}
+.brief-trend-grid .awos-history-track svg{max-height:125px;}
+.brief-trend-grid .awos-history-legend{font-size:.68rem;}
+#tab-intel #shift-status-banner{margin-top:10px;margin-bottom:10px!important;padding:7px 10px!important;font-size:.8rem;}
+@media(max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr);}.brief-values{grid-template-columns:repeat(2,minmax(0,1fr));}.brief-trend-grid{grid-template-columns:minmax(0,1fr);}.brief-grid button,.brief-shortcuts a{min-height:44px;}}
