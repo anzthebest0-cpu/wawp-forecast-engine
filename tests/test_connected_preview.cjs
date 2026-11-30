@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),path=
  const page=await b.newPage({viewport:{width:1440,height:900}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  await page.goto(pathToFileURL(path.resolve('dashboard-connected-preview/TITAN-connected.html')).href+'#tab-matrix',{waitUntil:'domcontentloaded'});
- await page.waitForFunction(()=>!document.getElementById('preview-safety-banner').textContent.includes('until freshness'),{},{timeout:35000});
+ const deadline=Date.now()+35000;let ready=false;while(Date.now()<deadline){const value=await page.locator('#preview-safety-banner').textContent();if(!value.includes('until freshness')){ready=true;break;}await new Promise(r=>setTimeout(r,250));}assert(ready,'Connected preview freshness gate did not settle');
  const source=await page.locator('#connected-source-status').textContent(),gate=await page.locator('#preview-safety-banner').textContent();
  assert.match(await page.locator('#connected-preview-banner').textContent(),/Published TITAN data only/);
  assert.match(await page.locator('#taf-text-display').textContent(),/withheld/i);
