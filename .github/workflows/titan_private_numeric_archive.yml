@@ -2,7 +2,7 @@ name: TITAN private numerical archive
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/titan_private_numeric_archive.yml', 'scripts/titan_private_numeric_archive.py', 'scripts/titan_numeric_drive.py']
+    paths: ['.github/workflows/titan_private_numeric_archive.yml', 'scripts/titan_private_numeric_archive.py', 'scripts/titan_numeric_drive.py', 'scripts/titan_archive_queue.py']
   schedule:
     - cron: '17 2,8,14,20 * * *' # independent archive recovery checks
   workflow_run:
@@ -57,6 +57,8 @@ jobs:
         if: always()
         with:
           name: titan-numeric-archive-report
-          path: titan-numeric-archive-report.json
+          path: |
+            titan-numeric-archive-report.json
+            titan-numeric-archive-queue.json
           if-no-files-found: warn
           retention-days: 30
