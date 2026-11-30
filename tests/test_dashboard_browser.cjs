@@ -15,7 +15,7 @@ const individual={Preview_Manifest:manifest,Temperature:{ECMWF_HRES:Object.fromE
 const archive={metrics:{Month:{Temperature:{overall:{ECMWF_HRES:{MAE:1,RMSE:1.2,Bias:0.2}}},Rainfall:{overall:{ECMWF_HRES:{HSS:.3,CSI:.4}},significance:{fused:{dm_stat:1,p_value:.01,nw_bandwidth:4}}}}}};
 async function fixture(browser,mode,viewport){
   const page=await browser.newPage({viewport});
-  const errors=[],requested=[];
+  const errors=[],requested=[];let documentRequests=0;
   let awosRequests=0;
   const proxy='https://awos-fixture.invalid/awos';
   page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',mode,e.stack||e.message);});
@@ -25,7 +25,7 @@ async function fixture(browser,mode,viewport){
     if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
     if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:7},headers:{'Access-Control-Allow-Origin':root}});}
     if(u.origin!==root)return route.abort();
-    if(u.pathname==='/'){const body=fs.readFileSync(path.join('docs','index.html'),'utf8').replace(/name="titan-awos-proxy" content="[^"]*"/,'name="titan-awos-proxy" content="'+(mode==='mismatch'?proxy:'')+'"');return route.fulfill({body,contentType:'text/html'});}
+    if(u.pathname==='/'){documentRequests++;const body=fs.readFileSync(path.join('docs','index.html'),'utf8').replace(/name="titan-awos-proxy" content="[^"]*"/,'name="titan-awos-proxy" content="'+(mode==='mismatch'?proxy:'')+'"');return route.fulfill({body,contentType:'text/html'});}
     if(!u.pathname.startsWith('/data/'))return route.continue();
     const name=u.pathname.split('/').pop();requested.push(name);
     let data={};
@@ -44,7 +44,7 @@ async function fixture(browser,mode,viewport){
   await page.waitForFunction(()=>!document.getElementById('update-time').textContent.includes('Loading'));
   assert.match(await loc('#taf-text-display').textContent(),/withheld/i);
   assert.equal(await loc('#github-pat-input').count(),0);
-  assert.deepEqual([...new Set(requested)].sort(),['individual_models.json','taf_guidance.json'],'Initial point rendering must not fetch reference exports');
+  assert(requested.includes('taf_guidance.json')&&requested.includes('individual_models.json'));assert(requested.every(x=>['individual_models.json','taf_guidance.json'].includes(x)),'Initial point rendering must not fetch reference exports');
   const open=async id=>{
     const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
     await loc('.nav-links [data-tab="'+parent+'"]').click();
@@ -82,6 +82,7 @@ async function fixture(browser,mode,viewport){
       assert.ok(layout.scroll>0);assert.ok(layout.delta<5);assert.ok(!layout.bg.includes('rgba')&&!layout.bg.includes('transparent'));assert.ok(layout.width>=112);
       await page.screenshot({path:'browser-audit/'+mode+'-rain-scroll-'+viewport.width+'.png'});
     }else{
+      await page.waitForFunction(()=>document.querySelector('#tab-spread').dataset.pointState==='unavailable');
       assert.equal(await loc('#tab-spread').getAttribute('data-point-state'),'unavailable');
       assert.match(await loc('#tab-spread .point-empty').textContent(),/Matching individual[- ]model payload unavailable/);
       assert.equal(await loc('#tab-spread .rain-model-table').count(),0);
@@ -148,6 +149,9 @@ async function fixture(browser,mode,viewport){
     await page.waitForFunction(()=>document.querySelector('#tab-spread')?.dataset.pointState==='available');
     await trace.waitFor();assert.equal(await trace.isChecked(),false);
     assert.equal(await loc('#trace-models input[data-trace-model="GFS_GLOBAL"]').isChecked(),true);
+    assert.equal(documentRequests,1,'Display setting change must not reload the document');
+    assert.equal(requested.filter(x=>x==='taf_guidance.json').length,1);
+    assert.equal(requested.filter(x=>x==='individual_models.json').length,1);
     console.log('TITAN_POPULATED_TRACE_PERSISTENCE_PASS');
   }
   await page.screenshot({path:'browser-audit/'+mode+'-'+viewport.width+'.png',fullPage:false});
