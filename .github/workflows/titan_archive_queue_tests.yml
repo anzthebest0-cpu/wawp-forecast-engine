@@ -3,6 +3,9 @@ on:
   pull_request:
     paths:
       - 'scripts/titan_archive_queue.py'
+      - 'scripts/titan_drive_quota.py'
+      - 'scripts/titan_numeric_drive.py'
+      - 'scripts/test_titan_drive_quota.py'
       - 'scripts/test_titan_archive_queue.py'
       - 'scripts/titan_private_numeric_archive.py'
       - '.github/workflows/titan_archive_queue_tests.yml'
@@ -21,4 +24,5 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest discover -s scripts -p test_titan_archive_queue.py -v
-      - run: python -m py_compile scripts/titan_archive_queue.py scripts/titan_private_numeric_archive.py
+      - run: python -m unittest discover -s scripts -p test_titan_drive_quota.py -v
+      - run: python -m py_compile scripts/titan_archive_queue.py scripts/titan_private_numeric_archive.py scripts/titan_drive_quota.py scripts/titan_numeric_drive.py
