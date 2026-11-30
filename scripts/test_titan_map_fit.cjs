@@ -5,7 +5,7 @@ const base="http://127.0.0.1:8765";
 const html=fs.readFileSync("scripts/titan_public_preview.html","utf8");
 // Synthetic geometry fixture only. Never use these images as weather guidance.
 const init=new Date(Date.now()-3600000).toISOString(),a=new Date(Date.now()+3600000).toISOString(),b=new Date(Date.now()+7200000).toISOString();
-const models=["gfs","ifs"],catalog={labels:{gfs:"GFS",ifs:"IFS"},products:{rain:{title:"Synthetic rain geometry",unit:"mm"}},report:{domains:["kolaka"],sources:Object.fromEntries(models.map(m=>[m,{cycle:init}]))},comparisons:[a,b].map((t,i)=>({product:"rain",domain:"kolaka",valid_utc:t,window_utc:[init,t],panels:models.map(m=>({model:m,init_utc:init,valid_utc:t,lead:i+2,qc:[],path:"fixture.svg",dimensions:[1280,960]}))}))};
+const models=["gfs","ifs"],catalog={labels:{gfs:"GFS",ifs:"IFS"},products:{rain:{title:"Synthetic rain geometry",unit:"mm"}},report:{domains:["kolaka"],sources:Object.fromEntries(models.map(m=>[m,{cycle:init}]))},comparisons:[a,b].map((t,i)=>({product:"rain",domain:"kolaka",valid_utc:t,window_utc:[new Date(Date.parse(t)-3600000).toISOString(),t],panels:models.map(m=>({model:m,init_utc:init,valid_utc:t,lead:i+2,qc:[],path:"fixture.svg",dimensions:[1280,960]}))}))};
 const raster='<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960"><rect width="1280" height="960" fill="white"/><rect x="100" y="80" width="1080" height="740" fill="#a9c9df"/><rect x="100" y="880" width="1080" height="35" fill="#345578"/><text x="100" y="940" font-size="30">SYNTHETIC GEOMETRY ONLY — legend</text></svg>';
 (async()=>{const browser=await chromium.launch();try{
  for(const [width,height] of [[390,544],[784,601],[1126,604],[1680,930],[1920,1290]]){
@@ -28,6 +28,6 @@ const raster='<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960">
   await p.locator("#dual").click();assert.equal(await p.locator("#panels article").count(),2);
   await p.locator("#focus").click();await p.locator("#panels .map").click();assert(await p.locator("#zoom").evaluate(x=>x.open));
   await p.locator("#plus").click();assert.equal(await p.locator("#zoom-level").textContent(),"150%");
-  await p.locator("#close").click();assert.deepEqual(errors,[]);await p.close();
+  await p.locator("#close").click();assert.deepEqual(errors,[]);const requested=new Date(Date.parse(a)+600000).toISOString();await p.goto(base+"/titan/?embedded=1&theme=dark#"+new URLSearchParams({product:"rain",domain:"kolaka",time:requested,window:"[]",requested}));await p.waitForFunction(()=>document.getElementById("map-valid-status").textContent.includes("offset -10 min"));assert.match(await p.locator("#map-valid-status").textContent(),/Spatial accumulation 1 h/);await p.close();
  }
 }finally{await browser.close()}console.log("TITAN_MAP_FIT_FIXTURE_PASS")})().catch(e=>{console.error(e);process.exit(1)});
