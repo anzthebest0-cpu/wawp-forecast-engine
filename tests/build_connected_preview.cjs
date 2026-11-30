@@ -6,6 +6,8 @@ const path=require('node:path');
 const assert=require('node:assert/strict');
 const doc='docs';
 let html=fs.readFileSync(path.join(doc,'index.html'),'utf8');
+// Review packages must never inherit the operational observation relay.
+html=html.replace(/(name="titan-(?:awos|metar)-proxy" content=")[^"]*"/g,'$1"');
 const read=f=>fs.readFileSync(path.join(doc,f),'utf8');
 const inline=s=>s.replace(/<\/script/gi,'<\\/script');
 const demo=String.raw`
