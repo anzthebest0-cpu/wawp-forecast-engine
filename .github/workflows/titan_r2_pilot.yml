@@ -1,0 +1,94 @@
+name: TITAN R2 numerical archive pilot
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/titan_r2_pilot.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: titan-r2-numerical-pilot
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    outputs:
+      marker_sha: ${{ steps.archive.outputs.marker_sha }}
+      marker_bytes: ${{ steps.archive.outputs.marker_bytes }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate storage adapter before access to credentials
+        run: |
+          python -m unittest discover -s scripts -p test_titan_numeric_r2.py -v
+          python -m py_compile scripts/titan_numeric_r2.py scripts/titan_r2_pilot.py
+          aws --version
+          aws s3api put-object --generate-cli-skeleton input | grep -q '"IfNoneMatch"'
+      - run: python -m pip install -r titan-engine/panel-runtime-lock.txt
+      - name: Archive approved source generation only
+        id: archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITAN_R2_ACCESS_KEY_ID: ${{ secrets.TITAN_R2_ACCESS_KEY_ID }}
+          TITAN_R2_SECRET_ACCESS_KEY: ${{ secrets.TITAN_R2_SECRET_ACCESS_KEY }}
+          TITAN_R2_ENDPOINT: ${{ secrets.TITAN_R2_ENDPOINT }}
+        run: python scripts/titan_r2_pilot.py archive 45822462754
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: titan-r2-archive-report
+          path: titan-r2-archive-report.json
+          if-no-files-found: warn
+          retention-days: 30
+  restore:
+    needs: archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r titan-engine/panel-runtime-lock.txt
+      - name: Reconstruct numerical arrays from R2 in fresh runner
+        env:
+          TITAN_R2_ACCESS_KEY_ID: ${{ secrets.TITAN_R2_ACCESS_KEY_ID }}
+          TITAN_R2_SECRET_ACCESS_KEY: ${{ secrets.TITAN_R2_SECRET_ACCESS_KEY }}
+          TITAN_R2_ENDPOINT: ${{ secrets.TITAN_R2_ENDPOINT }}
+          MARKER_SHA: ${{ needs.archive.outputs.marker_sha }}
+          MARKER_BYTES: ${{ needs.archive.outputs.marker_bytes }}
+        run: python scripts/titan_r2_pilot.py restore 45822462754 --marker-sha "$MARKER_SHA" --marker-bytes "$MARKER_BYTES"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: titan-r2-restore-report
+          path: titan-r2-restore-report.json
+          if-no-files-found: warn
+          retention-days: 30
+  status:
+    if: always()
+    needs: [archive, restore]
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ needs.archive.result }}
+          RESTORE: ${{ needs.restore.result }}
+        run: |
+          state=failure
+          if [ "$ARCHIVE" = success ] && [ "$RESTORE" = success ]; then state=success; fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$state" -f context='titan/r2-numerical-pilot' \
+            -f description='R2 pilot archive and independent restore result' \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
