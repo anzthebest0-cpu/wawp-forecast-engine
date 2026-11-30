@@ -1467,3 +1467,14 @@ body:not(.point-active) .preview-controls{display:none;}
 .brief-trend-grid .awos-history-legend{font-size:.68rem;}
 #tab-intel #shift-status-banner{margin-top:10px;margin-bottom:10px!important;padding:7px 10px!important;font-size:.8rem;}
 @media(max-width:900px){.brief-grid{grid-template-columns:minmax(0,1fr);}.brief-values{grid-template-columns:repeat(2,minmax(0,1fr));}.brief-trend-grid{grid-template-columns:minmax(0,1fr);}.brief-grid button,.brief-shortcuts a{min-height:44px;}}
+
+/* Astra P2: readable neutral text, accessible accent colors, larger primary controls. */
+:root.light-mode{--text-muted:#475569;--cyan:#075985;--cyan-dim:#075985;--amber:#92400e;--amber-dim:#78350f;--green:#166534;--green-dim:#166534;--crimson:#be123c;}
+:root.light-mode .apexcharts-xaxis-label,:root.light-mode .apexcharts-yaxis-label,:root.light-mode .apexcharts-title-text,:root.light-mode .apexcharts-xaxis-title-text{fill:#334155!important;}
+:root.light-mode .section-note,:root.light-mode .observation-note{color:#475569;}
+.reference-unavailable{padding:8px 10px;border:1px solid var(--border-glass);border-radius:5px;}
+#terminal-slider,#unified-time-slider{min-height:32px;}
+@media(max-width:900px){
+ #terminal-prev,#terminal-next,#terminal-map,#terminal-time,#unified-now,#unified-history-refresh,#unified-history-hours,.workspace-subnav button{min-height:44px;}
+ #terminal-slider,#unified-time-slider{min-height:44px;}
+}
