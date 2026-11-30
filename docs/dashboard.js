@@ -647,7 +647,7 @@ function openSpatialDiagnostic(product,domain,validUtc){
     if(!allowed.includes(product)||!['kolaka','sulawesi','regional'].includes(domain))return;
     const frame=document.getElementById('spatial-viewer');
     const q=new URLSearchParams(spatialSelectionHash.slice(1));q.set('product',product);q.set('domain',domain);
-    if(validUtc&&Number.isFinite(Date.parse(validUtc))){q.set('time',validUtc);q.set('window','[]');}
+    if(validUtc&&Number.isFinite(Date.parse(validUtc))){q.set('time',validUtc);q.set('window','[]');q.set('requested',validUtc);}else q.delete('requested');
     const src=new URL(frame.dataset.src,location.href);
     src.searchParams.set('theme',document.documentElement.classList.contains('light-mode')?'light':'dark');
     src.hash=q.toString();spatialSelectionHash=src.hash;
