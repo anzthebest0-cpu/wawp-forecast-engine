@@ -76,7 +76,13 @@ async function fixture(browser,mode,viewport){
       const layout=await scroll.evaluate(e=>{const first=e.querySelector('tbody th');e.scrollLeft=0;const initial=first.getBoundingClientRect().left;e.scrollLeft=300;const current=first.getBoundingClientRect().left;return {scroll:e.scrollLeft,delta:Math.abs(current-initial),bg:getComputedStyle(first).backgroundColor,width:first.getBoundingClientRect().width};});
       assert.ok(layout.scroll>0);assert.ok(layout.delta<5);assert.ok(!layout.bg.includes('rgba')&&!layout.bg.includes('transparent'));assert.ok(layout.width>=112);
       await page.screenshot({path:'browser-audit/'+mode+'-rain-scroll-'+viewport.width+'.png'});
-    }else assert.match(await loc('#tab-spread').textContent(),/Matching individual model payload unavailable/);
+    }else{
+      assert.equal(await loc('#tab-spread').getAttribute('data-point-state'),'unavailable');
+      assert.match(await loc('#tab-spread .point-empty').textContent(),/Matching individual[- ]model payload unavailable/);
+      assert.equal(await loc('#tab-spread .rain-model-table').count(),0);
+      assert.equal(await loc('#trace-chart .apexcharts-canvas').count(),0);
+      assert.equal(await loc('#data-table tbody tr').count(),12,'Eligible point mean must survive individual-model mismatch');
+    }
   }
   await open('tab-regional');
   await loc('#analysis-scales button[data-scale="local"]').click();
