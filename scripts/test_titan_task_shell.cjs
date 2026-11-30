@@ -9,11 +9,11 @@ await p.locator('#global-handover').click();assert(await p.locator('#handover-di
 await p.locator('[data-tab="tab-intel"]').click();assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');assert(!(await p.locator('#taf-text-display').isVisible()));
 if(width===1366){
  await p.locator('[data-tab="tab-meteogram"]').click();
- await p.locator('#preview-hours').selectOption('12');await p.waitForURL(u=>u.searchParams.get('hours')==='12');
+ await p.evaluate(()=>window.__titanSettingsProof='same document');await p.locator('#preview-hours').selectOption('12');await p.waitForURL(u=>u.searchParams.get('hours')==='12');
  await p.waitForSelector('[data-workflow-step="observe"]',{state:'attached'});
  assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');
  await p.locator('[data-tab="tab-meteogram"]').click();
- await p.locator('#preview-zone').selectOption('UTC');await p.waitForURL(u=>u.searchParams.get('tz')==='UTC');
+ await p.locator('#preview-zone').selectOption('UTC');await p.waitForURL(u=>u.searchParams.get('tz')==='UTC');assert.equal(await p.evaluate(()=>window.__titanSettingsProof),'same document');
  await p.waitForSelector('[data-workflow-step="observe"]',{state:'attached'});
  assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');
  await p.locator('#global-handover').click();await p.locator('#shift-reset').click();await p.locator('#handover-close').click();
