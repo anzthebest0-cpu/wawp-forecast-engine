@@ -31,6 +31,11 @@ const base='http://127.0.0.1:8765';
    await page.waitForSelector('#trace-chart .apexcharts-canvas',{state:'visible'});assert(await page.locator('#trace-models input').count()>0);await page.locator('#trace-param').selectOption('Rainfall');await page.waitForSelector('#trace-chart .apexcharts-canvas',{state:'visible'});
    await page.waitForFunction(()=>{const p=document.querySelector('.model-trace-panel');return p&&Number(getComputedStyle(p).opacity)===1&&p.querySelector('.apexcharts-series path')&&p.getBoundingClientRect().height>0;});
    await page.locator('.model-trace-panel').screenshot({path:'titan-review-screenshots/model-disagreement-1366.png',animations:'disabled'});
+   const first=page.locator('#trace-models input').first(),modelId=await first.getAttribute('data-trace-model');await first.uncheck();
+   await page.locator('#preview-zone').selectOption('UTC');await page.waitForURL(u=>u.searchParams.get('tz')==='UTC');await page.waitForFunction(()=>document.querySelector('#tab-meteogram')?.dataset.pointState!=='pending');
+   // A manifest can legitimately expire during this test; never restore ineligible data.
+   if(Date.now()<Date.parse(m.expires_at_utc)){await page.locator('[data-tab="tab-meteogram"]').click();await page.locator('[data-workspace-view="tab-spread"]').click();const saved=page.locator('#trace-models input[data-trace-model="'+modelId+'"]');await saved.waitFor();assert.equal(await saved.isChecked(),false);}
+
   }
   console.log('TITAN_POINT_CONTENT_POPULATED_PASS',JSON.stringify({models:Object.keys(m.models).length,displayed_rows:rows.length,source_rows:m.row_count,expiry:m.expires_at_utc}));
  }else{
