@@ -15,7 +15,7 @@ const individual={Preview_Manifest:manifest,Temperature:{ECMWF_HRES:Object.fromE
 const archive={metrics:{Month:{Temperature:{overall:{ECMWF_HRES:{MAE:1,RMSE:1.2,Bias:0.2}}},Rainfall:{overall:{ECMWF_HRES:{HSS:.3,CSI:.4}},significance:{fused:{dm_stat:1,p_value:.01,nw_bandwidth:4}}}}}};
 async function fixture(browser,mode,viewport){
   const page=await browser.newPage({viewport});
-  const errors=[];
+  const errors=[],requested=[];
   let awosRequests=0;
   const proxy='https://awos-fixture.invalid/awos';
   page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',mode,e.stack||e.message);});
@@ -27,12 +27,13 @@ async function fixture(browser,mode,viewport){
     if(u.origin!==root)return route.abort();
     if(u.pathname==='/'){const body=fs.readFileSync(path.join('docs','index.html'),'utf8').replace(/name="titan-awos-proxy" content="[^"]*"/,'name="titan-awos-proxy" content="'+(mode==='mismatch'?proxy:'')+'"');return route.fulfill({body,contentType:'text/html'});}
     if(!u.pathname.startsWith('/data/'))return route.continue();
-    const name=u.pathname.split('/').pop();
+    const name=u.pathname.split('/').pop();requested.push(name);
     let data={};
     if(name==='taf_guidance.json')data={metadata:{preview_manifest:mode==='expired'?{...manifest,expires_at_utc:iso(now-1000)}:manifest,latest_data_pull_utc:iso(now-60000)},data:rows};
     else if(name==='individual_models.json')data=mode==='mismatch'?{...individual,Preview_Manifest:{...manifest,as_of_utc:iso(now-120000)}}:individual;
     else if(name==='latest_weights.json')data={weights:{}};
     else if(name==='latest_performance.json')data=archive;
+    else if(name==='persistency.json')data=[{Datetime:iso(hour-7200000).slice(0,19).replace('T',' '),temperature:27},{Datetime:iso(hour).slice(0,19).replace('T',' '),temperature:28}];
     else if(name==='tafor_intel.json')data={default:{taf_text:'FIXTURE MUST NEVER DISPLAY'}};
     else return route.fulfill({status:404,body:'Unavailable fixture'});
     return route.fulfill({json:data});
@@ -43,6 +44,7 @@ async function fixture(browser,mode,viewport){
   await page.waitForFunction(()=>!document.getElementById('update-time').textContent.includes('Loading'));
   assert.match(await loc('#taf-text-display').textContent(),/withheld/i);
   assert.equal(await loc('#github-pat-input').count(),0);
+  assert.deepEqual([...new Set(requested)].sort(),['individual_models.json','taf_guidance.json'],'Initial point rendering must not fetch reference exports');
   const open=async id=>{
     const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
     await loc('.nav-links [data-tab="'+parent+'"]').click();
@@ -65,6 +67,9 @@ async function fixture(browser,mode,viewport){
     assert.equal(await loc('#tab-meteogram [data-preview-zone]').textContent(),'UTC');
     assert.match(await loc('#terminal-time option').first().textContent(),/UTC$/);
     assert.equal(await loc('.wind-barb-cell').count(),12);
+    await loc('#terminal-next').click();
+    await page.waitForFunction(()=>document.querySelector('#unified-readout')?.textContent.includes('Model ·'));
+    assert.match(await loc('#unified-readout').textContent(),/UTC/);
     await page.screenshot({path:'browser-audit/'+mode+'-meteogram-'+viewport.width+'.png',fullPage:false});
     await open('tab-spread');
     if(mode==='fresh'){
@@ -120,6 +125,8 @@ async function fixture(browser,mode,viewport){
   await page.screenshot({path:'browser-audit/'+mode+'-overview-'+viewport.width+'.png',fullPage:false});
   await open('tab-verify');
   await loc('#historical-scorecard table').waitFor();
+  assert.equal(requested.filter(x=>x==='latest_performance.json').length,1);
+  assert(requested.includes('workflow-readiness.json'));
   assert.match(await loc('#historical-scorecard').textContent(),/Not exported/);
   await loc('[data-sub="verify-leadtime"]').click();
   assert.match(await loc('#verify-leadtime-chart').textContent(),/No validated lead-time/);
@@ -127,6 +134,11 @@ async function fixture(browser,mode,viewport){
   await loc('[data-sub="verify-significancy"]').click();
   assert.match(await loc('#verify-significancy-content').textContent(),/Direction of improvement is not established/);
   for(const id of ['tab-weighter','tab-models','tab-climatology','tab-persistency','tab-health']){await open(id);if(id==='tab-models'&&mode==='fresh')assert.deepEqual(await loc('#model-select option').evaluateAll(els=>els.map(e=>e.value)),['ECMWF_HRES','GFS_GLOBAL']);}
+  await open('tab-persistency');
+  await page.waitForFunction(()=>document.querySelector('#archive-coverage').textContent.includes('2 distinct archived hourly timestamps'));
+  assert.match(await loc('#archive-coverage').textContent(),/1 unrepresented hours/);
+  assert.equal(requested.filter(x=>x==='persistency.json').length,1);
+  await open('tab-verify');assert.equal(requested.filter(x=>x==='latest_performance.json').length,1);
   if(mode==='fresh'){
     await open('tab-spread');
     const trace=loc('#trace-models input[data-trace-model="ECMWF_HRES"]');
