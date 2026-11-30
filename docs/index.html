@@ -14,14 +14,14 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=3-cursor"></script>
     <script src="analysis-workspace.js?v=6-canonical-obs"></script>
-    <script src="forecast-workflow.js?v=restore-readiness"></script>
+    <script src="forecast-workflow.js?v=p0-draft-1"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
-    <script src="awos-history-ui.js?v=2-unified"></script>
+    <script src="awos-history-ui.js?v=p0-zone-1"></script>
     <script src="remote-observations.js?v=1"></script>
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=4-aligned"></script>
-    <script src="terminal-charts.js?v=2-cursor-repair"></script>
+    <script src="terminal-charts.js?v=p0-selection-1"></script>
     <link rel="stylesheet" href="style.css?v=unified-meteogram10">
 </head>
 <body>
@@ -97,7 +97,7 @@
             <div class="panel shift-workflow" id="shift-workflow">
  <div class="workflow-heading"><div><h3>Forecasting workflow</h3><p class="section-note">Review evidence in sequence. Completion is a manual checklist, not certification.</p></div><span id="workflow-count" role="status">0 / 5 reviewed</span></div>
  <div id="workflow-steps" class="workflow-steps"></div>
- <details class="shift-notes"><summary>Shift analysis notes &amp; handover</summary><p class="section-note">Manual working notes only. No forecast generation, transmission, archive or upload. Export before refreshing; page reload clears notes.</p>
+ <details class="shift-notes"><summary>Shift analysis notes &amp; handover</summary><p class="section-note">Manual working notes only. No forecast generation, transmission, archive or upload. Draft is stored only in this browser tab for up to 12 hours from first edit. Export before handover; clear at shift change.</p>
  <div class="shift-note-grid"><label>Forecast period (WITA)<input id="shift-period" maxlength="100" placeholder="e.g. 14–20 WITA"></label><label>Current observations / source times<textarea id="shift-evidence" rows="3" maxlength="3000"></textarea></label><label>Atmospheric drivers / mechanisms<textarea id="shift-drivers" rows="3" maxlength="3000"></textarea></label><label>Model agreement / disagreement<textarea id="shift-models" rows="3" maxlength="3000"></textarea></label><label>Uncertainty / operational implications<textarea id="shift-uncertainty" rows="3" maxlength="3000"></textarea></label></div>
  <div class="observation-links"><button id="shift-export" type="button">Export notes (.txt)</button><button id="shift-reset" type="button">Clear review and notes</button></div><p id="shift-note-status" role="status" class="section-note"></p></details>
  </div>
@@ -278,7 +278,7 @@
 <div class="awos-history-toolbar"><label>History window <select id="awos-history-hours"><option value="3">3 hours</option><option value="6" selected>6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label><button id="awos-history-refresh" type="button">Refresh history</button></div>
 <p id="awos-history-status" class="section-note" role="status">Awaiting history service.</p><div id="awos-history-tendency"></div>
 <div id="awos-history-tracks" class="awos-history-tracks"></div>
-<p class="section-note">UTC · missing periods are gaps. Direction is the raw source bearing (reference unverified); calm has no bearing. Rainfall is the current-hour source accumulation, not a rolling sum.</p>
+<p class="section-note"><span id="awos-history-axis-zone" data-preview-zone>WITA</span> axis · source and report timestamps remain UTC · missing periods are gaps. Direction is the raw source bearing (reference unverified); calm has no bearing. Rainfall is the current-hour source accumulation, not a rolling sum.</p>
 <details class="obs-support"><summary>Recent METAR / SPECI log</summary><div id="awos-history-reports"></div></details>
 </section>
 <details class="obs-support"><summary>Additional measurements and source details</summary>
