@@ -161,6 +161,7 @@ function renderMeteogram(force=false){
  const models=eligible?obsContext.rows.map(modelSample).filter(s=>s.at>=now&&s.at<end).sort((a,b)=>a.at-b.at):[];
  unifiedState={rows,models,now,start,end};
  const scrub=el('unified-time-slider');if(scrub){scrub.max=String(Math.floor((end-start)/60000));scrub.disabled=!rows.length&&!models.length;}
+ const advancedOpen=!!mount.querySelector('#unified-secondary')?.open;
  mount.replaceChildren();
  const status=el('unified-status');if(status)status.textContent=(history?rows.length+' AWOS samples':'AWOS history unavailable')+' · '+(models.length?models.length+' eligible future model hours':'No eligible future model guidance')+' · '+titanPreviewSettings().zone;
  const core=[
@@ -175,7 +176,9 @@ function renderMeteogram(force=false){
  [['Model pressure (hPa)',[['model_pressure','Model pressure','pressure']]],[],models,'Definition not reconciled with AWOS; separate scales'],
  [['Model cloud cover (%) · not ceiling',[['cloud_low','Low','rain'],['cloud_mid','Mid','pressure'],['cloud_high','High','wind']]],[],models,'Model only']
  ];
- for(const [track,o,m,note] of core)mount.append(plot(o,start,end,track,m,{now,note}));
+ const secondary=document.createElement('details');secondary.id='unified-secondary';secondary.open=advancedOpen;const heading=document.createElement('summary');heading.textContent='Additional tracks · humidity, pressure, cloud cover and T−Td';secondary.append(heading);
+ for(const [i,[track,o,m,note]] of core.entries())([0,1,2,5,6].includes(i)?mount:secondary).append(plot(o,start,end,track,m,{now,note}));
+ mount.append(secondary);
  selectUnifiedTime(selectedTime!==null&&selectedTime>=start&&selectedTime<=end?selectedTime:rows.length?rows[rows.length-1].at:models.length?models[0].at:now);
 }
 root.syncUnifiedForecastTime=t=>{if(unifiedState&&Number.isFinite(t)&&t>unifiedState.now&&t>=unifiedState.start&&t<=unifiedState.end)selectUnifiedTime(t,true);};
