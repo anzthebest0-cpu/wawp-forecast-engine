@@ -291,7 +291,7 @@ function renderThunderstormProxy(proxy, renderData) {
 const referenceRequests=new Map(),referenceRendered=new Set();
 function fetchReference(name){
  if(!referenceRequests.has(name)){
-  const task=fetch('data/'+name+'?t='+Date.now()).then(r=>{
+  const task=fetch('data/'+name+'?t='+Date.now(),{signal:AbortSignal.timeout(20000)}).then(r=>{
    if(!r.ok)throw Error('HTTP '+r.status);
    return name.endsWith('.jsonl')?r.text():r.json();
   }).catch(()=>null);
@@ -428,10 +428,53 @@ async function loadReferenceWorkspace(id){
  }catch(err){console.error('Reference workspace failed',id,err);const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Reference display unavailable. Forecast guidance is independent.';document.getElementById(id).prepend(note);}
 }
 
+function startShiftCountdown() {
+    const labelEl = document.getElementById('next-taf-issuance-label');
+    const cdEl = document.getElementById('shift-countdown');
+    if(!labelEl || !cdEl) return;
+    
+    function update() {
+        const now = new Date();
+        const h = now.getUTCHours();
+        const m = now.getUTCMinutes();
+        const s = now.getUTCSeconds();
+        
+        const shifts = [5, 11, 17, 23];
+        let next = shifts.find(shift => shift > h || (shift === h && m === 0 && s === 0));
+        
+        let target = new Date(now);
+        if (next === undefined) {
+            next = 5;
+            target.setUTCDate(target.getUTCDate() + 1);
+        }
+        target.setUTCHours(next, 0, 0, 0);
+        
+        const diff = Math.max(0, target - now);
+        const hrs = Math.floor(diff / 3600000);
+        const mins = Math.floor((diff % 3600000) / 60000);
+        const secs = Math.floor((diff % 60000) / 1000);
+        
+        labelEl.innerText = `${String(next).padStart(2, '0')}00Z`;
+        cdEl.innerText = `in ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+        
+        if(diff < 3600000) { // < 1 hour
+            document.getElementById('shift-status-banner').style.background = 'rgba(245, 158, 11, 0.1)';
+            document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--amber)';
+            cdEl.style.color = 'var(--amber)';
+        } else {
+            document.getElementById('shift-status-banner').style.background = 'rgba(14, 165, 233, 0.1)';
+            document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--cyan)';
+            cdEl.style.color = 'var(--text-primary)';
+        }
+    }
+    update();
+    setInterval(update, 1000);
+}
+
 async function loadDashboard() {
     try {
         const cb = '?t=' + new Date().getTime();
-        const request=name=>fetch('data/'+name+cb).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();});
+        const request=name=>fetch('data/'+name+cb,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();});
         const [guidanceResult,modelResult]=await Promise.allSettled([request('taf_guidance.json'),request('individual_models.json')]);
         const guidanceJson=guidanceResult.status==='fulfilled'&&guidanceResult.value?guidanceResult.value:{data:[]};
         const data = guidanceJson.data || [];
@@ -472,49 +515,7 @@ async function loadDashboard() {
         renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
         setupTerminalCursor(renderData,currentPreview?previewManifest:null);
 
-        function startShiftCountdown() {
-            const labelEl = document.getElementById('next-taf-issuance-label');
-            const cdEl = document.getElementById('shift-countdown');
-            if(!labelEl || !cdEl) return;
-            
-            function update() {
-                const now = new Date();
-                const h = now.getUTCHours();
-                const m = now.getUTCMinutes();
-                const s = now.getUTCSeconds();
-                
-                const shifts = [5, 11, 17, 23];
-                let next = shifts.find(shift => shift > h || (shift === h && m === 0 && s === 0));
-                
-                let target = new Date(now);
-                if (next === undefined) {
-                    next = 5;
-                    target.setUTCDate(target.getUTCDate() + 1);
-                }
-                target.setUTCHours(next, 0, 0, 0);
-                
-                const diff = Math.max(0, target - now);
-                const hrs = Math.floor(diff / 3600000);
-                const mins = Math.floor((diff % 3600000) / 60000);
-                const secs = Math.floor((diff % 60000) / 1000);
-                
-                labelEl.innerText = `${String(next).padStart(2, '0')}00Z`;
-                cdEl.innerText = `in ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
-                
-                if(diff < 3600000) { // < 1 hour
-                    document.getElementById('shift-status-banner').style.background = 'rgba(245, 158, 11, 0.1)';
-                    document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--amber)';
-                    cdEl.style.color = 'var(--amber)';
-                } else {
-                    document.getElementById('shift-status-banner').style.background = 'rgba(14, 165, 233, 0.1)';
-                    document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--cyan)';
-                    cdEl.style.color = 'var(--text-primary)';
-                }
-            }
-            update();
-            setInterval(update, 1000);
-        }
-        startShiftCountdown();
+
         
         renderThunderstormProxy(null, []);
 
@@ -712,6 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupRemoteObservations();
     setupForecastWorkflow();
     setupWorkstationShell();
+    startShiftCountdown();
     loadDashboard();
 });
 
@@ -1086,6 +1088,8 @@ function renderEventWindowVerification(lbMetrics) {
 }
 
 function setupPersistency(persData) {
+    const coverage=document.getElementById('archive-coverage');
+    if(coverage){const times=(Array.isArray(persData)?persData:[]).map(r=>Date.parse(String(r?.Datetime||'').replace(' ','T')+'Z')).filter(Number.isFinite).sort((a,b)=>a-b);const unique=[...new Set(times)];coverage.textContent=unique.length?unique.length+' distinct archived hourly timestamps · '+TitanPreview.label(unique[0],'UTC')+' to '+TitanPreview.label(unique.at(-1),'UTC')+' · '+Math.max(0,Math.floor((unique.at(-1)-unique[0])/3600000)+1-unique.length)+' unrepresented hours within span. Not live.':'No valid archived timestamps available.';}
     if(!persData || persData.length === 0) {
         document.getElementById('persistency-temp-chart').innerText = 'No historical observation data found.';
         document.getElementById('persistency-rain-chart').innerText = 'No historical observation data found.';
