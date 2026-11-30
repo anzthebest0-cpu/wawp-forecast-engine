@@ -44,7 +44,7 @@ def workflow_audit():
         base="actions/workflows/"+str(workflow["id"])+"/runs?branch=main&per_page=100&created=%3E%3D"+since
         payload=api(base)
         rr=payload["workflow_runs"]
-        item={"workflow_state":workflow.get("state"),"counts":dict(Counter(r.get("conclusion") or r["status"] for r in rr)),"possibly_truncated":payload["total_count"]>len(rr),"recent":[]}
+        item={"workflow_path":workflow.get("path"),"workflow_state":workflow.get("state"),"event_counts":dict(Counter(r.get("event") for r in rr)),"counts":dict(Counter(r.get("conclusion") or r["status"] for r in rr)),"possibly_truncated":payload["total_count"]>len(rr),"recent":[]}
         def compact(r):
             rec={k:r.get(k) for k in ("id","event","status","conclusion","created_at","run_started_at","updated_at")}
             a,b=utc(r.get("created_at")),utc(r.get("run_started_at"))
@@ -60,6 +60,10 @@ def workflow_audit():
             scheduled=api(base+"&event=schedule")
             item["scheduled_total_48h"]=scheduled["total_count"]
             item["scheduled_recent"]=[compact(r) for r in scheduled["workflow_runs"][:8]]
+            dispatched=api(base+"&event=workflow_dispatch")
+            item["dispatch_total_48h"]=dispatched["total_count"]
+            item["dispatch_recent"]=[compact(r) for r in dispatched["workflow_runs"][:12]]
+            # workflow_dispatch includes manual and watchdog events; do not attribute all to the watchdog.
         result[name]=item
     return {"window_hours":48,"query":"per-workflow","workflows":result}
 def model_audit():
