@@ -1,0 +1,24 @@
+name: TITAN archive queue tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/titan_archive_queue.py'
+      - 'scripts/test_titan_archive_queue.py'
+      - 'scripts/titan_private_numeric_archive.py'
+      - '.github/workflows/titan_archive_queue_tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest discover -s scripts -p test_titan_archive_queue.py -v
+      - run: python -m py_compile scripts/titan_archive_queue.py scripts/titan_private_numeric_archive.py
