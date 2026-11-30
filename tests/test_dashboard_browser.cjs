@@ -19,7 +19,7 @@ async function fixture(browser,mode,viewport){
   let awosRequests=0;
   const proxy='https://awos-fixture.invalid/awos';
   page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',mode,e.stack||e.message);});
-  page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_FAILED/.test(m.text()))console.log('BROWSER CONSOLE',mode,m.text());});
+  page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_FAILED/.test(m.text())){console.log('BROWSER CONSOLE',mode,m.text());if(/attribute (?:width|height|transform|d):.*NaN/.test(m.text()))errors.push(m.text());}});
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
