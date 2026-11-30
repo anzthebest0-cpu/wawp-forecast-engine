@@ -4,6 +4,7 @@ resumable session. Never overwrite, delete, or blindly recreate an object."""
 import json,os,re,subprocess,time
 from pathlib import Path
 import requests
+from titan_drive_quota import QuotaPacer
 
 PREFIX="wawp:spatial-numerical-v1"
 FOLDER="spatial-numerical-v1"
@@ -27,7 +28,7 @@ def transient(r):
 def cli(*args):
     for delay in DELAYS[:4]:
         if delay:time.sleep(delay)
-        p=subprocess.run(["rclone",*map(str,args),"--tpslimit","0.25","--tpslimit-burst","1","--retries","1","--low-level-retries","2"],capture_output=True,text=True,timeout=600)
+        p=subprocess.run(["rclone",*map(str,args),"--tpslimit","0.1","--tpslimit-burst","1","--retries","1","--low-level-retries","2"],capture_output=True,text=True,timeout=600)
         if p.returncode==0:return p.stdout
         s=p.stderr.lower()
         if not any(x in s for x in ("ratelimitexceeded","rate limit","requests per minute","429","quota metric")):raise ValueError("Drive CLI initialization failed")
@@ -39,7 +40,7 @@ def valid_id(s):return isinstance(s,str) and ID.fullmatch(s) is not None
 class DriveArchive:
     def __init__(self,create_folder=True):
         root=os.environ["WAWP_ARCHIVE_FOLDER_ID"];need(valid_id(root),"Invalid configured archive root")
-        self.root=root;self.parent=None;self.last=0.;self.calls=0;self.inventory_calls=0;self.reserved=[]
+        self.root=root;self.parent=None;self.pacer=QuotaPacer();self.calls=0;self.inventory_calls=0;self.reserved=[]
         # rclone refreshes its OAuth token when necessary. Only resolve the
         # configured root's direct child, never another Drive folder.
         def folder_ids():
@@ -61,8 +62,9 @@ class DriveArchive:
         need(bool(t.get("access_token")),"OAuth token unavailable")
         return {"Authorization":"Bearer "+t["access_token"],"Accept-Encoding":"identity"}
     def pace(self):
-        time.sleep(max(0,8-(time.monotonic()-self.last)))
-        self.last=time.monotonic();self.calls+=1
+        self.pacer.pace();self.calls=self.pacer.calls
+    def observe(self,r):
+        self.pacer.observe(r.status_code,reasons(r),r.headers.get('Retry-After'))
     def retry_log(self,op,r,delay):
         print("TITAN_DRIVE_RETRY",json.dumps({"operation":op,"status":r.status_code,"reasons":sorted(reasons(r)),"delay":delay}),flush=True)
     def get(self,url,params,dest=None,size=None,allow_missing=False):
@@ -72,6 +74,7 @@ class DriveArchive:
             if dest is not None and dest.exists():dest.unlink()
             try:
                 with requests.get(url,headers=self.headers(),params=params,stream=dest is not None,timeout=(20,90),allow_redirects=False) as r:
+                    self.observe(r)
                     if r.status_code==200:
                         if dest is None:return r.json()
                         count=0
@@ -118,6 +121,7 @@ class DriveArchive:
             if delay:time.sleep(delay)
             self.pace()
             with requests.post(UPLOAD+"/files",params=params,headers={**self.headers(),"X-Upload-Content-Type":mime,"X-Upload-Content-Length":str(size)},json={"id":fid,"name":name,"parents":[self.parent],"mimeType":mime},timeout=(20,60),allow_redirects=False) as r:
+                self.observe(r)
                 if r.status_code in (200,201):session=r.headers.get("Location");break
                 self.retry_log("initiate",r,delay)
                 if not transient(r):raise ValueError("Drive initiation rejected: "+str(r.status_code))
@@ -132,6 +136,7 @@ class DriveArchive:
             try:
                 if attempt:
                     with requests.put(session,headers={**self.headers(),"Content-Length":"0","Content-Range":f"bytes */{size}"},data=b"",timeout=(20,60),allow_redirects=False) as r:
+                        self.observe(r)
                         if r.status_code in (200,201):break
                         if r.status_code==308:
                             m=re.fullmatch(r"bytes=0-(\d+)",r.headers.get("Range",""))
@@ -143,6 +148,7 @@ class DriveArchive:
                 with path.open("rb") as f:
                     f.seek(offset)
                     with requests.put(session,headers={**self.headers(),"Content-Type":mime,"Content-Length":str(size-offset),"Content-Range":f"bytes {offset}-{size-1}/{size}"},data=f,timeout=(30,300),allow_redirects=False) as r:
+                        self.observe(r)
                         if r.status_code in (200,201):
                             x=r.json();need(x["id"]==fid and x["name"]==name and int(x["size"])==size and x.get("parents")==[self.parent] and x.get("trashed") is False,"Upload response identity differs");break
                         self.retry_log("media",r,delay)
