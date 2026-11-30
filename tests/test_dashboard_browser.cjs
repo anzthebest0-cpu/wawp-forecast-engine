@@ -80,7 +80,10 @@ async function fixture(browser,mode,viewport){
   }
   await open('tab-regional');
   await loc('#analysis-scales button[data-scale="local"]').click();
-  assert.equal(await loc('#analysis-cards article').count(),4);
+  // Four canonical local source cards plus one native numerical diagnostics card.
+  assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),4);
+  assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),1);
+  assert.equal(await loc('#analysis-cards [data-diagnostic="rain"]').count(),1);
   await loc('#analysis-scales button[data-scale="global"]').click();
   await loc('#analysis-cards button').first().click();
   await page.waitForFunction(()=>document.getElementById('analysis-image-status').textContent.includes('unavailable'));
@@ -115,6 +118,17 @@ async function fixture(browser,mode,viewport){
   await loc('[data-sub="verify-significancy"]').click();
   assert.match(await loc('#verify-significancy-content').textContent(),/Direction of improvement is not established/);
   for(const id of ['tab-weighter','tab-models','tab-climatology','tab-persistency','tab-health']){await open(id);if(id==='tab-models'&&mode==='fresh')assert.deepEqual(await loc('#model-select option').evaluateAll(els=>els.map(e=>e.value)),['ECMWF_HRES','GFS_GLOBAL']);}
+  if(mode==='fresh'){
+    await open('tab-spread');
+    const trace=loc('#trace-models input[data-trace-model="ECMWF_HRES"]');
+    await trace.waitFor();await trace.uncheck();
+    await loc('#preview-zone').selectOption('WITA');
+    await page.waitForURL(u=>u.searchParams.get('tz')==='WITA');
+    await page.waitForFunction(()=>document.querySelector('#tab-spread')?.dataset.pointState==='available');
+    await trace.waitFor();assert.equal(await trace.isChecked(),false);
+    assert.equal(await loc('#trace-models input[data-trace-model="GFS_GLOBAL"]').isChecked(),true);
+    console.log('TITAN_POPULATED_TRACE_PERSISTENCE_PASS');
+  }
   await page.screenshot({path:'browser-audit/'+mode+'-'+viewport.width+'.png',fullPage:false});
   assert.deepEqual(errors,[],'uncaught browser exceptions');
   await page.close();
