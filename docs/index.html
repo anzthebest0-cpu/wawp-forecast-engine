@@ -22,7 +22,7 @@
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=4-aligned"></script>
     <script src="terminal-charts.js?v=p0-selection-1"></script>
-    <link rel="stylesheet" href="style.css?v=p1-briefing">
+    <link rel="stylesheet" href="style.css?v=p1-spatial">
 </head>
 <body>
 
@@ -96,7 +96,7 @@
   <button type="button" data-brief-product="ir">Himawari IR</button><button type="button" data-brief-product="wv">Water vapor</button>
   <a href="https://www.bmkg.go.id/cuaca/radar" target="_blank" rel="noopener noreferrer">Radar ↗</a><a href="https://lightning.bmkg.go.id/map/monitoring" target="_blank" rel="noopener noreferrer">Lightning ↗</a>
   <a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">SIGMET ↗</a><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">SIGWX ↗</a></div>
-  <p class="section-note">Check original scan / valid times and coverage. Links do not imply active hazards.</p><button type="button" data-open-tab="tab-observations">Full station &amp; remote observations</button>
+  <p class="section-note">Check original scan / valid times and coverage. Links do not imply active hazards.</p><button type="button" data-open-tab="tab-observations">Full station &amp; remote observations</button><button type="button" data-open-tab="tab-spatial">Spatial forecast</button>
  </section>
  <section class="panel brief-panel brief-history" aria-label="Recent station evolution"><div class="brief-heading"><h3>Recent evolution</h3><button type="button" data-open-tab="tab-observations">All station tracks</button></div><p id="brief-history-status" class="section-note" role="status">Retrieving rolling AWOS history…</p><div id="brief-history-tracks" class="brief-trend-grid"></div></section>
  <section class="panel brief-panel brief-guidance" aria-label="Upcoming airport guidance"><div class="brief-heading"><h3>Upcoming airport guidance</h3><button type="button" data-open-tab="tab-meteogram">Full guidance</button></div><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p></section>
