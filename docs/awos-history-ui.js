@@ -73,6 +73,7 @@ function plot(rows,start,end,track,models=[],options={}){
  }
  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);add('line',{x1:L,x2:R,y1:y,y2:y,class:'obs-context-grid'});add('text',{x:L-5,y:y+4,'text-anchor':'end',class:'obs-context-label'},bearing?String(v):v.toFixed(1));}
  const zone=typeof titanPreviewSettings==='function'?titanPreviewSettings().zone:'UTC';
+ svg.setAttribute('aria-label',title+' · '+zone+' time axis; missing observations left as gaps');
  const ticks=unified?(small?4:7):4;
  for(let i=0;i<=ticks;i++){const t=start+(end-start)*i/ticks;const label=typeof TitanPreview!=='undefined'?TitanPreview.label(t,zone,true):new Date(t).toISOString().slice(11,16);add('text',{x:X(t),y:H-9,'text-anchor':i===0?'start':i===ticks?'end':'middle',class:'obs-context-label'},label);}
  for(const [key,label,cls] of series){
@@ -105,6 +106,7 @@ function plot(rows,start,end,track,models=[],options={}){
  for(const [,label,cls] of series){const item=document.createElement('span'),swatch=document.createElement('i');swatch.className=cls;item.append(swatch,document.createTextNode(label));legend.append(item);}
  if(unified&&options.note)legend.append(document.createTextNode(options.note));
  else if(models.length)legend.append(document.createTextNode(' · dashed: model, solid: observations'));
+ legend.append(document.createTextNode(' · Axis: '+zone));
  card.append(legend);return card;
 }
 let data=null,controller=null,timer=null,sequence=0,lastRequest=0;
@@ -181,6 +183,7 @@ function paint(){
  if(!data)return;
  if(!el('tab-observations')?.classList.contains('active')){renderMeteogram();return;}
  const mount=el('awos-history-tracks');mount.replaceChildren();
+ const axis=el('awos-history-axis-zone');if(axis)axis.textContent=titanPreviewSettings().zone;
  const now=Date.now(),start=now-data.hours*HOUR,rows=data.rows.filter(s=>s.at>=start&&s.at<=now),reports=data.reports.filter(r=>r.at>=start&&r.at<=now);
  const latest=rows[rows.length-1];
  el('awos-history-status').textContent=rows.length?rows.length+' unique samples · last '+stamp(latest.at)+' · '+(now-latest.at>300000?'latest sample stale':'recent sample')+' · '+data.hours+' h window':'No samples collected yet in this window.';
