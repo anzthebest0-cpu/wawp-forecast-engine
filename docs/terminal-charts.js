@@ -7,7 +7,11 @@ const TERMINAL_MODEL_STYLE={
 let terminalState={rows:[],manifest:null,index:0}, terminalMounts=new Map(), traceChart=null, traceGeneration=0;
 const terminalEl=id=>document.getElementById(id);
 let terminalRenderGeneration=0;
-const pointCharts=new Set(),cursorCleanup=new Map();
+const pointCharts=new Set(),cursorCleanup=new Map(),pointWidths=new WeakMap();
+function resizeVisiblePointCharts(){
+ for(const chart of pointCharts){const mount=chart.el,w=mount?.clientWidth;if(!mount?.isConnected||!mount.getClientRects().length||!Number.isFinite(w)||w<20||pointWidths.get(chart)===w)continue;pointWidths.set(chart,w);chart.updateOptions({chart:{width:w}},false,false,false).catch(e=>{if(pointCharts.has(chart))console.error('Visible chart resize failed',e);});}
+}
+window.addEventListener('resize',()=>requestAnimationFrame(resizeVisiblePointCharts));
 function resetPointCharts(){
  terminalRenderGeneration++;traceGeneration++;
  for(const cleanup of cursorCleanup.values())cleanup();cursorCleanup.clear();terminalMounts.clear();
@@ -92,7 +96,7 @@ function initAlignedTerminalCharts(data,rows,manifest){
  function draw(id,title,series,colors,type,unit,extra={}){
   const m=terminalEl(id);if(!m||m.dataset.rendered||!previewIsCurrent(manifest))return;m.dataset.rendered='1';
   if(!series.some(s=>s.data?.some(p=>TitanPreview.numeric(p[1])!==null))){m.textContent=title+': no model values.';return;}
-  const chart=new ApexCharts(m,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'aligned-'+id,type,height:176,animations:{enabled:false},toolbar:{show:false},zoom:{enabled:false},redrawOnParentResize:true,events:{mounted:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);},updated:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);}}},title:{text:title,style:{fontSize:'12px',fontWeight:600}},series,colors,
+  const chart=new ApexCharts(m,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'aligned-'+id,type,height:176,animations:{enabled:false},toolbar:{show:false},zoom:{enabled:false},redrawOnParentResize:false,redrawOnWindowResize:false,events:{mounted:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);},updated:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);}}},title:{text:title,style:{fontSize:'12px',fontWeight:600}},series,colors,
    dataLabels:{enabled:false},stroke:{curve:'straight',width:type==='bar'?0:2,dashArray:series.length===2?[0,4]:0},fill:{type:'solid',opacity:1},dropShadow:{enabled:false},
    grid:{...TITAN_BASE.grid,padding:{left:2,right:12,top:0,bottom:0}},
    xaxis:{...previewXAxis(),min:bounds.min,max:bounds.max, tickAmount:6,tooltip:{enabled:false}},
@@ -132,7 +136,7 @@ function setupModelTraces(models,times){
   for(const m of ordered.filter(x=>selected.has(x))){const values=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!values.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data:values});colors.push(style(m)[1]);dashes.push(dash(m));}
   note.textContent=series.length+' displayed model traces. Missing values remain gaps. Colors identify models, not relative skill.';
   if(!series.length){mount.textContent='No matching values in the selected models.';return;}
-  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false},events:{mounted:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);},updated:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);}}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
+  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false},events:{mounted:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);},updated:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);}}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
   traceChart=chart;pointCharts.add(chart);chart.render().then(()=>{if(gen===traceGeneration&&terminalCurrent())attachTerminalCursor(mount,terminalState.rows,chart);}).catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
  }
  param.onchange=draw;draw();
