@@ -13,6 +13,7 @@ def gh(*args):return subprocess.check_output(["gh",*map(str,args)],text=True)
 def api(path):return json.loads(gh("api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/"+path))
 from titan_numeric_drive import DriveArchive,NAME
 from titan_archive_queue import plan
+from titan_drive_quota import QuotaDeferred, operational_busy
 def put(path,a,work,drive):
     name=path.name;need(NAME.fullmatch(name),"Unsafe archive object")
     existing=name in a
@@ -54,6 +55,15 @@ def archive(run,drive,a):
                 need(all(ref[k]==v for k,v in s.items()) and ref["name"]=="model-"+model+"-"+s["manifest_sha256"]+".zip" and a.get(ref["name"])=={"id":ref["id"],"size":ref["bytes"]},"Committed archive reference differs")
             print("TITAN_PRIVATE_ALREADY_COMMITTED",run,flush=True);return True
         refs={}
+        # Diagnostic only: a receipt never substitutes for a new independent
+        # byte-for-byte readback. Persist after each verified model so a later
+        # quota failure does not erase the evidence of partial progress.
+        def progress(status):
+            Path("titan-numeric-archive-progress.json").write_bytes(dump({
+                "status":status,"source_run":run,"models_verified":sorted(refs),
+                "verified_bytes":sum(x["bytes"] for x in refs.values()),
+                **drive.pacer.report()}))
+        progress("started")
         expected={m:"model-"+m+"-"+receipt["sources"][m]["manifest_sha256"]+".zip" for m in MODELS}
         missing=sum(n not in a for n in expected.values())+1
         drive.reserve(missing)
@@ -73,10 +83,10 @@ def archive(run,drive,a):
                 for src in [f/"manifest.json",*[f/e["file"] for e in rows]]:
                     info=zipfile.ZipInfo(src.name,(1980,1,1,0,0,0))
                     with src.open("rb") as x,z.open(info,"w",force_zip64=True) as y:shutil.copyfileobj(x,y,1024*1024)
-            ref=put(p,a,w,drive);refs[model]={**s,**ref};print("TITAN_PRIVATE_MODEL_PACK_PASS",json.dumps({"model":model,"cycle":s["cycle"],"bytes":ref["bytes"]}),flush=True)
+            ref=put(p,a,w,drive);refs[model]={**s,**ref};progress("partial");print("TITAN_PRIVATE_MODEL_PACK_PASS",json.dumps({"model":model,"cycle":s["cycle"],"bytes":ref["bytes"]}),flush=True)
         generation={"schema":1,"source_run":run,"source_revision":r["head_sha"],"catalog_sha256":receipt["catalog_sha256"],"models":refs,"native_leads":sum(s["entries"] for s in refs.values())}
         need(generation["native_leads"]==81,"Incomplete model archive")
-        p=w/marker;p.write_bytes(dump(generation));put(p,a,w,drive)
+        p=w/marker;p.write_bytes(dump(generation));put(p,a,w,drive);progress("committed")
         Path("titan-numeric-archive-report.json").write_bytes(dump({"passed":True,"source_run":run,"private_prefix":PREFIX,"models":5,"native_leads":81,"archive_bytes":sum(x["bytes"] for x in refs.values()),"deletions":0,"folder_inventory_calls":drive.inventory_calls,"drive_api_calls":drive.calls}))
         print("TITAN_PRIVATE_NUMERIC_ARCHIVE_PASS",run,flush=True)
         return True
@@ -90,7 +100,25 @@ def queue(a):
         raise ValueError("Unrecoverable source gaps remain; inspect queue report")
     return None
 def main(arg):
-    drive=DriveArchive();a=drive.inventory()
+    busy=operational_busy(api)
+    if busy:
+        report={"status":"deferred_operational_priority",**busy}
+        Path("titan-numeric-archive-transport.json").write_bytes(dump(report))
+        print("TITAN_PRIVATE_DEFERRED",json.dumps(report),flush=True)
+        # Fail visibly rather than count a deferred transfer as an archive pass.
+        raise ValueError("Operational Drive workflow busy; defer regional archival")
+    drive=None
+    try:
+        drive=DriveArchive()
+        run_queue(arg,drive)
+    except QuotaDeferred:
+        print("TITAN_PRIVATE_QUOTA_DEFERRED",flush=True)
+        raise
+    finally:
+        if drive is not None:
+            Path("titan-numeric-archive-transport.json").write_bytes(dump(drive.pacer.report()))
+def run_queue(arg,drive):
+    a=drive.inventory()
     if arg=="auto":
         run=queue(a)
         if run is None:
