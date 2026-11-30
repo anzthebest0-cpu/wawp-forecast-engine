@@ -35,7 +35,7 @@ def archive(run,w,r2):
     # Prove create-only semantics on identical existing bytes, not destructive test data.
     second=w/"conditional";second.mkdir()
     need(r2.put_verified(mp,second/mp.name)["reused"],"R2 did not reject conditional write")
-    report={"passed":True,"source_run":run,"catalog_sha256":receipt["catalog_sha256"],"marker_sha256":marker_sha,"marker_bytes":mp.stat().st_size,"models":len(refs),"native_leads":81,"pack_bytes":sum(x["bytes"] for x in refs.values()),"bucket_bytes_before":before,"planned_new_bytes":added,"bucket_bytes_after":sum(r2.inventory().values()),"cap_bytes":CAP,"reused_packs":reused,"conditional_write_rejected":True,"api_operations":r2.calls,"deletions":0}
+    report={"passed":True,"source_run":run,"catalog_sha256":receipt["catalog_sha256"],"marker_sha256":marker_sha,"marker_bytes":mp.stat().st_size,"models":len(refs),"native_leads":81,"pack_bytes":sum(x["bytes"] for x in refs.values()),"bucket_bytes_before":before,"planned_new_bytes":added,"bucket_bytes_after":sum(r2.inventory().values()),"cap_bytes":r2.cap,"reused_packs":reused,"conditional_write_rejected":True,"api_operations":r2.calls,"deletions":0}
     print("TITAN_R2_ARCHIVE_PASS",json.dumps(report),flush=True)
     return report
 
