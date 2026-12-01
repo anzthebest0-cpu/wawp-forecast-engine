@@ -1,0 +1,25 @@
+name: WAWP offline revision and CRPS checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/research_revision_crps.py'
+      - 'tests/test_research_revision_crps.py'
+      - '.github/workflows/wawp_revision_crps_checks.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline regression without archives or credentials
+        run: |
+          python -m pip install numpy pandas scipy pytest
+          PYTHONPATH=. python -m pytest -q tests/test_research_revision_crps.py
