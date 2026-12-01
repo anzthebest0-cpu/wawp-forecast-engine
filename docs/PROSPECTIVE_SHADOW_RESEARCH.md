@@ -242,3 +242,57 @@ It verifies the original archive digests, exact 24 combined frozen fits,
 on the three disjoint frozen holdouts. No private station rows are
 added to the repository. No operational forecast, dashboard, R2 or
 TAF changes.
+
+## Successive-cycle distribution trial (1 December)
+
+The [offline revision/CRPS study](FORECAST_REVISION_CRPS_RESEARCH.md)
+found modest aggregate distribution-score gains from mixing exact
+successive cycles, not reliable stability-to-accuracy relationships.
+Freeze one 50/50 mixture candidate, with no new provider retrieval:
+latest seven-core family-equal distribution versus the previous exact
+12-hour initialization, versus the two distributions mixed equally.
+Related IFS feeds retain half of one family weight within each cycle.
+The mixture is not fourteen independent members. No change to live
+point guidance, model weights, TAF, or warning policy.
+
+The previous cycle must come from its original validated private shadow
+source bundle, with matching digest in the training inventory, all seven
+member receipts and checksums, and receipt times no later than the new
+initialization. Do not substitute a retrospectively downloaded run or
+a different cycle. Compare +18 to +84 hours, six-hour grid, identical
+valid times and complete seven-core forecast rain windows for both
+cycles, with the whole six-hour window in the future at final issuance.
+Store latest/prior member values and earlier source identity only in
+the immutable private forecast. Raw comparison does not require fresh
+AWOS at issue; verification still requires actual target observations.
+
+For temperature, dew point, QFF and sustained wind, independently fit
+two empirical signed-residual distributions for the latest and mixed
+point centers. Use matched complete historical raw cycle pairs within
+the previous 30-day *valid-time* window, strictly pre-initialization
+observations, at least 40 distinct valid hours/15 UTC dates, and current
+target AWOS within 48 hours. Historical source bytes must have been
+retrieved before actual issue; original historical receipt latency is
+unknown, so these fitted residuals are a new exploratory method, not
+the previous interval candidate or proof of historic real-time skill.
+Equal total weight per distinct validating hour prevents duplicated
+targets dominating fits. Shift each respective center by its own
+observed-minus-predicted residual distribution, constrained to existing
+parameter validity limits. Withhold calibration rather than falling
+back or applying latest residuals to the mixed center. Fit samples and
+timestamps are frozen privately; filter elapsed targets and stale fits
+at final serialization. Prior forecasts remain readable, never backfill.
+
+Compute exact weighted empirical CRPS for latest/previous/mixed and,
+on the common calibration-active subset only, both new residual
+distributions and raw comparators. Also report 80/90% empirical interval
+coverage, width and interval score on that subset and raw-point MAE.
+Rainfall uses observed complete six-hour totals and Brier score for
+>=1/5 mm family votes, with descriptive .5-cut contingency counts and
+CSI; no probability recalibration or warning decision. Group by lead
+and actual receipt lead, observed wet/dry/unknown; use paired week-block bootstrap intervals
+for score contrasts. Keep raw and calibrated sample counts distinct.
+Minimum review support is 30 distinct verified UTC dates and 20 wet
+valid times (separately on calibration-active cases). These are review
+minima only, not promotion. The public status contains counts and
+withholding reasons, not forecast or observation values.
