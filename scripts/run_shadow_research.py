@@ -87,6 +87,13 @@ def main():
         issued=datetime.now(UTC)
         if any(v[2]>issued for v in history.values()):raise ValueError('future source receipt in training snapshot')
         data=s.build_forecast(init,issued,source_hash,current,history,obs,obs_inventory,inventory)
+        # Only a verified original prior shadow capture may be used for the
+        # current-cycle mixture; historical reconstructed runs are fit-only.
+        prior_path=dirs['source']/f'shadow-source-{s.cycle_key(init-timedelta(hours=12))}.zip'
+        prior_sha=None;prior={}
+        if prior_path.exists():
+            _,prior=s.read_shadow_source(prior_path);prior_sha=s.digest(prior_path.read_bytes())
+        data['cycle_distribution']=s.cycle_shadow.build(data,current,prior,prior_sha,history,obs,s.forecast_at,s.obs_at)
         # Issue at serialization time, not before potentially slow fitting.
         issued=datetime.now(UTC);data['issued_at_utc']=s.timestamp(issued)
         data['rows']=[r for r in data['rows'] if s.parse_time(r['valid_utc'])>issued and (r['parameter']!='precipitation' or s.parse_time(r['valid_utc'])-timedelta(hours=6)>=issued)]
@@ -95,6 +102,7 @@ def main():
         s.temperature_shadow.retime(data)
         s.temperature_regime.retime(data)
         s.uncertainty_shadow.retime(data)
+        s.cycle_shadow.retime(data)
         s.validate_forecast(data)
         body=(json.dumps(data,indent=2,allow_nan=False)+'\n').encode();name=f'shadow-forecast-{cycle}-{s.digest(body)}.json';path=dirs['new']/name
         path.write_bytes(body);publish(path,fc,dirs['readback']);forecasts.append(data);existing=data;new=True
@@ -120,6 +128,10 @@ def main():
     status['uncertainty_portfolio']={k:v for k,v in verification['uncertainty_portfolio'].items() if k!='scores'}
     status['uncertainty_portfolio']['current_cycle_vectors']={p:sum(v['parameter']==p for v in existing.get('uncertainty_portfolio',{}).get('vectors',[])) for p in s.uncertainty_shadow.PARAMS}
     status['uncertainty_portfolio']['current_cycle_withheld']=existing.get('uncertainty_portfolio',{}).get('withheld',{})
+    status['cycle_distribution']={k:v for k,v in verification['cycle_distribution'].items() if k!='scores'}
+    status['cycle_distribution']['current_cycle_vectors']=len(existing.get('cycle_distribution',{}).get('vectors',[]))
+    status['cycle_distribution']['current_cycle_calibrated']=sum(v['calibration_active'] for v in existing.get('cycle_distribution',{}).get('vectors',[]))
+    status['cycle_distribution']['current_cycle_withheld']=existing.get('cycle_distribution',{}).get('withheld',{})
     args.report.parent.mkdir(parents=True,exist_ok=True);json_file(args.report,status);print(json.dumps(status),flush=True)
 
 
