@@ -2,7 +2,7 @@
 // Read-only public-site acceptance sample; no data generation or archive mutation.
 const {chromium}=require('playwright'),fs=require('node:fs');
 const site='https://anzthebest0-cpu.github.io/wawp-forecast-engine/';
-const marker='dashboard.js?v=p4-final',n=10;
+const marker='dashboard.js?v=p4-final-1',n=10;
 const archives=new Set(['tafor_intel.json','latest_weights.json','latest_performance.json','climatology.json','db_health.json','persistency.json','diurnal_climatology.json','system_workflow.json','operational_residuals.json','tafor_shadow.json','weight_history.jsonl','workflow-readiness.json']);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const quantile=(v,q)=>{const s=v.slice().sort((a,b)=>a-b);return s.length?s[Math.max(0,Math.ceil(s.length*q)-1)]:null;};
@@ -11,7 +11,7 @@ const quantile=(v,q)=>{const s=v.slice().sort((a,b)=>a-b);return s.length?s[Math
  try{
   // Publication is asynchronous on GitHub; never benchmark the previous release as this one.
   let deployed=false;
-  for(let i=0;i<36;i++){
+  for(let i=0;i<72;i++){
    try{const r=await fetch(site+'?audit_release='+Date.now(),{signal:AbortSignal.timeout(8000),cache:'no-store'});deployed=r.ok&&(await r.text()).includes(marker);}catch(_){}
    if(deployed)break;await sleep(10000);
   }
@@ -30,10 +30,10 @@ const quantile=(v,q)=>{const s=v.slice().sort((a,b)=>a-b);return s.length?s[Math
      await p.waitForFunction(()=>{const b=document.querySelector('#preview-safety-banner');return b&&!b.textContent.includes('until freshness');},{},{timeout:25000});
      Object.assign(record,await p.evaluate(()=>{
       const b=document.querySelector('#preview-safety-banner').textContent,nav=performance.getEntriesByType('navigation')[0],resources=performance.getEntriesByType('resource');
-      const rows=document.querySelectorAll('#brief-hourly table tbody tr').length;
-      return {gate:b,point_rows:rows,point_ready_ms:Math.round(performance.now()),fcp_ms:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0),dcl_ms:Math.round(nav?.domContentLoadedEventEnd||0),decoded_resource_bytes:resources.reduce((a,r)=>a+(r.decodedBodySize||0),0),transferred_resource_bytes:resources.reduce((a,r)=>a+(r.transferSize||0),0)};
+      const rows=Math.max(0,document.querySelectorAll('#brief-hourly table thead th').length-1);
+      return {gate:b,point_hours:rows,point_ready_ms:Math.round(performance.now()),fcp_ms:Math.round(performance.getEntriesByName('first-contentful-paint')[0]?.startTime||0),dcl_ms:Math.round(nav?.domContentLoadedEventEnd||0),decoded_resource_bytes:resources.reduce((a,r)=>a+(r.decodedBodySize||0),0),transferred_resource_bytes:resources.reduce((a,r)=>a+(r.transferSize||0),0)};
      }));
-     record.eligible=record.gate.startsWith('RAW MODEL PREVIEW')&&record.point_rows>0;
+     record.eligible=record.gate.startsWith('RAW MODEL PREVIEW')&&record.point_hours>0;
      record.archive_requests=[...new Set(requests.filter(x=>archives.has(x)))];record.point_requests=[...new Set(requests)];record.page_errors=errors.slice();
     }catch(e){record.error=e.message;}
     results.push(record);console.log('TITAN_BENCHMARK_SAMPLE',JSON.stringify(record));
