@@ -1,7 +1,7 @@
 name: TITAN nowcast source check
 on:
   push:
-    branches: [codex/titan-focused-nowcast]
+    branches: [codex/titan-daily-cb-animation]
     paths: ['.github/workflows/titan_nowcast_source_check.yml']
   workflow_dispatch:
 permissions:
@@ -26,7 +26,7 @@ jobs:
           python - <<'PY'
           import io, json, urllib.request
           from PIL import Image
-          url='https://inderaja.bmkg.go.id/IMAGE/ANIMASI/H08_EH_Region3_m18.gif'
+          url='https://web-aviation.bmkg.go.id/prakcb/01122026/CB_FORECAST_ANIMATION_01122026.gif'
           try:
               with urllib.request.urlopen(url,timeout=25) as r:
                   body=r.read(20000001)
