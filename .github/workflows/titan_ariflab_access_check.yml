@@ -1,0 +1,73 @@
+name: TITAN Ariflab public access diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/titan_ariflab_access_check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  statuses: write
+concurrency:
+  group: titan-ariflab-access-check
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Record diagnostic pending
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA -f state=pending -f context=titan/ariflab-access -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+      - name: Check existing public product URLs without credentials
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, urllib.parse, json, re, concurrent.futures
+          base = 'https://ariflab.meteopenerbangan.com/'
+          paths = ['', 'weather_map.png', 'wind_speed_map.png', 'clouds_map.png', 'all_metar.txt', 'metar_webgis_interactive.html', 'taf_hourly_board.html', 'CB_PRED_H1_BANDARA.png', 'CB_PRED_H2_BANDARA.png', 'CB_PRED_H3_BANDARA.png']
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          def probe(path):
+              result = {'product': path or '/'}
+              try:
+                  opener = urllib.request.build_opener(NoRedirect)
+                  request = urllib.request.Request(base + path, headers={'User-Agent':'TITAN-public-access-diagnostic/1.0'})
+                  try:
+                      response = opener.open(request, timeout=12)
+                  except urllib.error.HTTPError as exc:
+                      response = exc
+                  with response as r:
+                      result['status'] = r.code
+                      result['content_type'] = r.headers.get('Content-Type','').split(';')[0]
+                      auth = r.headers.get('WWW-Authenticate','')
+                      result['authentication_challenge'] = bool(auth)
+                      if auth:
+                          scheme = auth.split()[0].lower()
+                          result['auth_scheme'] = scheme if scheme in ('basic','digest','bearer','negotiate') else 'other'
+                      redirect = r.headers.get('Location','')
+                      if redirect:
+                          loc = urllib.parse.urlsplit(urllib.parse.urljoin(base, redirect))
+                          result['redirect_host'] = loc.hostname
+                          result['redirect_login_hint'] = bool(re.search(r'login|signin|auth|sso',loc.path,re.I))
+                      if 'html' in result['content_type']:
+                          body = r.read(65536).decode('utf-8','replace')
+                          result['password_form_hint'] = bool(re.search(r'type\s*=\s*["\']?password\b',body,re.I))
+                      elif result['content_type'] == 'image/png':
+                          result['png_signature_valid'] = r.read(8) == b'\x89PNG\r\n\x1a\n'
+              except Exception as e:
+                  result['error_type'] = type(e).__name__
+              return result
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+              results = list(pool.map(probe,paths))
+          for row in results:
+              print('ARIFLAB_ACCESS',json.dumps(row))
+          PY
+      - name: Report diagnostic completion
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ job.status }}
+        run: |
+          case "$RESULT" in success) state=success;; *) state=failure;; esac
+          gh api --method POST repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA -f state="$state" -f context=titan/ariflab-access -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" -f description='Diagnostic execution status; product HTTP results in log'
