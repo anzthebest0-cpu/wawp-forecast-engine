@@ -1,0 +1,63 @@
+name: WAWP Multi-year Historical Skill Research
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wawp-multiyear-skill-research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/multiyear-skill-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install minimal dependencies and test chronology
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y rclone zstd
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_multiyear_skill.py --self-test
+      - name: Restore fixed archived checkpoint and run read-only replay
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/multiyear-research"
+          mkdir -p "$work"
+          export RCLONE_CONFIG="$work/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG" "$work/research.db"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          name="wawp_forecasts-45279365274-1.db.zst"
+          rclone copyto "wawp:checkpoints/$name" "$work/$name" --transfers 1
+          rclone copyto "wawp:checkpoints/$name.json" "$work/$name.json" --transfers 1
+          PYTHONPATH=. python -m src.storage_snapshot restore "$work/$name" "$work/research.db"
+          PYTHONPATH=. python scripts/research_multiyear_skill.py --db "$work/research.db" --out artifacts/multiyear-skill/summary.json
+      - name: Upload aggregate scores only
+        uses: actions/upload-artifact@v4
+        with:
+          name: multiyear-skill-aggregates
+          path: artifacts/multiyear-skill/summary.json
+          retention-days: 30
+          if-no-files-found: error
