@@ -181,7 +181,7 @@ def evaluate(v,p,start,end):
 
 def self_test():
     assert np.allclose(diff([359,1],[1,359],True),[-2,2])
-    assert np.allclose(center(np.array([[359,1]]),np.array([.5,.5]),True)%360,0,atol=1e-7)
+    assert np.allclose(diff(center(np.array([[359,1]]),np.array([.5,.5]),True),0,True),0,atol=1e-7)
     assert events(np.array([1,0,1,0]),np.array([2,2,0,0]),1.5)["csi"]==1/3
     times=pd.date_range("2023-01-01", "2024-02-01",freq="h",tz="UTC")
     data=pd.DataFrame({m:np.full(len(times),28.) for m in MODELS},index=times)
