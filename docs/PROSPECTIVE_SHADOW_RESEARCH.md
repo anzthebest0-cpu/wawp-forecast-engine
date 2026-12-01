@@ -23,6 +23,23 @@ Within the existing private archive root, `shadow-research/source` contains one 
 
 Keep the station's original `000HLY.YYYYMM.dat` file in `awos-inbox` updated as new hours become available. Replace/update the matching monthly file rather than uploading a duplicate with the same name. The workflow reads it at each run; it cannot independently fetch observations from AWOS. Calibration pauses when observations are stale; verification remains pending for missing observed hours. A new monthly file is needed when the reporting month changes.
 
+## Bounded exact-cycle acquisition recovery
+
+Before the first immutable bundle is published, the collector may make one
+additional pass for at most three missing **core** models after a 60-second
+pause. Only transport errors, insufficient primary data and clearly missing
+provider runs qualify; incorrect units, time axes, malformed payloads and
+other permanent request errors do not. The same explicit UTC initialization
+and validation contract apply. Successful first-pass bytes are never fetched
+again. A 429 stops the whole acquisition immediately, including recovery.
+Each retried model's first failure is retained in the private source manifest;
+the public status reports model identities, acceptance status and recovery
+counts only. Old source manifests remain readable. If recovery fails, the
+original complete-core research gate still withholds affected forecasts.
+Already frozen cycles and issued forecasts are never rewritten or backfilled.
+This improves resilience to short-lived provider gaps, not sustained upstream
+outages. No operational collection, model weighting, storage trial or TAF changes.
+
 ## Review
 
 Adaptive west-sector research: on the hourly 9–96h grid, compare same-local-hour 30-day observed frequency (minimum 15 distinct hourly labels, strict pre-initialization cutoff) and fixed 25% raw family vote + 75% frequency for 225–315° wind at >=2 kt. Calm valid observed speed is a non-event; missing speed or qualifying speed with missing direction is unknown. All seven model feeds and recent AWOS required. Brier verification on paired raw/frequency/blend rows; no calibrated warning probability or deterministic TAF shift. Historical month climatology remains a retrospective benchmark, not bundled station data in the public repository. Visibility is excluded.

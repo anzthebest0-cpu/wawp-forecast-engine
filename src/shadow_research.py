@@ -11,6 +11,7 @@ import hashlib
 import json
 import math
 import re
+import time
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -39,6 +40,8 @@ FORECAST_CONTRACT='wawp-prospective-shadow-v1'
 INTEGRATED_CONTRACT='wawp-integrated-shadow-v1'
 INTEGRATED_CORRECTED=('dew_point_2m','pressure_msl','wind_speed_10m')
 INTEGRATED_FIELDS=tuple(PARAMS)
+SOURCE_RETRY_DELAY_SECONDS=60
+SOURCE_RETRY_MAX_MODELS=3
 
 
 def digest(data):return hashlib.sha256(data).hexdigest()
@@ -63,26 +66,75 @@ def scalar(v,var):
     return float(v) if isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v) and lo<=v<=hi else None
 
 
-def capture_source(init,path,*,fetcher=fetch_one):
-    """One explicit initialization; preserve original bytes, no substitute cycle."""
-    pacer=Pacer(1.5);records=[]
+def _retryable_source_failure(info):
+    """Only transient/availability failures; never retry bad identity or units."""
+    status=info['status']
+    if status=='transport_error':return True
+    if status=='validation_rejected':return info.get('reason')=='insufficient primary data'
+    if status!='provider_unavailable_or_rejected':return False
+    reason=str(info.get('reason','')).lower()
+    return info.get('http')==404 or (info.get('http') in (400,422) and any(
+        phrase in reason for phrase in ('no data available','no data found','data is not available','run is not available','run not yet available')))
+
+
+def capture_source(init,path,*,fetcher=fetch_one,wait=time.sleep):
+    """One exact initialization, with one bounded recovery pass before freezing.
+
+    Accepted bytes remain untouched. A provider rate limit stops all further
+    requests; no substitution, relaxation, or retry of non-core members.
+    """
+    path=Path(path)
+    if path.exists():raise FileExistsError(path)
+    pacer=Pacer(1.5);records={};payloads={};first_failures={}
+    def acquire(model):
+        info,body=fetcher(model,init,pacer);info=dict(info)
+        if info.get('model')!=model or parse_time(info['initialization_utc'])!=init:
+            raise ValueError('source attempt identity mismatch')
+        if (body is not None)!=(info['status']=='accepted'):
+            raise ValueError('source attempt payload/status mismatch')
+        if body is not None:
+            if info.get('sha256')!=digest(body):raise ValueError('source checksum mismatch')
+            info['member']=f'{model}.json';payloads[model]=body
+        if info['status']=='rate_limited':pacer.stop.set()
+        records[model]=info
+        print(model,info['status'],flush=True)
+    for model in PREVIEW_MODEL_REGISTRY:
+        if pacer.stop.is_set():
+            records[model]={'model':model,'initialization_utc':timestamp(init),'status':'not_attempted_rate_limit'}
+        else:acquire(model)
+    targets=[m for m in CORE if _retryable_source_failure(records[m])][:SOURCE_RETRY_MAX_MODELS]
+    if targets and not pacer.stop.is_set():
+        wait(SOURCE_RETRY_DELAY_SECONDS)
+        for model in targets:
+            if pacer.stop.is_set():break
+            first_failures[model]=dict(records[model]);acquire(model)
     with zipfile.ZipFile(path,'x',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        for model in PREVIEW_MODEL_REGISTRY:
-            info,body=fetcher(model,init,pacer)
-            if body is not None:
-                if info.get('sha256')!=digest(body):raise ValueError('source checksum mismatch')
-                info['member']=f'{model}.json';z.writestr(info['member'],body)
-            records.append(info)
-            print(model,info['status'],flush=True)
-        data={'contract':SOURCE_CONTRACT,'initialization_utc':timestamp(init),'records':records}
+        for model,body in payloads.items():z.writestr(records[model]['member'],body)
+        data={'contract':SOURCE_CONTRACT,'initialization_utc':timestamp(init),'records':list(records.values()),
+              'recovery':{'policy':'bounded-core-retry-v1','first_failures':list(first_failures.values())}}
         z.writestr('manifest.json',json.dumps(data,separators=(',',':')))
     return read_shadow_source(path)
+
+
+def source_status(manifest):
+    """Counts and model identities only; do not publish URLs or provider bodies."""
+    finals={r['model']:r['status'] for r in manifest['records']}
+    first={r['model']:r['status'] for r in manifest.get('recovery',{}).get('first_failures',[])}
+    return {'core_accepted':sum(finals.get(m)=='accepted' for m in CORE),
+            'core_expected':len(CORE),'missing_core':[m for m in CORE if finals.get(m)!='accepted'],
+            'final_status_by_model':finals,'retried_models':list(first),
+            'recovered_models':[m for m in first if finals.get(m)=='accepted']}
 
 
 def read_shadow_source(path):
     with zipfile.ZipFile(path) as z:
         data=json.loads(z.read('manifest.json'));init=parse_time(data['initialization_utc']);rows=data['records']
         if data['contract']!=SOURCE_CONTRACT or len(rows)!=len(PREVIEW_MODEL_REGISTRY) or {x['model'] for x in rows}!=set(PREVIEW_MODEL_REGISTRY):raise ValueError('invalid source cohort')
+        if 'recovery' in data:
+            recovery=data['recovery'];attempts=recovery['first_failures'];models=[r['model'] for r in attempts]
+            if (recovery['policy']!='bounded-core-retry-v1' or len(models)>SOURCE_RETRY_MAX_MODELS or len(models)!=len(set(models)) or
+                any(m not in CORE for m in models) or any(parse_time(r['initialization_utc'])!=init or not _retryable_source_failure(r) for r in attempts)):
+                raise ValueError('invalid source recovery evidence')
         result={};members={'manifest.json'}
         for r in rows:
             if parse_time(r['initialization_utc'])!=init:raise ValueError('source initialization mismatch')

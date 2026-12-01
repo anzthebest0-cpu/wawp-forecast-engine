@@ -78,6 +78,73 @@ def test_source_capture_preserves_exact_bytes(tmp_path):
     assert ('GEM_GLOBAL',INIT) not in rows
 
 
+def _source_result(model,init,**failure):
+    info={'model':model,'initialization_utc':s.timestamp(init),'status':'accepted','retrieved_at_utc':s.timestamp(init+timedelta(hours=8))}
+    if failure:return {**info,**failure},None
+    body=json.dumps(payload(init)).encode()
+    info.update(s.inspect_response(body,model,init),sha256=s.digest(body),payload_bytes=len(body))
+    return info,body
+
+
+def test_source_recovers_only_missing_core_before_freeze(tmp_path):
+    calls=[];waits=[];first_bytes={}
+    failures={'GFS_GLOBAL':{'status':'validation_rejected','reason':'insufficient primary data'},
+              'CMA_GRAPES_GLOBAL':{'status':'provider_unavailable_or_rejected','http':404},
+              'GEM_GLOBAL':{'status':'transport_error'},
+              'JMA_GSM':{'status':'provider_unavailable_or_rejected','http':400,'reason':'invalid model'}}
+    def fake(model,init,pacer):
+        assert init==INIT
+        first=model not in calls;calls.append(model)
+        result=_source_result(model,init,**(failures.get(model,{}) if first else {}))
+        if first and result[1] is not None:first_bytes[model]=s.digest(result[1])
+        return result
+    path=tmp_path/'source.zip';manifest,rows=s.capture_source(INIT,path,fetcher=fake,wait=waits.append)
+    status=s.source_status(manifest)
+    assert waits==[60] and len(calls)==11 and calls.count('GFS_GLOBAL')==calls.count('CMA_GRAPES_GLOBAL')==2
+    assert status['core_accepted']==status['core_expected']==7 and status['missing_core']==[]
+    assert set(status['recovered_models'])=={'GFS_GLOBAL','CMA_GRAPES_GLOBAL'}
+    assert set(status['retried_models'])==set(status['recovered_models'])
+    assert all(rows[m,INIT][0]==sha and calls.count(m)==1 for m,sha in first_bytes.items())
+    assert len(rows)==7
+    before=path.read_bytes()
+    with pytest.raises(FileExistsError):s.capture_source(INIT,path,fetcher=fake,wait=waits.append)
+    assert path.read_bytes()==before and len(calls)==11
+
+
+@pytest.mark.parametrize('rate_limit_on_retry',[False,True])
+def test_source_rate_limit_stops_acquisition_and_retry(tmp_path,rate_limit_on_retry):
+    calls=[];waits=[]
+    def fake(model,init,pacer):
+        first=model not in calls;calls.append(model)
+        if not rate_limit_on_retry and model=='ICON_SEAMLESS':return _source_result(model,init,status='rate_limited',http=429)
+        if model in ('GFS_GLOBAL','CMA_GRAPES_GLOBAL'):
+            return _source_result(model,init,**({'status':'transport_error'} if first else {'status':'rate_limited','http':429}))
+        return _source_result(model,init)
+    manifest,rows=s.capture_source(INIT,tmp_path/'source.zip',fetcher=fake,wait=waits.append)
+    status=s.source_status(manifest)
+    if rate_limit_on_retry:
+        assert waits==[60] and len(calls)==10 and len(status['retried_models'])==1
+    else:
+        assert waits==[] and len(calls)==3 and status['retried_models']==[]
+        assert status['final_status_by_model']['UKMO_GLOBAL_10KM']=='not_attempted_rate_limit'
+    assert status['core_accepted']<7 and not status['recovered_models']
+
+
+def test_source_retry_is_bounded_and_permanent_failures_are_not_retried(tmp_path):
+    calls=[];waits=[]
+    def fake(model,init,pacer):
+        calls.append(model)
+        if model=='GFS_GLOBAL':return _source_result(model,init,status='validation_rejected',reason='primary parameter unit mismatch')
+        if model=='ICON_SEAMLESS':return _source_result(model,init,status='provider_unavailable_or_rejected',http=400,reason='invalid model')
+        return _source_result(model,init,status='transport_error')
+    manifest,rows=s.capture_source(INIT,tmp_path/'source.zip',fetcher=fake,wait=waits.append)
+    assert not rows and waits==[60] and len(calls)==12
+    assert calls.count('GFS_GLOBAL')==calls.count('ICON_SEAMLESS')==1
+    assert len(s.source_status(manifest)['retried_models'])==3
+    assert not s.source_status(manifest)['recovered_models']
+    assert s._retryable_source_failure({'status':'provider_unavailable_or_rejected','http':400,'reason':'No data available for requested run'})
+
+
 def test_diurnal_bias_additive_with_time_of_day_shrinkage():
     rows=[]
     for d in range(1,15):
