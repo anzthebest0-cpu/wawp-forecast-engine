@@ -1,0 +1,37 @@
+name: TITAN published-site acceptance benchmark
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/titan_published_acceptance.yml'
+      - 'scripts/audit_titan_published_performance.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: titan-published-acceptance
+  cancel-in-progress: true
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned Chromium driver
+        run: |
+          npm install --no-save --package-lock=false playwright@1.51.1
+          npx playwright install --with-deps chromium
+      - name: Measure ten cold and ten warm visits to current release
+        run: node scripts/audit_titan_published_performance.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: titan-public-acceptance
+          path: artifacts/titan-audit/
+          retention-days: 14
+          if-no-files-found: warn
