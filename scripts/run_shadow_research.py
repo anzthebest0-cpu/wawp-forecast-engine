@@ -93,6 +93,7 @@ def main():
         for r in data['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-issued).total_seconds()/3600
         s.attach_integrated(data)
         s.temperature_shadow.retime(data)
+        s.uncertainty_shadow.retime(data)
         s.validate_forecast(data)
         body=(json.dumps(data,indent=2,allow_nan=False)+'\n').encode();name=f'shadow-forecast-{cycle}-{s.digest(body)}.json';path=dirs['new']/name
         path.write_bytes(body);publish(path,fc,dirs['readback']);forecasts.append(data);existing=data;new=True
@@ -113,6 +114,9 @@ def main():
     status['temperature_portfolio']={k:v for k,v in verification['temperature_portfolio'].items() if k!='scores'}
     status['temperature_portfolio']['current_cycle_vectors']=len(existing.get('temperature_portfolio',{}).get('vectors',[]))
     status['source_acquisition']=s.source_status(source_manifest)
+    status['uncertainty_portfolio']={k:v for k,v in verification['uncertainty_portfolio'].items() if k!='scores'}
+    status['uncertainty_portfolio']['current_cycle_vectors']={p:sum(v['parameter']==p for v in existing.get('uncertainty_portfolio',{}).get('vectors',[])) for p in s.uncertainty_shadow.PARAMS}
+    status['uncertainty_portfolio']['current_cycle_withheld']=existing.get('uncertainty_portfolio',{}).get('withheld',{})
     args.report.parent.mkdir(parents=True,exist_ok=True);json_file(args.report,status);print(json.dumps(status),flush=True)
 
 
