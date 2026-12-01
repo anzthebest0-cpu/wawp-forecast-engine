@@ -19,6 +19,7 @@ import numpy as np
 
 from src.archive_single_runs import Pacer, fetch_one, inspect_response, verify_bundle
 from src.model_registry import PREVIEW_MODEL_REGISTRY
+from src import temperature_shadow
 
 UTC=timezone.utc
 CORE=('CMA_GRAPES_GLOBAL','ECMWF_HRES','ECMWF_IFS_9KM','GFS_GLOBAL','ICON_SEAMLESS','METEOFRANCE_ARPEGE_WORLD','UKMO_GLOBAL_10KM')
@@ -318,6 +319,7 @@ def build_forecast(init,issued,source,current,history,obs,obs_inventory,train_in
                 rows.append({'parameter':var,'lead_bucket':group,'lead_hours':lead,'valid_utc':timestamp(valid),'receipt_lead_hours':(valid-issued).total_seconds()/3600,'raw_core':raw,'persistence':same_hour_persistence(obs,valid,init-timedelta(microseconds=1),var),'candidate':name,'members':list(CORE),'method':method,'window_days':days,'prediction':value,'raw_same_cohort':raw,'local_frequency':freq,'training_n':len(tr),'training_days':len({t.date() for t,_ in tr}),'training_last_valid_utc':timestamp(max(t for t,_ in tr))})
     report={'contract':FORECAST_CONTRACT,'status':'research_only_not_operational','initialization_utc':timestamp(init),'issued_at_utc':timestamp(issued),'source_sha256':source,'source_models':sorted(m for m,_ in current),'latest_training_observation_utc':timestamp(latest) if latest else None,'awos_freshness_gate_passed':fresh,'observation_sha256':obs_inventory,'training_archive_sha256':train_inventory,'rows':rows,'withheld':dict(withheld)}
     attach_integrated(report)
+    report['temperature_portfolio']=temperature_shadow.build(report,current,init,issued,forecast_at,fresh and fresh_by_var['temperature_2m'])
     validate_forecast(report)
     return report
 
@@ -421,6 +423,7 @@ def validate_forecast(data):
         z=data['integrated']
         if z.get('contract')!=INTEGRATED_CONTRACT or z.get('status')!='research_only_no_promotion' or z.get('vectors')!=integrated_vectors(data['rows']):
             raise ValueError('invalid integrated vector derivation')
+    temperature_shadow.validate(data)
     return data
 
 
@@ -499,4 +502,4 @@ def verify_forecasts(forecasts,obs,now,obs_inventory):
     for (var,candidate,group),v in sorted(groups.items()):
         arr=np.array([a[1:4] for a in v]);pv=[a for a in v if a[4] is not None]
         scores.append({'parameter':var,'candidate':candidate,'lead_bucket':group,'metric':'Brier' if var in ('precipitation',WEST_SECTOR) else 'MAE','n':len(v),'distinct_valid_times':len({a[0] for a in v}),'distinct_days':len({a[0].date() for a in v}),'event_pairs':sum(a[5]>=1 for a in v) if var in ('precipitation',WEST_SECTOR) else None,'candidate_loss':float(arr[:,0].mean()),'paired_same_cohort_raw_loss':float(arr[:,1].mean()),'paired_core_raw_loss':float(arr[:,2].mean()),'persistence_n':len(pv),'paired_persistence_loss':float(np.mean([a[4] for a in pv])) if pv else None,'candidate_loss_on_persistence_pairs':float(np.mean([a[1] for a in pv])) if pv else None})
-    return {'contract':'wawp-shadow-verification-v1','as_of_utc':timestamp(now),'initializations':len(seen),'pending_or_unobserved_rows':pending,'observation_sha256':obs_inventory,'scores':scores,'integrated':verify_integrated(forecasts,obs,now),'status':'research_only_no_automatic_promotion'}
+    return {'contract':'wawp-shadow-verification-v1','as_of_utc':timestamp(now),'initializations':len(seen),'pending_or_unobserved_rows':pending,'observation_sha256':obs_inventory,'scores':scores,'integrated':verify_integrated(forecasts,obs,now),'temperature_portfolio':temperature_shadow.verify(forecasts,obs,now,obs_at),'status':'research_only_no_automatic_promotion'}

@@ -92,6 +92,7 @@ def main():
         data['rows']=[r for r in data['rows'] if s.parse_time(r['valid_utc'])>issued and (r['parameter']!='precipitation' or s.parse_time(r['valid_utc'])-timedelta(hours=6)>=issued)]
         for r in data['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-issued).total_seconds()/3600
         s.attach_integrated(data)
+        s.temperature_shadow.retime(data)
         s.validate_forecast(data)
         body=(json.dumps(data,indent=2,allow_nan=False)+'\n').encode();name=f'shadow-forecast-{cycle}-{s.digest(body)}.json';path=dirs['new']/name
         path.write_bytes(body);publish(path,fc,dirs['readback']);forecasts.append(data);existing=data;new=True
@@ -108,6 +109,8 @@ def main():
     status['integrated']={k:v for k,v in verification['integrated'].items() if k not in ('scores','joint_scores')}
     status['integrated']['current_cycle_vectors']=len(existing.get('integrated',{}).get('vectors',[]))
     status['integrated']['current_cycle_all_fits_active']=sum(all(f['active'] for f in v['fits'].values()) for v in existing.get('integrated',{}).get('vectors',[]))
+    status['temperature_portfolio']={k:v for k,v in verification['temperature_portfolio'].items() if k!='scores'}
+    status['temperature_portfolio']['current_cycle_vectors']=len(existing.get('temperature_portfolio',{}).get('vectors',[]))
     args.report.parent.mkdir(parents=True,exist_ok=True);json_file(args.report,status);print(json.dumps(status),flush=True)
 
 

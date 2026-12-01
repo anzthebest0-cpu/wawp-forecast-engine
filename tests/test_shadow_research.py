@@ -177,6 +177,7 @@ def test_integrated_fallback_coherence_legacy_and_final_issue_filter():
     f['rows']=[r for r in f['rows'] if s.parse_time(r['valid_utc'])>final and (r['parameter']!='precipitation' or s.parse_time(r['valid_utc'])-timedelta(hours=6)>=final)]
     for r in f['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-final).total_seconds()/3600
     s.attach_integrated(f)
+    s.temperature_shadow.retime(f)
     assert all(v['lead_hours']>=30 for v in f['integrated']['vectors'])
     s.validate_forecast(f)
 
@@ -198,3 +199,45 @@ def test_integrated_verification_common_wet_dry_no_future_observation():
     # Removing one observation constituent excludes the entire joint vector.
     obs[INIT+timedelta(hours=24)]['dew_point_2m']=None
     assert s.verify_forecasts([f],obs,INIT+timedelta(hours=24),{})['integrated']['verified_vectors']==1
+
+
+def test_frozen_temperature_portfolio_exact_candidates_and_verification():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20)
+    # Deliberately different IFS feeds and other model values.
+    for i,m in enumerate(s.CORE):
+        current[m,INIT][1]['hourly']['temperature_2m']=[24.+i]*97
+    p=s.temperature_shadow
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{},{})
+    vec=f['temperature_portfolio']['vectors'];assert len(vec)==14
+    assert f['temperature_portfolio']['weights_sha256']==p.CONFIG_SHA256
+    for v in vec:
+        assert set(v['predictions'])==set(p.METHODS)
+        assert v['predictions']['high_raw']==pytest.approx(np.mean([v['member_values'][m] for m in p.HIGH]))
+        assert v['predictions']['dual_daynight']==pytest.approx(sum(v['member_values'][m]*w for m,w in p.FITS[v['lead_bucket'],v['local_period'],'dual']['weights'].items()))
+        assert v['predictions']['high_daynight']==pytest.approx(sum(v['member_values'][m]*w for m,w in p.FITS[v['lead_bucket'],v['local_period'],'high']['weights'].items()))
+        assert s.parse_time(v['valid_utc'])-timedelta(hours=6)>=issued
+    assert {v['local_period'] for v in vec}=={'day','night'}
+    # Actual future observations cannot affect fixed predictions.
+    for h in range(13,25):obs[INIT+timedelta(hours=h)]={**obs_at(INIT),'temperature_2m':25.,'precipitation':.3 if h<=18 else 0.}
+    assert s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['temperature_portfolio']==f['temperature_portfolio']
+    z=s.verify_forecasts([f],obs,INIT+timedelta(hours=24),{})['temperature_portfolio']
+    assert z['verified_vectors']==2 and z['distinct_wet_valid_times']==1
+    assert not z['review_minimum_sample_met']
+    q=next(m for m in z['scores'] if m['lead_bucket']=='all' and m['regime']=='all')
+    assert q['MAE']['high_daynight']==pytest.approx(np.mean([abs(v['predictions']['high_daynight']-25.) for v in vec[:2]]))
+    bad=json.loads(json.dumps(f));bad['temperature_portfolio']['vectors'][0]['predictions']['high_daynight']+=.1
+    with pytest.raises(ValueError,match='temperature portfolio'):s.validate_forecast(bad)
+    old=json.loads(json.dumps(f));old.pop('temperature_portfolio');s.validate_forecast(old)
+    assert s.verify_forecasts([old],obs,INIT+timedelta(hours=24),{})['temperature_portfolio']['issued_vectors']==0
+
+
+def test_temperature_portfolio_withholds_stale_missing_or_partial_rain():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20)
+    stale={t:v for t,v in obs.items() if t<INIT-timedelta(hours=49)}
+    assert not s.build_forecast(INIT,issued,'a'*64,current,hist,stale,{}, {})['temperature_portfolio']['vectors']
+    current[s.CORE[0],INIT][1]['hourly']['precipitation'][13]=None
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})
+    assert 18 not in [v['lead_hours'] for v in f['temperature_portfolio']['vectors']]
+    assert 24 in [v['lead_hours'] for v in f['temperature_portfolio']['vectors']]
+    current.pop((s.CORE[0],INIT))
+    assert not s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['temperature_portfolio']['vectors']
