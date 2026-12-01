@@ -18,7 +18,7 @@
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="awos-history-ui.js?v=p5-final"></script>
-    <script src="remote-observations.js?v=4-cb-animation"></script>
+    <script src="remote-observations.js?v=5-bmkg-satellite"></script>
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=4-aligned"></script>
     <script src="terminal-charts.js?v=p5-lifecycle-1"></script>
@@ -322,7 +322,7 @@
    <p id="remote-description" class="section-note"></p>
    <p id="remote-status" role="status" class="remote-status">Select a source to begin. No external requests until selected.</p>
    <div id="remote-media" class="remote-media"></div>
-   <div id="remote-time-review" hidden><label for="remote-timestamp">Printed observation time (UTC; enter manually after reading chart)</label><input id="remote-timestamp" type="datetime-local" step="60"><button type="button" id="remote-time-check">Check age</button><p id="remote-age" role="status" class="section-note">Unverified — image retrieval time is not observation time.</p></div>
+   <div id="remote-time-review" hidden><label id="remote-time-label" for="remote-timestamp">Printed source time (UTC; enter manually after reading chart)</label><input id="remote-timestamp" type="datetime-local" step="60"><button type="button" id="remote-time-check">Check age</button><p id="remote-age" role="status" class="section-note">Unverified — image retrieval time is not observation time.</p></div>
    <p class="section-note">Source attribution remains on original images. No image storage or third-party text scraping.</p>
   </div>
  </div>
