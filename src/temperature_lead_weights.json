@@ -1,0 +1,140 @@
+{
+  "contract": "wawp-frozen-temperature-lead-weights-v1",
+  "training_cutoff_utc": "2026-06-01T00:00:00+00:00",
+  "research_artifact_sha256": "aac7f50d9f4e6c474f93c3f6ae78a4b96d4e91e4eb20ac1fa8de85c65e33d77b",
+  "fit_method": "50_percent_family_prior_50_percent_inverse_mae_by_distinct_valid_time",
+  "fits": [
+    {
+      "group": "12-24h",
+      "composition": "dual",
+      "active": true,
+      "training_n": 219,
+      "unique": 219,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.18176186882761186,
+        "ECMWF_HRES": 0.06804843320108012,
+        "ECMWF_IFS_9KM": 0.0948966044929016,
+        "GFS_GLOBAL": 0.18766495736236427,
+        "ICON_SEAMLESS": 0.130023290726842,
+        "METEOFRANCE_ARPEGE_WORLD": 0.1395984233403646,
+        "UKMO_GLOBAL_10KM": 0.1980064220488356
+      }
+    },
+    {
+      "group": "12-24h",
+      "composition": "high",
+      "active": true,
+      "training_n": 219,
+      "unique": 219,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.17674595281052888,
+        "ECMWF_IFS_9KM": 0.1843680160498286,
+        "GFS_GLOBAL": 0.18234822008259527,
+        "ICON_SEAMLESS": 0.12764397151873863,
+        "METEOFRANCE_ARPEGE_WORLD": 0.13673115558359414,
+        "UKMO_GLOBAL_10KM": 0.1921626839547145
+      }
+    },
+    {
+      "group": "30-48h",
+      "composition": "dual",
+      "active": true,
+      "training_n": 431,
+      "unique": 219,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.18826822262256,
+        "ECMWF_HRES": 0.06790917750566422,
+        "ECMWF_IFS_9KM": 0.09159266721122225,
+        "GFS_GLOBAL": 0.1890946675202024,
+        "ICON_SEAMLESS": 0.12990982417927985,
+        "METEOFRANCE_ARPEGE_WORLD": 0.14000121000640375,
+        "UKMO_GLOBAL_10KM": 0.1932242309546675
+      }
+    },
+    {
+      "group": "30-48h",
+      "composition": "high",
+      "active": true,
+      "training_n": 431,
+      "unique": 219,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.18352256151410573,
+        "ECMWF_IFS_9KM": 0.17866954599993196,
+        "GFS_GLOBAL": 0.1843116305929372,
+        "ICON_SEAMLESS": 0.1278034109293773,
+        "METEOFRANCE_ARPEGE_WORLD": 0.13743841568463303,
+        "UKMO_GLOBAL_10KM": 0.1882544352790148
+      }
+    },
+    {
+      "group": "54-72h",
+      "composition": "dual",
+      "active": true,
+      "training_n": 416,
+      "unique": 215,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.18815812190220677,
+        "ECMWF_HRES": 0.06853548063867687,
+        "ECMWF_IFS_9KM": 0.09253087250415042,
+        "GFS_GLOBAL": 0.18671115396183888,
+        "ICON_SEAMLESS": 0.12913630133144025,
+        "METEOFRANCE_ARPEGE_WORLD": 0.1403435282763613,
+        "UKMO_GLOBAL_10KM": 0.1945845413853256
+      }
+    },
+    {
+      "group": "54-72h",
+      "composition": "high",
+      "active": true,
+      "training_n": 416,
+      "unique": 215,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.1833578661786387,
+        "ECMWF_IFS_9KM": 0.18040328209071138,
+        "GFS_GLOBAL": 0.181977159436909,
+        "ICON_SEAMLESS": 0.12703883982170527,
+        "METEOFRANCE_ARPEGE_WORLD": 0.1377328527070307,
+        "UKMO_GLOBAL_10KM": 0.18948999976500497
+      }
+    },
+    {
+      "group": "78-96h",
+      "composition": "dual",
+      "active": true,
+      "training_n": 402,
+      "unique": 209,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.18435671556137176,
+        "ECMWF_HRES": 0.06897825487849768,
+        "ECMWF_IFS_9KM": 0.09363758441286865,
+        "GFS_GLOBAL": 0.1923378217313333,
+        "ICON_SEAMLESS": 0.12870516956534592,
+        "METEOFRANCE_ARPEGE_WORLD": 0.1396466321192493,
+        "UKMO_GLOBAL_10KM": 0.1923378217313333
+      }
+    },
+    {
+      "group": "78-96h",
+      "composition": "high",
+      "active": true,
+      "training_n": 402,
+      "unique": 209,
+      "last_valid": "2026-05-29 00:00:00+00:00",
+      "weights": {
+        "CMA_GRAPES_GLOBAL": 0.17960855092804903,
+        "ECMWF_IFS_9KM": 0.18238983499189637,
+        "GFS_GLOBAL": 0.18721453992003428,
+        "ICON_SEAMLESS": 0.12657266376921786,
+        "METEOFRANCE_ARPEGE_WORLD": 0.13699987047076817,
+        "UKMO_GLOBAL_10KM": 0.18721453992003428
+      }
+    }
+  ]
+}
