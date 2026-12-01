@@ -245,6 +245,7 @@ def test_integrated_fallback_coherence_legacy_and_final_issue_filter():
     for r in f['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-final).total_seconds()/3600
     s.attach_integrated(f)
     s.temperature_shadow.retime(f)
+    s.uncertainty_shadow.retime(f)
     assert all(v['lead_hours']>=30 for v in f['integrated']['vectors'])
     s.validate_forecast(f)
 
@@ -308,3 +309,79 @@ def test_temperature_portfolio_withholds_stale_missing_or_partial_rain():
     assert 24 in [v['lead_hours'] for v in f['temperature_portfolio']['vectors']]
     current.pop((s.CORE[0],INIT))
     assert not s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['temperature_portfolio']['vectors']
+
+
+def test_uncertainty_replay_quantile_rules_and_support():
+    u=s.uncertainty_shadow;rr=np.arange(-10,11,dtype=float)
+    q=u.quantile_levels(rr)
+    for label,level in u.LEVELS.items():
+        assert q[label]=={'signed_lower':float(np.quantile(rr,(1-level)/2,method='lower')),
+                          'signed_upper':float(np.quantile(rr,(1+level)/2,method='higher')),
+                          'symmetric_radius':float(np.quantile(abs(rr),level,method='higher'))}
+    assert u.bounds('wind_speed_10m',1,-3,-2)==[0,0]
+    assert u.interval_loss(5,[1,3],.8)==pytest.approx((False,2,22,False,True))
+    cases=[(INIT-timedelta(days=d,hours=h),3.,[5.]*7) for d in range(1,16) for h in (0,6,12)]
+    assert u.fit('wind_speed_10m','12-24h',cases,INIT,INIT-timedelta(hours=1))['distinct_valid_times']==45
+    # Overlapping model runs cannot qualify with only 14 distinct times.
+    assert u.fit('wind_speed_10m','12-24h',cases[:14]*4,INIT,INIT-timedelta(hours=1)) is None
+    with pytest.raises(ValueError,match='future uncertainty training'):
+        u.fit('wind_speed_10m','12-24h',cases+[(INIT,3.,[5.]*7)],INIT,INIT-timedelta(hours=1))
+
+
+def test_uncertainty_portfolio_paired_raw_and_no_future_observations():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20);u=s.uncertainty_shadow
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{},{})
+    p=f['uncertainty_portfolio'];assert len(p['vectors'])==30 and len(p['fits'])==8
+    assert p['fixed_evidence_sha256']==u.EVIDENCE_SHA256
+    for v in p['vectors']:
+        target=1013. if v['parameter']=='pressure_msl' else 3.
+        raw=1014. if v['parameter']=='pressure_msl' else 5.
+        assert v['raw_core']==pytest.approx(raw) and v['member_range']==pytest.approx([raw,raw])
+        assert v['intervals']['80']['rolling30_signed']==pytest.approx([target,target])
+        assert v['intervals']['90']['rolling30_signed']==pytest.approx([target,target])
+        assert v['intervals']['80']['fixed_empirical']==pytest.approx(u.bounds(v['parameter'],raw,-u.FIXED[v['parameter']][v['lead_bucket']][0],u.FIXED[v['parameter']][v['lead_bucket']][0]))
+    for h in range(13,25):obs[INIT+timedelta(hours=h)]={**obs_at(INIT),'precipitation':.3 if h<=18 else 0.}
+    obs[INIT+timedelta(hours=12)]=obs_at(INIT)  # preceding six-hour rain incomplete
+    assert s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['uncertainty_portfolio']==p
+    before=s.verify_forecasts([f],obs,issued,{})['uncertainty_portfolio'];assert not before['scores']
+    z=s.verify_forecasts([f],obs,INIT+timedelta(hours=24),{})['uncertainty_portfolio']
+    assert all(x['verified_vectors']==3 and x['distinct_wet_valid_times']==1 and not x['review_minimum_sample_met'] for x in z['support'].values())
+    for param in u.PARAMS:
+        q=next(x for x in z['scores'] if x['parameter']==param and x['lead_axis']=='all' and x['observed_regime']=='all' and x['nominal_level']==.8)
+        assert q['metrics']['rolling30_signed']['coverage']==1 and q['metrics']['member_range']['coverage']==0
+        assert q['metrics']['rolling30_signed']['interval_score']==pytest.approx(0)
+        assert q['metrics']['rolling30_signed']['ci95_vs_fixed'] is None
+    assert {x['observed_regime'] for x in z['scores']}=={'all','unknown','wet','dry'}
+    bad=json.loads(json.dumps(f));bad['uncertainty_portfolio']['vectors'][0]['intervals']['80']['rolling30_signed'][0]+=1
+    with pytest.raises(ValueError,match='uncertainty vector'):s.validate_forecast(bad)
+    bad=json.loads(json.dumps(f));bad['uncertainty_portfolio']['fits'][0]['last_valid_utc']=s.timestamp(INIT)
+    with pytest.raises(ValueError,match='uncertainty fit'):s.validate_forecast(bad)
+    old=json.loads(json.dumps(f));old.pop('uncertainty_portfolio');s.validate_forecast(old)
+    assert not s.verify_forecasts([old],obs,INIT+timedelta(hours=24),{})['uncertainty_portfolio']['scores']
+
+
+def test_uncertainty_withholds_missing_core_stale_target_and_small_history():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20)
+    stale={t:v for t,v in obs.items() if t<INIT-timedelta(hours=49)}
+    assert not s.build_forecast(INIT,issued,'a'*64,current,hist,stale,{}, {})['uncertainty_portfolio']['vectors']
+    for t,y in obs.items():
+        if t>=INIT-timedelta(hours=49):y['wind_speed_10m']=None
+    p=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['uncertainty_portfolio']
+    assert {v['parameter'] for v in p['vectors']}=={'pressure_msl'}
+    assert not s.build_forecast(INIT,issued,'a'*64,current,{},obs,{}, {})['uncertainty_portfolio']['vectors']
+    current.pop((s.CORE[0],INIT))
+    assert not s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['uncertainty_portfolio']['vectors']
+
+
+def test_uncertainty_week_block_and_retime():
+    u=s.uncertainty_shadow;cases=[(INIT+timedelta(days=d),None,None,None) for d in (0,1,8,15)]
+    assert u.weekly_delta_ci(cases,[2,2,2,2])==[2,2]
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20)
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{},{})
+    final=INIT+timedelta(hours=19);f['issued_at_utc']=s.timestamp(final)
+    f['rows']=[r for r in f['rows'] if s.parse_time(r['valid_utc'])>final and (r['parameter']!='precipitation' or s.parse_time(r['valid_utc'])-timedelta(hours=6)>=final)]
+    for r in f['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-final).total_seconds()/3600
+    s.attach_integrated(f);s.temperature_shadow.retime(f);u.retime(f);s.validate_forecast(f)
+    assert min(v['lead_hours'] for v in f['uncertainty_portfolio']['vectors'])==24
+    assert all(v['receipt_lead_hours']==v['lead_hours']-19 for v in f['uncertainty_portfolio']['vectors'])
+    assert all(v['forecast_rain_vote'] is None for v in f['uncertainty_portfolio']['vectors'] if v['lead_hours']==24)
