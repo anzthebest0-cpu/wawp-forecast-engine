@@ -57,8 +57,10 @@ def discover(now):
     return sorted(set(candidates),reverse=True)
 # Exact provider parameter name families, checked against actual listing and CF metadata.
 RULES = {
-    "temperature_2m": (r"(?:air_)?temperature(?:_at_2m|_at_2_metres|_at_2_met ers|_on_height_levels|_at_screen_level|_2m)", {"air_temperature"}),
-    "mslp": (r"(?:air_pressure_at_mean_sea_level|mean_sea_level_pressure|pressure_at_mean_sea_level|mslp)", {"air_pressure_at_mean_sea_level"}),
+    # Met Office global deterministic screen level is 1.5 m, not 2 m.
+    "temperature_1p5m": (r"temperature_at_screen_level", {"air_temperature"}),
+    "temperature_2m": (r"(?:air_)?temperature(?:_at_2m|_at_2_metres|_on_height_levels|_2m)", {"air_temperature"}),
+    "mslp": (r"(?:air_pressure_at_mean_sea_level|mean_sea_level_pressure|pressure_at_mean_sea_level|mslp)", {"air_pressure_at_mean_sea_level","air_pressure_at_sea_level"}),
     "u10": (r"(?:eastward_wind|x_wind|u_wind)(?:_at_10m|_on_height_levels|_10m)", {"eastward_wind"}),
     "v10": (r"(?:northward_wind|y_wind|v_wind)(?:_at_10m|_on_height_levels|_10m)", {"northward_wind"}),
     "rain": (r"(?:precipitation_amount|lwe_thickness_of_precipitation_amount|rainfall_amount|total_precipitation)(?:_.*)?", {"precipitation_amount","lwe_thickness_of_precipitation_amount","rainfall_amount","lwe_thickness_of_rainfall_amount"}),
@@ -110,7 +112,7 @@ def crop(ds,label,meta,cycle):
             if len(match)!=1: raise ValueError("ambiguous time slice")
             da=da.isel({d:int(match[0])})
         elif c is not None and (c.attrs.get("standard_name") in ("height","air_pressure") or d.lower() in ("height","pressure","pressure_level","level")):
-            target=850 if label=="rh850" else 2 if label=="temperature_2m" else 10 if label in ("u10","v10") else None
+            target=850 if label=="rh850" else 1.5 if label=="temperature_1p5m" else 2 if label=="temperature_2m" else 10 if label in ("u10","v10") else None
             vals=np.asarray(c.values,float);units=c.attrs.get("units","")
             if label=="rh850" and units=="Pa": vals=vals/100
             if target is None or (label=="rh850" and units not in ("Pa","hPa","mbar")) or (label!="rh850" and units not in ("m","metre","meters")): raise ValueError("unverified level units/target")
@@ -121,7 +123,7 @@ def crop(ds,label,meta,cycle):
         else: raise ValueError("unexpected dimension "+d)
     # Never infer a level from a generic height/pressure filename if no exact
     # level coordinate was used (scalar CF height coordinates are also checked).
-    target={"temperature_2m":2,"u10":10,"v10":10,"rh850":850}.get(label)
+    target={"temperature_1p5m":1.5,"temperature_2m":2,"u10":10,"v10":10,"rh850":850}.get(label)
     if target is not None:
         levels=[]
         for k,c in da.coords.items():
@@ -132,19 +134,19 @@ def crop(ds,label,meta,cycle):
             elif label!="rh850" and (standard=="height" or k.lower()=="height") and unit in ("m","metre","meters"): levels.append(float(c))
         if not any(abs(v-target)<.01 for v in levels): raise ValueError("exact scalar level not established")
     units=da.attrs.get("units","")
-    accepted={"temperature_2m":{"K","kelvin","degC","degree_Celsius"},"mslp":{"Pa","hPa"},"u10":{"m s-1","m/s","m s**-1"},"v10":{"m s-1","m/s","m s**-1"},"rain":{"kg m-2","kg m**-2","mm","m"},"rh850":{"%","1"}}[label]
+    accepted={"temperature_1p5m":{"K","kelvin","degC","degree_Celsius"},"temperature_2m":{"K","kelvin","degC","degree_Celsius"},"mslp":{"Pa","hPa"},"u10":{"m s-1","m/s","m s**-1"},"v10":{"m s-1","m/s","m s**-1"},"rain":{"kg m-2","kg m**-2","mm","m"},"rh850":{"%","1"}}[label]
     if units not in accepted: raise ValueError("unrecognized native units "+repr(units))
     if label=="rain" and not bounds: raise ValueError("precipitation accumulation bounds absent; no rainfall map")
     a=np.asarray(da.isel({lat:yy,lon:xx}).transpose(lat,lon).values,float)
     x=x[xx];y=y[yy];ix=np.argsort(x);iy=np.argsort(y);a=a[np.ix_(iy,ix)];x=x[ix];y=y[iy]
     if not np.isfinite(a).any(): raise ValueError("no finite regional data")
     if label=="rain" and np.nanmin(a)<0: raise ValueError("negative precipitation")
-    if label=="temperature_2m" and units in ("K","kelvin"): a-=273.15;units="degC"
+    if label in ("temperature_1p5m","temperature_2m") and units in ("K","kelvin"): a-=273.15;units="degC"
     if label=="mslp" and units=="Pa": a/=100;units="hPa"
     if label=="rain" and units=="m": a*=1000;units="mm"
     if label=="rain" and units in ("kg m-2","kg m**-2"): units="mm water equivalent"
     if label=="rh850" and units=="1": a*=100;units="%"
-    return x,y,a,{"variable":possible[0],"native_units":da.attrs.get("units"),"display_units":units,"time_bounds":bounds,"cell_methods":da.attrs.get("cell_methods"),"cf_cycle_verified":bool(refs),"shape":list(a.shape),"finite_fraction":float(np.isfinite(a).mean()),"minimum":float(np.nanmin(a)),"maximum":float(np.nanmax(a))}
+    return x,y,a,{"variable":possible[0],"vertical_level":target,"vertical_units":("hPa" if label=="rh850" else "m") if target is not None else None,"native_units":da.attrs.get("units"),"display_units":units,"time_bounds":bounds,"cell_methods":da.attrs.get("cell_methods"),"cf_cycle_verified":bool(refs),"shape":list(a.shape),"finite_fraction":float(np.isfinite(a).mean()),"minimum":float(np.nanmin(a)),"maximum":float(np.nanmax(a))}
 def render(out,label,x,y,a,detail,meta,cycle):
     import matplotlib
     matplotlib.use("Agg")
@@ -190,7 +192,10 @@ def main():
                 result["sha256"]=hashlib.sha256(body).hexdigest()
                 temp=out/"source.tmp.nc";temp.write_bytes(body);del body
                 try:
-                    with xr.open_dataset(temp,engine="netcdf4") as ds:x,y,a,detail=crop(ds,label,meta,cycle)
+                    with xr.open_dataset(temp,engine="netcdf4",decode_timedelta=True) as ds:
+                        # Record metadata even when validation fails, without reading full grids.
+                        result["native_metadata"]={k:{"dims":list(v.dims),"shape":list(v.shape),"attrs":{str(n):str(w)[:300] for n,w in v.attrs.items()},**({"scalar":str(v.values)} if v.ndim==0 else {})} for k,v in ds.variables.items()}
+                        x,y,a,detail=crop(ds,label,meta,cycle)
                     np.savez_compressed(out/f"{label}.npz",latitude=y,longitude=x,values=a)
                     render(out,label,x,y,a,detail,meta,cycle)
                     result.update(detail,status="passed")

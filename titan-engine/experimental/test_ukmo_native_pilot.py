@@ -26,6 +26,21 @@ class NativeContract(unittest.TestCase):
         self.assertTrue(np.allclose(a,26.85));self.assertEqual(d["display_units"],"degC")
         self.assertTrue(d["cf_cycle_verified"])
         self.assertTrue(DOMAIN[0]<=x.min()<=x.max()<=DOMAIN[1])
+    def test_provider_screen_level(self):
+        key=KEY.replace("air_temperature_at_2m","temperature_at_screen_level")
+        self.assertEqual(list(choose([{"key":key,"bytes":123}],CYCLE)[0]),["temperature_1p5m"])
+        ds=fixture().assign_coords(height=xr.DataArray(1.5,attrs={"standard_name":"height","units":"m"}))
+        _,_,a,d=crop(ds,"temperature_1p5m",{"valid_utc":VALID},CYCLE)
+        self.assertTrue(np.allclose(a,26.85));self.assertEqual(d["vertical_level"],1.5)
+        with self.assertRaisesRegex(ValueError,"scalar level"):
+            crop(ds,"temperature_2m",{"valid_utc":VALID},CYCLE)
+        with self.assertRaisesRegex(ValueError,"scalar level"):
+            crop(fixture(),"temperature_1p5m",{"valid_utc":VALID},CYCLE)
+    def test_provider_mslp(self):
+        ds=fixture().drop_vars("height");ds["t"]=ds["t"]*0+101300.
+        ds["t"].attrs={"standard_name":"air_pressure_at_sea_level","units":"Pa"}
+        _,_,a,d=crop(ds,"mslp",{"valid_utc":VALID},CYCLE)
+        self.assertTrue(np.allclose(a,1013.));self.assertEqual(d["display_units"],"hPa")
     def test_wrong_time(self):
         with self.assertRaisesRegex(ValueError,"CF valid time"):
             crop(fixture().assign_coords(time=np.datetime64("2026-12-01T09:00")),"temperature_2m",{"valid_utc":VALID},CYCLE)
