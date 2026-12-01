@@ -126,3 +126,65 @@ evidence for adoption. Only aggregate counts reach the public Actions
 artifact. No dashboard, R2, live AWOS history, TAF or operational model
 changes are part of this portfolio; the existing integrated candidates
 and physical consistency checks remain unchanged.
+
+## Raw-core pressure and wind uncertainty portfolio (1 December)
+
+The 25 November `WAWP_Forecast_Confidence_Experiment_2026-11-25.zip`
+(SHA-256 `7ae13bb659181c77227c377e3b1c7207e8b1a905e98e910c99414b757a001edc`)
+used 150 verified archive bundles, 4,872 accepted unique cycles and a
+reconciled 5,577-hour AWOS extract. Its +12–24 h, nominal 80% raw member
+range versus rolling signed coverage was QFF 64.9→79.8% (Jun–Aug) and
+37.3→75.4% (Nov), sustained wind 40.9→75.6% and 79.1→82.8%. Wind wet
+coverage was only 50.0/53.8% on 16/13 short-lead cases. This is explored
+retrospective evidence, not validated new forecast skill.
+
+Freeze the original April–May development radii for each of the four
+lead groups, with no subsequent tuning. For **the same raw seven-core
+family-equal point forecast**, compare four interval constructions at
+nominal 80% and 90% targets: the native min–max member range (not a
+nominal probability band), fixed development absolute-error radius,
+rolling 30-day absolute-error radius, and rolling 30-day signed
+observed-minus-forecast residual quantiles. Reproduce the original
+lower/higher empirical quantile interpolation for signed tails and
+the higher absolute-error quantile. Wind bounds are nonnegative.
+QFF is mean sea-level pressure, not QNH; wind is sustained speed, not gust.
+The underlying raw point guidance remains unchanged. Do not use these
+intervals around corrected forecasts; those require separate residuals.
+
+Use the original +12 to +96 h six-hour grid. Fit separately by variable
+and initialization-relative lead group using the strict previous 30-day
+valid-time window; at least 40 distinct valid times and 15 distinct UTC
+dates. Require the exact core values, current AWOS target observation
+within 48 hours and training valid times strictly before initialization.
+Unlike the retrospective replay's static fallback, withhold all paired
+intervals when the rolling fit is ineligible; do not disguise an
+inactive fit as an adaptive interval. The fixed baseline is compared
+only on the same issued and verified cases. Forecast issuance is real;
+remove elapsed targets and recalculate receipt lead before serialization.
+Historical observation receipt latency is not proven, so do not claim
+historical operational availability. Preserve original model/observation
+hashes and prior records; never generate retroactive vectors.
+
+Store the fit sample counts, dates, quantiles, current member values,
+raw reference and endpoints privately in the immutable shadow forecast.
+Verification compares coverage, mean width, interval score and lower/
+upper miss counts on common observed targets for each variable and level.
+Score by original lead band, actual receipt lead and observed six-hour
+rain regime (≥1 mm wet, <1 mm dry, missing unknown). The forecast-known
+rain vote, when available, is stored separately and does not affect
+the fit. Report paired week-block bootstrap 95% score-reduction intervals
+against the fixed reference when at least three weeks are available;
+paired counts are not independent storm events. Keep the raw member
+range explicitly nonprobabilistic, even when scored at the same nominal
+penalty. Initial research review requires at least 30 distinct verified
+UTC dates and 20 distinct wet valid times separately for each variable.
+These minima and coverage are not certification or automatic promotion.
+The public status contains only counts and fixed contract evidence digest.
+No operational forecast, dashboard, TAF, visibility, gust or warning changes.
+
+Reproduction gate: `PYTHONPATH=. python scripts/validate_uncertainty_replay.py
+<private-original-experiment.zip>` verifies the pinned archive and compares
+rolling and frozen interval endpoints on the July 5–August subset with
+fully retained preceding histories. It reproduced 6,428 parameter/level
+pairs (38,568 endpoints), maximum absolute difference 3.41e-13, zero
+mismatches at 1e-9 tolerance. This establishes method fidelity, not new skill.
