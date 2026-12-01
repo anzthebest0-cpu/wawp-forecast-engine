@@ -18,7 +18,7 @@
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="awos-history-ui.js?v=p5-final"></script>
-    <script src="remote-observations.js?v=2-official"></script>
+    <script src="remote-observations.js?v=3-nowcast"></script>
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=4-aligned"></script>
     <script src="terminal-charts.js?v=p5-lifecycle-1"></script>
@@ -311,7 +311,7 @@
 
  <div class="observation-links"><button id="obs-clear" type="button">Clear local observations</button></div>
  <p class="section-note">Station and report times are checked, not full code validity or authenticity. Supplemental guidance; reports withheld after 60 minutes. A new AWOS snapshot can replace manual input.</p>
-                <div class="observation-links"><a href="http://wawp.awosnet.com/" target="_blank" rel="noopener noreferrer">Open AWOSnet</a><a href="https://web-aviation.bmkg.go.id/web/observation.php" target="_blank" rel="noopener noreferrer">BMKG Aviation observations</a><a href="https://www.bmkg.go.id/cuaca/bandara/WAWP" target="_blank" rel="noopener noreferrer">BMKG WAWP weather</a><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG METAR mirror</a><button type="button" data-open-tab="tab-persistency">Observation archive</button></div>
+                <div class="observation-links"><a href="http://wawp.awosnet.com/" target="_blank" rel="noopener noreferrer">Open AWOSnet</a><a href="https://www.bmkg.go.id/cuaca/bandara/WAWP" target="_blank" rel="noopener noreferrer">BMKG WAWP weather</a><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG METAR mirror</a><button type="button" data-open-tab="tab-persistency">Observation archive</button></div>
 </details>
                 <p class="observation-note">AWOSnet is retrieved through the configured HTTPS relay. The upstream source uses unauthenticated HTTP. Automatic retrieval runs every 60 seconds while the browser tab is visible; values older than 5 minutes or failed retrievals are withheld. Source clock and redistribution are gated by the relay operator. The legacy AWOS screen labels wind magnetic; the XML bearing reference has not been independently reconciled. No observation archive is created.</p>
             </div>
@@ -326,7 +326,7 @@
    <p class="section-note">Source attribution remains on original images. No image storage or third-party text scraping.</p>
   </div>
  </div>
- <div class="panel"><h3>Official warnings &amp; reports</h3><p class="section-note">Check validity at the issuing provider. External overview charts may be stale; no warning map is represented here as active.</p><div class="observation-links"><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">BMKG SIGMET</a><a href="https://web-aviation.bmkg.go.id/web/observation.php" target="_blank" rel="noopener noreferrer">BMKG aviation observations</a><a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener noreferrer">BMKG weather warnings</a><a href="https://web-aviation.bmkg.go.id/web/metar_speci.php" target="_blank" rel="noopener noreferrer">BMKG METAR / SPECI</a><a href="https://web-aviation.bmkg.go.id/web/taf.php" target="_blank" rel="noopener noreferrer">BMKG TAF</a></div></div>
+ <div class="panel"><h3>Official warnings</h3><p class="section-note">Check validity at the issuing provider. External overview charts may be stale; no warning map is represented here as active.</p><div class="observation-links"><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">BMKG SIGMET</a><a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener noreferrer">BMKG weather warnings</a></div></div>
 </section>
 
 <section id="tab-spatial" class="tab-pane" aria-labelledby="spatial-heading">
@@ -360,7 +360,6 @@
                     <article class="analysis-card"><h4>Medium Level SIGWX</h4><p>Regional significant weather, particularly convective hazards. Inspect the chart's actual vertical coverage and valid time.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">Open Medium Level SIGWX</a></div></article>
                     <article class="analysis-card"><h4>High Level SIGWX</h4><p>En-route significant weather, including upper-level CB, turbulence and jet-stream context. Not a surface or aerodrome forecast.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/sigwx_high_level.php" target="_blank" rel="noopener noreferrer">Open High Level SIGWX</a></div></article>
                     <article class="analysis-card"><h4>WAFC Wind / Temperature</h4><p>Choose level and forecast hour at the provider.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/windtemp_full.php" target="_blank" rel="noopener noreferrer">Open Wind / Temp</a></div></article>
-                    <article class="analysis-card"><h4>WAFC CB area forecast</h4><p>Choose the available product and forecast hour; distinct from the weekly CB outlook.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/seccb.php" target="_blank" rel="noopener noreferrer">Open CB forecast</a><a href="https://web-aviation.bmkg.go.id/web/prediksi_cb.php" target="_blank" rel="noopener noreferrer">Weekly CB outlook</a></div></article>
                     <article class="analysis-card"><h4>Upper-air sounding and analysis</h4><p>Use sounding observations where available. Legacy gridded RASON image menu retired from TITAN because recent products are unavailable; check provider for recovery.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/maps" target="_blank" rel="noopener noreferrer">Open sounding map</a><a href="https://web-aviation.bmkg.go.id/web/upper_air.php" target="_blank" rel="noopener noreferrer">Check upper-air products</a></div></article>
                     <article class="analysis-card"><h4>SIGMET</h4><p>Check official active significant meteorological information and its validity separately from SIGWX.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">Open SIGMET</a></div></article>
                 </div>
