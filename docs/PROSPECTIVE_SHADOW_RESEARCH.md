@@ -69,3 +69,43 @@ predictions or measurement values. Original prospective runs before this
 policy remain readable and eligible for their existing separate scores.
 
 Inspect actual source coverage, candidate eligibility, and paired scores on an independent prospective period (initial review after at least 30 days, longer if rain events or matched samples are insufficient). Consider actual receipt lead and weather regimes; do not promote solely on aggregate retrospective rankings. No automatic promotion, TAF generation, gust calibration, or operational warning decision is authorized by this workflow.
+
+## Frozen temperature portfolio (30 November follow-up)
+
+The November 25 combined-temperature study found overlapping, not additive,
+benefits from IFS 9 km substitution and day/night model weighting. Keep the
+two IFS feeds and test five temperature-only variants on identical original
+seven-core cases: raw dual family, raw 9 km family, frozen dual day/night,
+frozen 9 km day/night, and frozen dual weights with the two IFS weights
+transferred to the 9 km feed. Total family prior is conserved; the actual
+fitted family weight is conserved in the transfer sensitivity. The other
+weights are unchanged in the latter variant. There is no optimization,
+automatic selection or operational recalibration.
+
+The fixed coefficients in `src/temperature_shadow_weights.json` are the
+16 primary-grid April–May fit records from the validated combined
+temperature study (SHA-256 recorded in the file). The fit uses equal
+weight per distinct valid time, 50% family prior and 50% normalized
+inverse MAE, by lead band and WITA day/night (07–18 vs 19–06).
+They are frozen before this prospective comparison, never refit using
+new verification. The versioned coefficient file and digest must not be
+changed in place; create a new contract for a later study.
+
+Match the retrospective six-hour grid (+18/+24h then +30–96h), complete
+core temperature and raw rain forecast, and only full six-hour intervals
+after actual final issue. Preserve the existing AWOS freshness quality
+gate even for fixed coefficients. Missing core members or stale AWOS
+withhold the applicable temperature portfolio vector, not fabricate it.
+The private immutable forecast record stores the same-cycle member
+values, all five outputs, coefficient hash and receipt-relative lead.
+Older archives remain valid; never retroactively add predictions.
+
+Verification uses common observed temperature, by lead, WITA day/night
+and observed wet/dry/unknown regime. It records MAE and bias with
+unique valid-time and date counts. Rain is a verification label only,
+not a predictor; unknown rainfall is not dry. Initial review requires
+30 verified UTC dates and 20 distinct observed wet times, not sufficient
+evidence for adoption. Only aggregate counts reach the public Actions
+artifact. No dashboard, R2, live AWOS history, TAF or operational model
+changes are part of this portfolio; the existing integrated candidates
+and physical consistency checks remain unchanged.
