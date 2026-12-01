@@ -188,3 +188,57 @@ rolling and frozen interval endpoints on the July 5–August subset with
 fully retained preceding histories. It reproduced 6,428 parameter/level
 pairs (38,568 endpoints), maximum absolute difference 3.41e-13, zero
 mismatches at 1e-9 tolerance. This establishes method fidelity, not new skill.
+
+## Temperature regime attribution (1 December)
+
+The 25 November `WAWP_Regime_Dependent_Model_Selection_Experiment_2026-11-25.zip`
+(SHA-256 `42822992bddf8b34b5039f3050bbb4240032b5c4bc2822171e9cd0fdd07c4ef8`)
+supported temperature day/night weighting only. Rolling joint-conditioned
+Td/QFF/wind-speed blends were worse than the existing diurnal corrections
+on 559 matched November integrated vectors. Hard single-model selection
+was unstable, and rain-conditioned probability fits had sparse wet support.
+Do not add those schemes or change the operational model mix.
+
+The existing frozen temperature portfolio already contains day/night
+weights but lacks the lead-only comparator needed to attribute any gain
+specifically to local time. Add a separate versioned research extension
+containing the exact eight fixed April–May primary-grid lead-only fits
+from the combined temperature study (`temperature_lead_weights.json`).
+The four dual-composition lead fits and eight dual day/night fits match
+the earlier regime experiment exactly. Preserve the original v1 weights
+and member values. On the **identical future temperature vectors**,
+compare dual lead-only against dual raw, dual day/night against dual
+lead-only, and the corresponding comparisons for the six-member high-
+resolution composition. No re-estimation, ranking-based switching, or
+selected winner. The common cohort still requires all seven feeds.
+
+In pooled Jun–Aug, Sep–Oct and frozen November replay (4,414 cases; do
+not count the alternative November refit twice), dual raw/lead/day-night
+MAE was 1.161/1.092/1.048°C; the 9 km-only equivalent was
+1.141/1.080/1.053°C. Thus incremental day/night skill is smaller than
+the improvement against raw. The prior periods were exploratory; this
+is not independent prospective proof. Existing dew-point, pressure,
+wind and uncertainty research remains unchanged.
+
+The extension references the original frozen temperature vector by
+valid UTC time, and stores only the two extra predictions and same-cycle
+rain-vote diagnostic. The forecast-known rain regime is zero vote = dry
+signal, positive <0.5 = mixed signal, >=0.5 = wet signal; mixed means
+model disagreement, not a season. It does not affect temperature weights.
+Observed six-hour rain >=1 mm is a different, post-event verification
+label; unknown is not dry. Score the matched seven methods by original
+lead band, actual receipt lead, local day/night, forecast rain signal,
+and observed wet/dry/unknown. Report paired MAE reductions and 2,500
+calendar-week block-bootstrap intervals when at least three weeks exist.
+At least 30 verified UTC dates and 20 distinct wet valid times are
+required for initial review, not promotion. Preserve all freshness,
+complete-core and full future rain-window gates; old issued vectors
+are never backfilled. The public status has counts only.
+
+Reproduction command:
+`PYTHONPATH=. python scripts/validate_temperature_regime_replay.py <combined.zip> <regime.zip>`.
+It verifies the original archive digests, exact 24 combined frozen fits,
+12 identical dual fits in the regime study, and all seven predictions
+on the three disjoint frozen holdouts. No private station rows are
+added to the repository. No operational forecast, dashboard, R2 or
+TAF changes.

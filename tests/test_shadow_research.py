@@ -245,6 +245,7 @@ def test_integrated_fallback_coherence_legacy_and_final_issue_filter():
     for r in f['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-final).total_seconds()/3600
     s.attach_integrated(f)
     s.temperature_shadow.retime(f)
+    s.temperature_regime.retime(f)
     s.uncertainty_shadow.retime(f)
     assert all(v['lead_hours']>=30 for v in f['integrated']['vectors'])
     s.validate_forecast(f)
@@ -295,7 +296,7 @@ def test_frozen_temperature_portfolio_exact_candidates_and_verification():
     assert q['MAE']['high_daynight']==pytest.approx(np.mean([abs(v['predictions']['high_daynight']-25.) for v in vec[:2]]))
     bad=json.loads(json.dumps(f));bad['temperature_portfolio']['vectors'][0]['predictions']['high_daynight']+=.1
     with pytest.raises(ValueError,match='temperature portfolio'):s.validate_forecast(bad)
-    old=json.loads(json.dumps(f));old.pop('temperature_portfolio');s.validate_forecast(old)
+    old=json.loads(json.dumps(f));old.pop('temperature_portfolio');old.pop('temperature_regime_attribution');s.validate_forecast(old)
     assert s.verify_forecasts([old],obs,INIT+timedelta(hours=24),{})['temperature_portfolio']['issued_vectors']==0
 
 
@@ -381,7 +382,57 @@ def test_uncertainty_week_block_and_retime():
     final=INIT+timedelta(hours=19);f['issued_at_utc']=s.timestamp(final)
     f['rows']=[r for r in f['rows'] if s.parse_time(r['valid_utc'])>final and (r['parameter']!='precipitation' or s.parse_time(r['valid_utc'])-timedelta(hours=6)>=final)]
     for r in f['rows']:r['receipt_lead_hours']=(s.parse_time(r['valid_utc'])-final).total_seconds()/3600
-    s.attach_integrated(f);s.temperature_shadow.retime(f);u.retime(f);s.validate_forecast(f)
+    s.attach_integrated(f);s.temperature_shadow.retime(f);s.temperature_regime.retime(f);u.retime(f);s.validate_forecast(f)
     assert min(v['lead_hours'] for v in f['uncertainty_portfolio']['vectors'])==24
     assert all(v['receipt_lead_hours']==v['lead_hours']-19 for v in f['uncertainty_portfolio']['vectors'])
     assert all(v['forecast_rain_vote'] is None for v in f['uncertainty_portfolio']['vectors'] if v['lead_hours']==24)
+
+
+def test_temperature_regime_matches_frozen_lead_and_daynight_cohort():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20);r=s.temperature_regime;t=s.temperature_shadow
+    for i,m in enumerate(s.CORE):
+        current[m,INIT][1]['hourly']['temperature_2m']=[24.+i]*97
+    # Mixed forecast rain at +18, wet at +24, otherwise dry.
+    current[s.CORE[0],INIT][1]['hourly']['precipitation'][13:19]=[.2]*6
+    for m in s.CORE:current[m,INIT][1]['hourly']['precipitation'][19:25]=[.2]*6
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{},{})
+    v=f['temperature_portfolio']['vectors'];a=f['temperature_regime_attribution']
+    assert len(v)==len(a['vectors'])==14 and len(r.FITS)==8
+    assert a['daynight_weights_sha256']==t.CONFIG_SHA256 and a['lead_weights_sha256']==r.CONFIG_SHA256
+    for base,extra in zip(v,a['vectors']):
+        assert extra['valid_utc']==base['valid_utc']
+        for c in ('dual','high'):
+            assert extra['lead_predictions'][c+'_lead']==pytest.approx(sum(base['member_values'][m]*w for m,w in r.FITS[base['lead_bucket'],c]['weights'].items()))
+    assert [x['forecast_regime'] for x in a['vectors'][:3]]==['mixed_signal','wet_signal','dry_signal']
+    assert r.forecast_regime(.5-1e-12)=='wet_signal'
+    # Changing future observed rain cannot alter the forecast-known diagnostic or weights.
+    for h in range(13,25):obs[INIT+timedelta(hours=h)]={**obs_at(INIT),'precipitation':.3 if h<=18 else 0.}
+    assert s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['temperature_regime_attribution']==a
+    before=s.verify_forecasts([f],obs,issued,{})['temperature_regime_attribution'];assert not before['scores']
+    z=s.verify_forecasts([f],obs,INIT+timedelta(hours=24),{})['temperature_regime_attribution']
+    assert z['verified_vectors']==2 and z['distinct_wet_valid_times']==1 and not z['review_minimum_sample_met']
+    q=next(x for x in z['scores'] if x['lead_axis']=='all' and x['regime']=='all')
+    assert set(q['MAE'])==set(r.METHODS)
+    assert q['contrasts']['dual_daynight_vs_lead']['mae_reduction_c']==pytest.approx(q['MAE']['dual_lead']-q['MAE']['dual_daynight'])
+    assert {'forecast_mixed_signal','forecast_wet_signal','observed_wet','observed_dry'}<=set(x['regime'] for x in z['scores'])
+    bad=json.loads(json.dumps(f));bad['temperature_regime_attribution']['vectors'][0]['lead_predictions']['dual_lead']+=1
+    with pytest.raises(ValueError,match='regime attribution'):s.validate_forecast(bad)
+    bad=json.loads(json.dumps(f));bad['temperature_regime_attribution']['vectors'].pop();
+    with pytest.raises(ValueError,match='regime attribution'):s.validate_forecast(bad)
+    old=json.loads(json.dumps(f));old.pop('temperature_regime_attribution');s.validate_forecast(old)
+    assert s.verify_forecasts([old],obs,INIT+timedelta(hours=24),{})['temperature_regime_attribution']['issued_vectors']==0
+
+
+def test_temperature_regime_preserves_missing_core_and_final_issue_gates():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20);r=s.temperature_regime
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{},{})
+    final=INIT+timedelta(hours=19);f['issued_at_utc']=s.timestamp(final)
+    f['rows']=[x for x in f['rows'] if s.parse_time(x['valid_utc'])>final and (x['parameter']!='precipitation' or s.parse_time(x['valid_utc'])-timedelta(hours=6)>=final)]
+    for x in f['rows']:x['receipt_lead_hours']=(s.parse_time(x['valid_utc'])-final).total_seconds()/3600
+    s.attach_integrated(f);s.temperature_shadow.retime(f);r.retime(f);s.uncertainty_shadow.retime(f);s.validate_forecast(f)
+    assert len(f['temperature_portfolio']['vectors'])==len(f['temperature_regime_attribution']['vectors'])==12
+    assert all(s.parse_time(x['valid_utc'])>=INIT+timedelta(hours=30) for x in f['temperature_regime_attribution']['vectors'])
+    stale={k:v for k,v in obs.items() if k<INIT-timedelta(hours=49)}
+    assert not s.build_forecast(INIT,issued,'a'*64,current,hist,stale,{}, {})['temperature_regime_attribution']['vectors']
+    current.pop((s.CORE[0],INIT))
+    assert not s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['temperature_regime_attribution']['vectors']
