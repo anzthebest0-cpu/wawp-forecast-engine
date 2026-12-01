@@ -6,8 +6,24 @@ const TERMINAL_MODEL_STYLE={
 };
 let terminalState={rows:[],manifest:null,index:0}, terminalMounts=new Map(), traceChart=null, traceGeneration=0;
 const terminalEl=id=>document.getElementById(id);
+let terminalRenderGeneration=0;
+const pointCharts=new Set(),cursorCleanup=new Map(),pointWidths=new WeakMap();
+function resizeVisiblePointCharts(){
+ for(const chart of pointCharts){const mount=chart.el,w=mount?.clientWidth;if(!mount?.isConnected||!mount.getClientRects().length||!Number.isFinite(w)||w<20||pointWidths.get(chart)===w)continue;pointWidths.set(chart,w);chart.updateOptions({chart:{width:w}},false,false,false).catch(e=>{if(pointCharts.has(chart))console.error('Visible chart resize failed',e);});}
+}
+window.addEventListener('resize',()=>requestAnimationFrame(resizeVisiblePointCharts));
+function resetPointCharts(){
+ terminalRenderGeneration++;traceGeneration++;
+ for(const cleanup of cursorCleanup.values())cleanup();cursorCleanup.clear();terminalMounts.clear();
+ for(const chart of pointCharts){try{chart.destroy();}catch(_){}}pointCharts.clear();traceChart=null;
+ const advanced=terminalEl('advanced-meteogram');if(advanced)advanced.ontoggle=null;
+ for(const id of ['chart-wind','chart-wind-dir','chart-rain','chart-temp','chart-clouds','chart-pressure','chart-ttd','chart-rain-cumulative','spread-temp','spread-t-td','spread-wind','spread-rain','trace-chart','trace-models']){
+  const m=terminalEl(id);if(m){delete m.dataset.rendered;m.replaceChildren();}
+ }
+}
+
 function terminalCurrent(){return terminalState.rows.length>0&&previewIsCurrent(terminalState.manifest);}
-function setupTerminalCursor(rows,manifest){
+function setupTerminalCursor(rows,manifest,priorEpoch=null){
  terminalState={rows,manifest,index:0};const sel=terminalEl('terminal-time'),slider=terminalEl('terminal-slider');if(!sel||!slider)return;
  sel.replaceChildren();for(const [i,r] of rows.entries()){const o=document.createElement('option');o.value=i;o.textContent=titanPreviewLabel(previewValidEpoch(r.Datetime));sel.append(o);}
  slider.max=String(Math.max(0,rows.length-1));slider.disabled=!rows.length;sel.disabled=!rows.length;
@@ -15,7 +31,7 @@ function setupTerminalCursor(rows,manifest){
  terminalEl('terminal-prev').onclick=()=>selectTerminalHour(terminalState.index-1);
  terminalEl('terminal-next').onclick=()=>selectTerminalHour(terminalState.index+1);
  terminalEl('terminal-map').onclick=()=>{if(terminalCurrent())openSpatialDiagnostic('rain','kolaka',new Date(previewValidEpoch(terminalState.rows[terminalState.index].Datetime)).toISOString());};
- if(rows.length)selectTerminalHour(0);else terminalEl('terminal-readout').textContent='No eligible forecast hours.';
+ if(rows.length){const prior=rows.findIndex(r=>previewValidEpoch(r.Datetime)===priorEpoch);selectTerminalHour(Math.max(0,prior));}else terminalEl('terminal-readout').textContent='No eligible forecast hours.';
 }
 function selectTerminalHour(i){
  if(!terminalCurrent()||!Number.isInteger(i)||i<0||i>=terminalState.rows.length)return;
@@ -26,6 +42,7 @@ function selectTerminalHour(i){
  for(const [label,key,unit] of [['Wind','Wind','kt'],['Direction','Wind Dir.','°'],['Gust','Gust','kt'],['Rain','Rain','mm/output h'],['Temp','Temperature','°C'],['Td','Dewpoint','°C']]){
   const b=document.createElement('span'),v=TitanPreview.numeric(row[key]);b.textContent=label+' '+(v===null?'—':v.toFixed(key==='Wind Dir.'?0:1)+' '+unit);root.append(b);}
  terminalEl('terminal-timeline')?.onterminalselect?.(i);
+ if(typeof syncUnifiedForecastTime==='function')syncUnifiedForecastTime(t);
  updateTerminalCrosshairs();
 }
 function terminalBounds(rows){const t=rows.map(r=>previewValidEpoch(r.Datetime));return {min:t[0],max:t[t.length-1]===t[0]?t[0]+3600000:t[t.length-1]};}
@@ -64,26 +81,28 @@ function attachTerminalCursor(mount,rows,chart){
  if(existed){requestAnimationFrame(updateTerminalCrosshairs);return;}
  terminalLine(mount);
  const pointer=e=>{if(!terminalCurrent())return;const r=gridRect(mount);if(!r||!r.width||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
-  const b=terminalBounds(rows),t=b.min+(e.clientX-r.left)/r.width*(b.max-b.min);let best=0;for(let i=1;i<rows.length;i++)if(Math.abs(previewValidEpoch(rows[i].Datetime)-t)<Math.abs(previewValidEpoch(rows[best].Datetime)-t))best=i;
+  const current=terminalState.rows,b=terminalBounds(current),t=b.min+(e.clientX-r.left)/r.width*(b.max-b.min);let best=0;for(let i=1;i<current.length;i++)if(Math.abs(previewValidEpoch(current[i].Datetime)-t)<Math.abs(previewValidEpoch(current[best].Datetime)-t))best=i;
   if(best!==terminalState.index)selectTerminalHour(best);};
- mount.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')pointer(e);});mount.addEventListener('click',pointer);
- if(typeof ResizeObserver==='function'){const ro=new ResizeObserver(()=>requestAnimationFrame(updateTerminalCrosshairs));ro.observe(mount);}
+ const hover=e=>{if(e.pointerType==='mouse')pointer(e);};mount.addEventListener('pointermove',hover);mount.addEventListener('click',pointer);
+ let ro=null,mo=null;
+ if(typeof ResizeObserver==='function'){ro=new ResizeObserver(()=>requestAnimationFrame(updateTerminalCrosshairs));ro.observe(mount);}
  // Watch direct canvas replacement, not cursor attributes or SVG internals.
- if(typeof MutationObserver==='function'){const mo=new MutationObserver(()=>requestAnimationFrame(updateTerminalCrosshairs));mo.observe(mount,{childList:true});}
+ if(typeof MutationObserver==='function'){mo=new MutationObserver(()=>requestAnimationFrame(updateTerminalCrosshairs));mo.observe(mount,{childList:true});}
+ cursorCleanup.set(mount,()=>{mount.removeEventListener('pointermove',hover);mount.removeEventListener('click',pointer);ro?.disconnect();mo?.disconnect();});
  updateTerminalCrosshairs();requestAnimationFrame(updateTerminalCrosshairs);
 }
 function initAlignedTerminalCharts(data,rows,manifest){
- const bounds=terminalBounds(rows);
+ const bounds=terminalBounds(rows),generation=terminalRenderGeneration;
  function draw(id,title,series,colors,type,unit,extra={}){
   const m=terminalEl(id);if(!m||m.dataset.rendered||!previewIsCurrent(manifest))return;m.dataset.rendered='1';
   if(!series.some(s=>s.data?.some(p=>TitanPreview.numeric(p[1])!==null))){m.textContent=title+': no model values.';return;}
-  const chart=new ApexCharts(m,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'aligned-'+id,type,height:176,animations:{enabled:false},toolbar:{show:false},zoom:{enabled:false},redrawOnParentResize:true,events:{mounted:ctx=>attachTerminalCursor(m,rows,ctx),updated:ctx=>attachTerminalCursor(m,rows,ctx)}},title:{text:title,style:{fontSize:'12px',fontWeight:600}},series,colors,
+  const chart=new ApexCharts(m,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'aligned-'+id,type,height:176,animations:{enabled:false},toolbar:{show:false},zoom:{enabled:false},redrawOnParentResize:false,redrawOnWindowResize:false,events:{mounted:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);},updated:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);}}},title:{text:title,style:{fontSize:'12px',fontWeight:600}},series,colors,
    dataLabels:{enabled:false},stroke:{curve:'straight',width:type==='bar'?0:2,dashArray:series.length===2?[0,4]:0},fill:{type:'solid',opacity:1},dropShadow:{enabled:false},
    grid:{...TITAN_BASE.grid,padding:{left:2,right:12,top:0,bottom:0}},
    xaxis:{...previewXAxis(),min:bounds.min,max:bounds.max, tickAmount:6,tooltip:{enabled:false}},
    yaxis:{tickAmount:4,labels:{minWidth:60,maxWidth:60,formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(type==='bar'||id==='chart-wind'||id==='chart-clouds'?{min:0}:{}),...(id==='chart-clouds'?{max:100}:{})},
    legend:{...TITAN_BASE.legend,show:series.length>1,position:'top'},tooltip:{...TITAN_BASE.tooltip,shared:true,y:{formatter:v=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'—'}},...extra});
-  chart.render().then(()=>{if(previewIsCurrent(manifest)&&m.isConnected)attachTerminalCursor(m,rows,chart);}).catch(e=>{m.textContent=title+': chart rendering failed. Use numerical detail.';console.error('Terminal plot failure',id,e);});
+  pointCharts.add(chart);chart.render().then(()=>{if(generation===terminalRenderGeneration&&previewIsCurrent(manifest)&&m.isConnected)attachTerminalCursor(m,rows,chart);}).catch(e=>{if(generation===terminalRenderGeneration){m.textContent=title+': chart rendering failed. Use numerical detail.';console.error('Terminal plot failure',id,e);}});
  }
  const S=(name,key)=>({name,data:data[key]||[]});
  draw('chart-wind','Wind and gust (kt)',[S('Wind','windData'),S('Gust','gustData')],['#009e73','#e69f00'],'line','kt');
@@ -96,7 +115,7 @@ function initAlignedTerminalCharts(data,rows,manifest){
  draw('chart-ttd','Temperature − dewpoint (°C)',[S('T − Td','ttdData')],['#009e73'],'line','°C');
  draw('chart-rain-cumulative','Displayed hourly precipitation sum (mm)',[S('Accumulated','cumulativeRain')],['#0072b2'],'line','mm',{stroke:{curve:'stepline',width:2}});
  };
- advanced.addEventListener('toggle',extra);extra();
+ advanced.ontoggle=extra;extra();
 }
 function setupModelTraces(models,times){
  const root=terminalEl('trace-models'),param=terminalEl('trace-param'),mount=terminalEl('trace-chart'),note=terminalEl('trace-note');if(!root||!param||!mount)return;
@@ -112,13 +131,13 @@ function setupModelTraces(models,times){
  const dash=k=>Math.max(0,Object.keys(TERMINAL_MODEL_STYLE).indexOf(k))%3===1?4:Math.max(0,Object.keys(TERMINAL_MODEL_STYLE).indexOf(k))%3===2?7:0;
  const style=k=>TERMINAL_MODEL_STYLE[k]||[k,'#64748b'];
  for(const k of ordered){const l=document.createElement('label'),c=document.createElement('input'),sw=document.createElement('span');c.type='checkbox';c.checked=selected.has(k);c.dataset.traceModel=k;sw.className='model-swatch';sw.style.backgroundColor=style(k)[1];l.append(c,sw,document.createTextNode(style(k)[0]));root.append(l);c.onchange=()=>{if(c.checked){selected.add(k);hidden.delete(k);}else{selected.delete(k);hidden.add(k);}save();draw();};}
- function draw(){const gen=++traceGeneration;if(traceChart){traceChart.destroy();traceChart=null;}mount.replaceChildren();if(!terminalCurrent())return;
+ function draw(){const gen=++traceGeneration;if(traceChart){pointCharts.delete(traceChart);traceChart.destroy();traceChart=null;}mount.replaceChildren();if(!terminalCurrent())return;
   const k=param.value,series=[],colors=[],dashes=[];
   for(const m of ordered.filter(x=>selected.has(x))){const values=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!values.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data:values});colors.push(style(m)[1]);dashes.push(dash(m));}
   note.textContent=series.length+' displayed model traces. Missing values remain gaps. Colors identify models, not relative skill.';
   if(!series.length){mount.textContent='No matching values in the selected models.';return;}
-  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,animations:{enabled:false}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
-  traceChart=chart;chart.render().catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
+  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false},events:{mounted:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);},updated:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);}}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
+  traceChart=chart;pointCharts.add(chart);chart.render().then(()=>{if(gen===traceGeneration&&terminalCurrent())attachTerminalCursor(mount,terminalState.rows,chart);}).catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
  }
  param.onchange=draw;draw();
 }

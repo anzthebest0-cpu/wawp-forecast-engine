@@ -18,6 +18,7 @@ const diagnostics=[
 ];
 const api={steps,diagnostics};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanWorkflow=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
+let loadWorkflowReadiness=()=>{};
 function setupForecastWorkflow(){
  const el=id=>document.getElementById(id),root=el('workflow-steps');if(!root)return;
  const reviewed=new Set(),fields=['period','evidence','drivers','models','uncertainty'];
@@ -69,5 +70,7 @@ function setupForecastWorkflow(){
    research.append(text('p','Review minima: 30 distinct verified days and 20 wet valid times with all three fits active. '+(s.integrated?.review_minimum_sample_met?'Sample minimum reported met; independent skill review still required.':'Sample minimum not established. No promotion.'),'section-note'));
   }catch(_){for(const e of [health,research])if(e)e.textContent='Workflow status unavailable. Check GitHub Actions directly; no readiness inferred.';}
  }
- status();
+ let readinessRequested=false;
+ loadWorkflowReadiness=()=>{if(readinessRequested)return;readinessRequested=true;return status();};
+ if(['tab-health','tab-verify'].some(id=>el(id)?.classList.contains('active')))loadWorkflowReadiness();
 }

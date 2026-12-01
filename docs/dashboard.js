@@ -285,81 +285,35 @@ function renderThunderstormProxy(proxy, renderData) {
     }
 }
 
-async function loadDashboard() {
-    try {
-        const cb = '?t=' + new Date().getTime();
-        const results = await Promise.allSettled([
-            fetch('data/tafor_intel.json' + cb).then(r => r.json()),
-            fetch('data/latest_weights.json' + cb).then(r => r.json()),
-            fetch('data/latest_performance.json' + cb).then(r => r.json()),
-            fetch('data/taf_guidance.json' + cb).then(r => r.json()),
-            fetch('data/climatology.json' + cb).then(r => r.json()),
-            fetch('data/individual_models.json' + cb).then(r => r.json()),
-            fetch('data/db_health.json' + cb).then(r => r.json()),
-            fetch('data/persistency.json' + cb).then(r => r.json()),
-            fetch('data/diurnal_climatology.json' + cb).then(r => r.json()),
-            fetch('data/system_workflow.json' + cb).then(r => r.json()),
-            fetch('data/operational_residuals.json' + cb).then(r => r.json()),
-            fetch('data/tafor_shadow.json' + cb).then(r => r.json()),
-            fetch('data/weight_history.jsonl' + cb).then(response => {
-                if (!response.ok) throw new Error(`weight history HTTP ${response.status}`);
-                return response.text();
-            })
-        ]);
-        
-        const intelData = results[0].status === 'fulfilled' && results[0].value ? results[0].value : {};
-        const hasValidatedDefault = intelData.default?.default_selection?.selection_status === 'selected';
-        let currentIssuance = hasValidatedDefault ? "default" : "2300";
-        let intel = intelData[currentIssuance] || intelData || {};
-        const weights = results[1].status === 'fulfilled' && results[1].value ? results[1].value : {weights: {}};
-        const perf = results[2].status === 'fulfilled' ? results[2].value : null;
-        const guidanceJson = results[3].status === 'fulfilled' && results[3].value ? results[3].value : {data: []};
-        const data = guidanceJson.data || [];
-        const generatedAt = guidanceJson.metadata?.latest_data_pull_utc || "Unknown";
 
-        // Filter data to only show current and future hours
-        const now = new Date();
-        const localNow = new Date(now.getTime() + (8 * 60 * 60 * 1000));
-        const witaHourStr = localNow.toISOString().replace('T', ' ').substring(0, 13) + ':00:00';
-        
-        const futureData = Array.isArray(data) ? data.filter(d => d && Number.isFinite(previewValidEpoch(d.Datetime))) : [];
-        const previewManifest = guidanceJson.metadata?.preview_manifest;
-        const candidateRows = TitanPreview.windowRows(futureData,now.getTime(),titanPreviewSettings().hours);
-        const currentPreview = previewIsCurrent(previewManifest) && candidateRows.length > 0;
-        const renderData = currentPreview ? candidateRows : [];
-        renderBriefHourly(renderData, currentPreview ? previewManifest : null);
-        setObservationModelContext(currentPreview?futureData:[],currentPreview?previewManifest:null);
-        setPointAvailability(currentPreview,previewManifest);
-        const safetyBanner = document.getElementById('preview-safety-banner');
-        if (safetyBanner) safetyBanner.textContent = currentPreview
-            ? `RAW MODEL PREVIEW — ${Object.keys(previewManifest.models || {}).length} fresh model collections; unverified equal-model mean of original models (IFS 9 km independent), not an operational forecast. TAF withheld. Expires ${previewManifest.expires_at_utc}. Historical verification remains research-only.`
-            : 'EXPIRED OR UNAVAILABLE — no current model guidance. Automated TAF withheld. Historical verification is research-only.';
-        if (currentPreview) setTimeout(() => {
-            if (safetyBanner) safetyBanner.textContent = 'EXPIRED — current guidance unavailable. Reloading…';
-            for (const id of ['tab-meteogram', 'tab-spread', 'tab-matrix', 'tab-models']) {
-                const el = document.getElementById(id); if (el) el.replaceChildren();
-            }
-            pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
-            setObservationModelContext([],null);
-            renderBriefHourly([],null);
-            renderTerminalTimeline([],null,null);
-            setupTerminalCursor([],null);
-            setPointAvailability(false,null);
-            window.location.reload();
-        }, Math.max(0, Date.parse(previewManifest.expires_at_utc) - Date.now()));
-
-        const clim_data = results[4].status === 'fulfilled' ? results[4].value : null;
-        const modelsData = currentPreview && results[5].status === 'fulfilled' &&
-            JSON.stringify(results[5].value?.Preview_Manifest) === JSON.stringify(previewManifest) ? results[5].value : null;
-        renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
-        setupTerminalCursor(renderData,currentPreview?previewManifest:null);
-        const diurnalData = results[8].status === 'fulfilled' ? results[8].value : null;
-        const workflowData = results[9].status === 'fulfilled' ? results[9].value : null;
-        const residualData = results[10].status === 'fulfilled' ? results[10].value : null;
-        const shadowTafData = results[11].status === 'fulfilled' ? results[11].value : null;
-        pendingWeightHistoryText = results[12].status === 'fulfilled' ? results[12].value : null;
-        
-        const healthData = results[6].status === 'fulfilled' ? results[6].value : null;
+/* Reference and research data are requested only on entry to the relevant workspace.
+   Each request is memoized for this page; none participates in point eligibility. */
+const referenceRequests=new Map(),referenceRendered=new Set();
+function fetchReference(name){
+ if(!referenceRequests.has(name)){
+  const task=fetch('data/'+name+'?t='+Date.now(),{signal:AbortSignal.timeout(20000)}).then(r=>{
+   if(!r.ok)throw Error('HTTP '+r.status);
+   return name.endsWith('.jsonl')?r.text():r.json();
+  }).catch(()=>null);
+  referenceRequests.set(name,task);
+ }
+ return referenceRequests.get(name);
+}
+const referenceGroups={
+ 'tab-health':['db_health.json','operational_residuals.json'],
+ 'tab-weighter':['latest_weights.json','weight_history.jsonl'],
+ 'tab-climatology':['diurnal_climatology.json'],
+ 'tab-verify':['latest_performance.json'],
+ 'tab-persistency':['persistency.json']
+};
+async function loadReferenceWorkspace(id){
+ if(!referenceGroups[id]||referenceRendered.has(id))return;
+ const values=await Promise.all(referenceGroups[id].map(fetchReference));
+ if(!document.getElementById(id)?.classList.contains('active')||referenceRendered.has(id))return;
+ referenceRendered.add(id);
+ try{
+  if(id==='tab-health'){
+   const [healthData,residualData]=values;
         if (healthData) {
             const fcElem = document.getElementById('db-forecast-count');
             const histFcElem = document.getElementById('db-historical-forecast-count');
@@ -401,71 +355,9 @@ async function loadDashboard() {
             setupOperationalResiduals(residualData || {metadata: healthData.operational_residuals || {}});
         }
 
-        function startShiftCountdown() {
-            const labelEl = document.getElementById('next-taf-issuance-label');
-            const cdEl = document.getElementById('shift-countdown');
-            if(!labelEl || !cdEl) return;
-            
-            function update() {
-                const now = new Date();
-                const h = now.getUTCHours();
-                const m = now.getUTCMinutes();
-                const s = now.getUTCSeconds();
-                
-                const shifts = [5, 11, 17, 23];
-                let next = shifts.find(shift => shift > h || (shift === h && m === 0 && s === 0));
-                
-                let target = new Date(now);
-                if (next === undefined) {
-                    next = 5;
-                    target.setUTCDate(target.getUTCDate() + 1);
-                }
-                target.setUTCHours(next, 0, 0, 0);
-                
-                const diff = Math.max(0, target - now);
-                const hrs = Math.floor(diff / 3600000);
-                const mins = Math.floor((diff % 3600000) / 60000);
-                const secs = Math.floor((diff % 60000) / 1000);
-                
-                labelEl.innerText = `${String(next).padStart(2, '0')}00Z`;
-                cdEl.innerText = `in ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
-                
-                if(diff < 3600000) { // < 1 hour
-                    document.getElementById('shift-status-banner').style.background = 'rgba(245, 158, 11, 0.1)';
-                    document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--amber)';
-                    cdEl.style.color = 'var(--amber)';
-                } else {
-                    document.getElementById('shift-status-banner').style.background = 'rgba(14, 165, 233, 0.1)';
-                    document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--cyan)';
-                    cdEl.style.color = 'var(--text-primary)';
-                }
-            }
-            update();
-            setInterval(update, 1000);
-        }
-        startShiftCountdown();
-        
-        renderThunderstormProxy(null, []);
 
-        // 1. Update Header
-        document.getElementById('update-time').innerText = generatedAt + " UTC";
-        updatePullStatus(currentPreview ? generatedAt : 'Unknown');
-        
-        // All automated drafts, including legacy and experimental payloads,
-        // are withheld in the raw-model preview release.
-        document.getElementById('taf-text-display').textContent = 'Automated TAF withheld pending independent meteorological validation.';
-        document.getElementById('bg-params').replaceChildren();
-        document.getElementById('taf-warnings').textContent = 'Use station observations, authorized forecasts and forecaster judgement.';
-        document.getElementById('taf-manual-boxes').replaceChildren();
-        for (const id of ['toggle-manual-btn', 'copy-taf-btn', 'taf-issuance-select']) {
-            const el = document.getElementById(id); if (el) { el.disabled = true; el.hidden = true; }
-        }
-        const narration = document.getElementById('taf-narration');
-        if (narration) narration.textContent = 'Automated TAF unavailable.';
-        const shadowPanel = document.getElementById('shadow-taf-panel');
-        if (shadowPanel) shadowPanel.hidden = true;
-
-        
+  }else if(id==='tab-weighter'){
+   const weights=values[0]||{weights:{}};pendingWeightHistoryText=values[1];
         // 3. Weighter Tab
         const wContainer = document.getElementById('weighter-container');
         let wHtml = '';
@@ -521,6 +413,155 @@ async function loadDashboard() {
         if (document.getElementById('tab-weighter')?.classList.contains('active')) {
             renderWeightDriftChart();
         }
+
+  }else if(id==='tab-climatology'){
+   if(values[0])setupDiurnalClimatology(values[0]);
+  }else if(id==='tab-verify'){
+   if(values[0])setupVerification(values[0]);
+  }else if(id==='tab-persistency'){
+   setupPersistency(Array.isArray(values[0])?values[0]:[]);
+  }
+  if(values.some(v=>v===null)){
+   const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Unavailable reference export(s): '+referenceGroups[id].filter((_,i)=>values[i]===null).join(', ')+'. No current evidence inferred; refresh to retry.';
+   document.getElementById(id).prepend(note);
+  }
+ }catch(err){console.error('Reference workspace failed',id,err);const note=document.createElement('p');note.className='section-note reference-unavailable';note.textContent='Reference display unavailable. Forecast guidance is independent.';document.getElementById(id).prepend(note);}
+}
+
+function startShiftCountdown() {
+    const labelEl = document.getElementById('next-taf-issuance-label');
+    const cdEl = document.getElementById('shift-countdown');
+    if(!labelEl || !cdEl) return;
+    
+    function update() {
+        const now = new Date();
+        const h = now.getUTCHours();
+        const m = now.getUTCMinutes();
+        const s = now.getUTCSeconds();
+        
+        const shifts = [5, 11, 17, 23];
+        let next = shifts.find(shift => shift > h || (shift === h && m === 0 && s === 0));
+        
+        let target = new Date(now);
+        if (next === undefined) {
+            next = 5;
+            target.setUTCDate(target.getUTCDate() + 1);
+        }
+        target.setUTCHours(next, 0, 0, 0);
+        
+        const diff = Math.max(0, target - now);
+        const hrs = Math.floor(diff / 3600000);
+        const mins = Math.floor((diff % 3600000) / 60000);
+        const secs = Math.floor((diff % 60000) / 1000);
+        
+        labelEl.innerText = `${String(next).padStart(2, '0')}00Z`;
+        cdEl.innerText = `in ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+        
+        if(diff < 3600000) { // < 1 hour
+            document.getElementById('shift-status-banner').style.background = 'rgba(245, 158, 11, 0.1)';
+            document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--amber)';
+            cdEl.style.color = 'var(--amber)';
+        } else {
+            document.getElementById('shift-status-banner').style.background = 'rgba(14, 165, 233, 0.1)';
+            document.getElementById('shift-status-banner').style.borderLeft = '4px solid var(--cyan)';
+            cdEl.style.color = 'var(--text-primary)';
+        }
+    }
+    update();
+    setInterval(update, 1000);
+}
+
+
+let pointPayload=null,pointMemberPayload=null,pointMembersPending=true,pointExpiryTimer=null;
+function matchingPointMembers(manifest,eligible){
+ return eligible&&pointMemberPayload&&JSON.stringify(pointMemberPayload.Preview_Manifest)===JSON.stringify(manifest)?pointMemberPayload:null;
+}
+function applyPointMembers(rows,manifest){
+ const eligible=previewIsCurrent(manifest)&&rows.length>0,modelsData=matchingPointMembers(manifest,eligible);
+ if(!eligible)return;
+ renderTerminalTimeline(rows,modelsData,manifest);
+ selectTerminalHour(terminalState.index);
+ if(modelsData){
+  setIndividualAvailability(true);
+  setupIndividualModels(modelsData,rows.map(d=>d.Datetime));
+  pendingSpreadModelsData=modelsData;
+  pendingSpreadTimeLabels=rows.map(d=>d.Datetime).slice(0,SPREAD_MAX_HOURS);
+  spreadChartsRendered=false;
+  if(document.getElementById('tab-spread')?.classList.contains('active'))setupSpreadCharts(modelsData,pendingSpreadTimeLabels);
+ }else{
+  setIndividualAvailability(false);
+  if(pointMembersPending)for(const id of ['tab-spread','tab-models']){
+   const pane=document.getElementById(id);pane.dataset.pointState='pending';
+   pane.querySelector('.point-empty').textContent='Checking matching individual-model payload. Eligible mean remains available separately.';
+  }
+ }
+}
+function renderPointPayload(guidanceJson){
+ try{
+  const priorEpoch=terminalState.rows.length?previewValidEpoch(terminalState.rows[terminalState.index]?.Datetime):null;
+  resetPointCharts();
+  pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];previewChartsRendered=false;spreadChartsRendered=false;
+  document.querySelector('#model-table tbody')?.replaceChildren();
+  const select=document.getElementById('model-select');if(select){select.disabled=true;select.onchange=null;}
+        const data = guidanceJson.data || [];
+        const generatedAt = guidanceJson.metadata?.latest_data_pull_utc || "Unknown";
+
+        // Filter data to only show current and future hours
+        const now = new Date();
+
+        
+        const futureData = Array.isArray(data) ? data.filter(d => d && Number.isFinite(previewValidEpoch(d.Datetime))) : [];
+        const previewManifest = guidanceJson.metadata?.preview_manifest;
+        const candidateRows = TitanPreview.windowRows(futureData,now.getTime(),titanPreviewSettings().hours);
+        const currentPreview = previewIsCurrent(previewManifest) && candidateRows.length > 0;
+        const renderData = currentPreview ? candidateRows : [];
+        renderBriefHourly(renderData, currentPreview ? previewManifest : null);
+        setObservationModelContext(currentPreview?futureData:[],currentPreview?previewManifest:null);
+        setPointAvailability(currentPreview,previewManifest);
+        const safetyBanner = document.getElementById('preview-safety-banner');
+        if (safetyBanner) safetyBanner.textContent = currentPreview
+            ? `RAW MODEL PREVIEW — ${Object.keys(previewManifest.models || {}).length} fresh model collections; unverified equal-model mean of original models (IFS 9 km independent), not an operational forecast. TAF withheld. Expires ${previewManifest.expires_at_utc}. Historical verification remains research-only.`
+            : 'EXPIRED OR UNAVAILABLE — no current model guidance. Automated TAF withheld. Historical verification is research-only.';
+        clearTimeout(pointExpiryTimer);
+        if (currentPreview) pointExpiryTimer=setTimeout(() => {
+            if (safetyBanner) safetyBanner.textContent = 'EXPIRED — current guidance unavailable. Reloading…';
+            for (const id of ['tab-meteogram', 'tab-spread', 'tab-matrix', 'tab-models']) {
+                const el = document.getElementById(id); if (el) el.replaceChildren();
+            }
+            pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
+            setObservationModelContext([],null);
+            renderBriefHourly([],null);
+            renderTerminalTimeline([],null,null);
+            setupTerminalCursor([],null);
+            setPointAvailability(false,null);
+            window.location.reload();
+        }, Math.max(0, Date.parse(previewManifest.expires_at_utc) - Date.now()));
+
+        const modelsData=matchingPointMembers(previewManifest,currentPreview);
+        renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
+        setupTerminalCursor(renderData,currentPreview?previewManifest:null,priorEpoch);
+
+        renderThunderstormProxy(null, []);
+
+        // 1. Update Header
+        document.getElementById('update-time').innerText = generatedAt + " UTC";
+        updatePullStatus(currentPreview ? generatedAt : 'Unknown');
+        
+        // All automated drafts, including legacy and experimental payloads,
+        // are withheld in the raw-model preview release.
+        document.getElementById('taf-text-display').textContent = 'Automated TAF withheld pending independent meteorological validation.';
+        document.getElementById('bg-params').replaceChildren();
+        document.getElementById('taf-warnings').textContent = 'Use station observations, authorized forecasts and forecaster judgement.';
+        document.getElementById('taf-manual-boxes').replaceChildren();
+        for (const id of ['toggle-manual-btn', 'copy-taf-btn', 'taf-issuance-select']) {
+            const el = document.getElementById(id); if (el) { el.disabled = true; el.hidden = true; }
+        }
+        const narration = document.getElementById('taf-narration');
+        if (narration) narration.textContent = 'Automated TAF unavailable.';
+        const shadowPanel = document.getElementById('shadow-taf-panel');
+        if (shadowPanel) shadowPanel.hidden = true;
+
+        
         // Render data is already filtered above
 
         // 4. Meteogram Tab (using apexcharts from guidance)
@@ -547,6 +588,7 @@ async function loadDashboard() {
         
         // 5. Matrix Tab
         const tbody = document.querySelector("#data-table tbody");
+        tbody.replaceChildren();
         renderData.forEach((d, idx) => {
             const tr = document.createElement('tr');
             tr.innerHTML = `
@@ -569,65 +611,29 @@ async function loadDashboard() {
             tbody.appendChild(tr);
         });
         
-        // 5.5 Individual Models
-        if (modelsData && renderData.length) {
-            setupIndividualModels(modelsData, renderData.map(d=>d.Datetime));
-            pendingSpreadModelsData = modelsData;
-            pendingSpreadTimeLabels = renderData.map(d=>d.Datetime).slice(0, SPREAD_MAX_HOURS);
-            spreadChartsRendered = false;
-            if (document.getElementById('tab-spread')?.classList.contains('active')) {
-                setupSpreadCharts(pendingSpreadModelsData, pendingSpreadTimeLabels);
-            }
-        }
-        
-        else if (currentPreview) setIndividualAvailability(false);
-        // 6. Regional & Climatology
-        try {
-            if(document.getElementById('tab-regional')?.classList.contains('active'))setupRegionalCharts();
-        } catch (sectionError) {
-            console.error("Regional charts failed", sectionError);
-        }
-        try {
-            if (diurnalData) setupDiurnalClimatology(diurnalData);
-        } catch (sectionError) {
-            console.error("Diurnal climatology failed", sectionError);
-            const el = document.getElementById('climatology-text');
-            if (el) el.innerText = 'Climatology data is temporarily unavailable.';
-        }
-        try {
-            if (workflowData && (!healthData || !(healthData.model_freshness || []).length)) {
-                setupHealthFreshness([]); // never promote legacy freshness rows to current evidence
-            }
-        } catch (sectionError) {
-            console.error("System workflow fallback failed", sectionError);
-        }
+        applyPointMembers(renderData,currentPreview?previewManifest:null);
+        refreshUnifiedMeteogram();
 
-        // 7. Verification & Persistency
-        const persData = results[7].status === 'fulfilled' ? results[7].value : null;
-        try {
-            if (perf) setupVerification(perf);
-        } catch (sectionError) {
-            console.error("Live verification failed", sectionError);
-        }
-        try {
-            if (persData) setupPersistency(persData);
-        } catch (sectionError) {
-            console.error("Persistency failed", sectionError);
-        }
-        
-    } catch (e) {
-        console.error(e);
-        document.getElementById('update-time').innerText = "Load failed: " + (e.message || e);
-        updatePullStatus("Unknown");
-        const tafDisplay = document.getElementById('taf-text-display');
-        if (tafDisplay) tafDisplay.textContent = 'Automated TAF withheld. Dashboard data load failed.';
-        pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
-        setObservationModelContext([],null);
-        renderBriefHourly([],null);renderTerminalTimeline([],null,null);setupTerminalCursor([],null);setPointAvailability(false,null);
-        const banner=document.getElementById('preview-safety-banner');if(banner)banner.textContent='UNAVAILABLE — dashboard data load failed. Automated TAF withheld.';
-        for(const id of ['tab-meteogram','tab-spread','tab-matrix','tab-models']){const panel=document.getElementById(id);if(panel&&id!=='tab-meteogram'){panel.replaceChildren();const note=document.createElement('p');note.textContent='Current model guidance unavailable.';panel.append(note);}}
-    }
+ }catch(e){
+  console.error(e);
+  resetPointCharts();
+  document.getElementById('update-time').innerText='Load failed: '+(e.message||e);
+  updatePullStatus('Unknown');
+  document.getElementById('taf-text-display').textContent='Automated TAF withheld. Dashboard data load failed.';
+  pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
+  document.querySelector('#data-table tbody')?.replaceChildren();document.querySelector('#model-table tbody')?.replaceChildren();
+  setObservationModelContext([],null);renderBriefHourly([],null);renderTerminalTimeline([],null,null);setupTerminalCursor([],null);setPointAvailability(false,null);
+  document.getElementById('preview-safety-banner').textContent='UNAVAILABLE — dashboard data load failed. Automated TAF withheld.';
+ }
 }
+async function loadDashboard(){
+ const cb='?t='+Date.now();
+ const request=name=>fetch('data/'+name+cb,{signal:AbortSignal.timeout(15000)}).then(r=>{if(!r.ok)throw Error('HTTP '+r.status);return r.json();}).catch(()=>null);
+ const members=request('individual_models.json').then(payload=>{pointMemberPayload=payload;pointMembersPending=false;if(pointPayload)try{applyPointMembers(terminalState.rows,terminalState.manifest);}catch(e){console.error('Member display failed',e);setIndividualAvailability(false);}});
+ pointPayload=(await request('taf_guidance.json'))||{data:[]};renderPointPayload(pointPayload);
+ await members;
+}
+window.addEventListener('titan-preview-settings',()=>{if(pointPayload)renderPointPayload(pointPayload);else refreshUnifiedMeteogram();});
 
 function syncSpatialTheme() {
     const frame = document.getElementById('spatial-viewer');
@@ -641,7 +647,7 @@ function openSpatialDiagnostic(product,domain,validUtc){
     if(!allowed.includes(product)||!['kolaka','sulawesi','regional'].includes(domain))return;
     const frame=document.getElementById('spatial-viewer');
     const q=new URLSearchParams(spatialSelectionHash.slice(1));q.set('product',product);q.set('domain',domain);
-    if(validUtc&&Number.isFinite(Date.parse(validUtc))){q.set('time',validUtc);q.set('window','[]');}
+    if(validUtc&&Number.isFinite(Date.parse(validUtc))){q.set('time',validUtc);q.set('window','[]');q.set('requested',validUtc);}else q.delete('requested');
     const src=new URL(frame.dataset.src,location.href);
     src.searchParams.set('theme',document.documentElement.classList.contains('light-mode')?'light':'dark');
     src.hash=q.toString();spatialSelectionHash=src.hash;
@@ -658,8 +664,10 @@ function switchTab(tabId) {
     document.querySelector(`.nav-links li[data-tab="${tabId}"]`).classList.add('active');
     document.querySelectorAll('.nav-links li[data-tab]').forEach(el=>el.setAttribute('aria-current',el.getAttribute('data-tab')===tabId?'page':'false'));
     updateWorkspaceNavigation(tabId);
+    loadReferenceWorkspace(tabId);
+    if(typeof loadWorkflowReadiness==='function'&&['tab-health','tab-verify'].includes(tabId))loadWorkflowReadiness();
     if(window.location.hash !== '#'+tabId) window.history.replaceState(null,'','#'+tabId);
-    setTimeout(()=>window.dispatchEvent(new Event('resize')),0);
+    requestAnimationFrame(()=>{if(typeof resizeVisiblePointCharts==='function')resizeVisiblePointCharts();updateTerminalCrosshairs();});
 
     if(tabId==='tab-observations'||tabId==='tab-regional') {document.querySelector('.content').scrollTop=0;}
     if(tabId==='tab-regional') setupRegionalCharts();
@@ -679,9 +687,7 @@ function switchTab(tabId) {
     }
     if (tabId === 'tab-weighter') {
         if (weightDriftChart) {
-            setTimeout(() => window.dispatchEvent(new Event('resize')), 0);
-        } else {
-            renderWeightDriftChart();
+            requestAnimationFrame(()=>{const mount=document.getElementById('weight-drift-chart');if(mount?.clientWidth>0)weightDriftChart.updateOptions({chart:{width:mount.clientWidth}},false,false,false).catch(console.error);});
         }
     }
 }
@@ -729,6 +735,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupRemoteObservations();
     setupForecastWorkflow();
     setupWorkstationShell();
+    startShiftCountdown();
     loadDashboard();
 });
 
@@ -765,13 +772,13 @@ function setupSpreadCharts(modelsData, timeLabels) {
         el.append(note);
         const mount=document.createElement('div');el.append(mount);
         const chart=new ApexCharts(mount,{
-            ...TITAN_BASE,chart:{...TITAN_BASE.chart,id:id+'-distribution',type:'line',height:280,animations:{enabled:false}},
+            ...TITAN_BASE,chart:{...TITAN_BASE.chart,id:id+'-distribution',type:'line',height:280,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false}},
             title:{text:title},series,colors:['#94a3b8','#38bdf8','#0ea5e9','#38bdf8','#94a3b8'],
             stroke:{curve:'straight',width:[1,1.5,3,1.5,1],dashArray:[4,2,0,2,4]},
             dataLabels:{enabled:false},xaxis:previewXAxis(),tooltip:{...TITAN_BASE.tooltip,shared:true},
             yaxis:{title:{text:unit},labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'}}
         });
-        chart.render().catch(err=>{console.error('Distribution render failed: '+id,err);mount.textContent='Chart rendering failed; use individual model table.';});
+        const generation=terminalRenderGeneration;pointCharts.add(chart);chart.render().catch(err=>{if(generation===terminalRenderGeneration){console.error('Distribution render failed: '+id,err);mount.textContent='Chart rendering failed; use individual model table.';}});
     };
     draw('spread-temp','Temperature model distribution','°C','Temperature');
     draw('spread-t-td','Temperature − dewpoint distribution','°C','Temperature',true);
@@ -1103,70 +1110,34 @@ function renderEventWindowVerification(lbMetrics) {
 }
 
 function setupPersistency(persData) {
-    if(!persData || persData.length === 0) {
-        document.getElementById('persistency-temp-chart').innerText = 'No historical observation data found.';
-        document.getElementById('persistency-rain-chart').innerText = 'No historical observation data found.';
-        document.getElementById('persistency-pressure-chart').innerText = 'No historical observation data found.';
-        return;
-    }
-    
-    const times = persData.map(d => new Date(d.Datetime.replace(' ', 'T') + 'Z').getTime());
-    const temp = persData.map(d => d.temperature);
-    const dew = persData.map(d => d.dewpoint);
-    const rain = persData.map(d => d.rain_1h);
-    const wind = persData.map(d => d.wind_speed);
-    const pressure = persData.map(d => d.pressure);
-
-    // Temp/Dew Chart
-    const tempOptions = {
-        series: [
-            { name: 'Temperature (°C)', data: temp },
-            { name: 'Dewpoint (°C)', data: dew }
-        ],
-        chart: { type: 'area', height: 300, background: 'transparent', toolbar: { show: false } },
-        stroke: { width: 2, curve: 'smooth' },
-        fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.7, opacityTo: 0.1 } },
-        colors: ['#ef4444', '#3b82f6'],
-        dataLabels: { enabled: false },
-        xaxis: { type: 'datetime', categories: times, labels: { style: { colors: '#94a3b8' } } },
-        yaxis: { labels: { style: { colors: '#94a3b8' } } },
-        theme: { mode: 'dark' }
-    };
-    document.getElementById('persistency-temp-chart').innerHTML = '';
-    new ApexCharts(document.getElementById('persistency-temp-chart'), tempOptions).render();
-
-    // Rain/Wind Chart
-    const rainOptions = {
-        series: [
-            { name: 'Rainfall (mm)', type: 'bar', data: rain },
-            { name: 'Wind Speed (kt)', type: 'line', data: wind }
-        ],
-        chart: { height: 300, background: 'transparent', toolbar: { show: false } },
-        colors: ['#0ea5e9', '#10b981'],
-        dataLabels: { enabled: false },
-        stroke: { curve: 'smooth', width: [0, 2] },
-        xaxis: { type: 'datetime', categories: times, labels: { style: { colors: '#94a3b8' } } },
-        yaxis: [
-            { title: { text: 'Rain (mm)' }, labels: { style: { colors: '#0ea5e9' } } },
-            { opposite: true, title: { text: 'Wind (kt)' }, labels: { style: { colors: '#10b981' } } }
-        ],
-        theme: { mode: 'dark' }
-    };
-    document.getElementById('persistency-rain-chart').innerHTML = '';
-    new ApexCharts(document.getElementById('persistency-rain-chart'), rainOptions).render();
-
-    const pressureOptions = {
-        series: [{ name: 'Pressure (hPa)', data: pressure }],
-        chart: { type: 'line', height: 260, background: 'transparent', toolbar: { show: false } },
-        stroke: { width: 2, curve: 'smooth' },
-        colors: ['#8b5cf6'],
-        dataLabels: { enabled: false },
-        xaxis: { type: 'datetime', categories: times, labels: { style: { colors: '#94a3b8' } } },
-        yaxis: { title: { text: 'Pressure (hPa)' }, labels: { style: { colors: '#8b5cf6' } } },
-        theme: { mode: 'dark' }
-    };
-    document.getElementById('persistency-pressure-chart').innerHTML = '';
-    new ApexCharts(document.getElementById('persistency-pressure-chart'), pressureOptions).render();
+ const groups=new Map();
+ for(const r of Array.isArray(persData)?persData:[]){
+  const t=Date.parse(String(r?.Datetime||'').replace(' ','T')+'Z');if(!Number.isFinite(t))continue;
+  if(!groups.has(t))groups.set(t,[]);groups.get(t).push(r);
+ }
+ const times=[...groups.keys()].sort((a,b)=>a-b),coverage=document.getElementById('archive-coverage');
+ if(coverage)coverage.textContent=times.length?times.length+' distinct archived hourly timestamps · '+TitanPreview.label(times[0],'UTC')+' to '+TitanPreview.label(times.at(-1),'UTC')+' · '+Math.max(0,Math.floor((times.at(-1)-times[0])/3600000)+1-times.length)+' unrepresented hours within span. Not live.':'No valid archived timestamps available.';
+ const seriesFor=key=>{
+  const result=[];let prev=null;
+  for(const t of times){
+   if(prev!==null&&t-prev>3600000)result.push([prev+3600000,null]);
+   const values=groups.get(t).map(r=>TitanPreview.numeric(r[key]));
+   result.push([t,values.every(v=>v===values[0])?values[0]:null]);prev=t;
+  }
+  return result;
+ };
+ const bounds=times.length?{min:times[0],max:Math.max(times.at(-1),times[0]+3600000)}:{};
+ const draw=(id,title,fields,type)=>{
+  const root=document.getElementById(id);if(!root)return;root.replaceChildren();
+  const series=fields.map(([name,key])=>({name,data:seriesFor(key)}));
+  if(!series.some(s=>s.data.some(p=>p[1]!==null))){root.textContent='No valid '+title.toLowerCase()+' values in this archive.';return;}
+  const chart=new ApexCharts(root,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'archive-'+id,type,height:190,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false}},title:{text:title},series,colors:fields.map(f=>f[2]),stroke:{curve:'straight',width:type==='bar'?0:2},dataLabels:{enabled:false},xaxis:{type:'datetime',...bounds,labels:{datetimeUTC:true,formatter:(_v,t)=>TitanPreview.label(t,'UTC',true)},title:{text:'Archived observation time · UTC'}},tooltip:{...TITAN_BASE.tooltip,x:{formatter:t=>TitanPreview.label(t,'UTC')}},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'}}});
+  chart.render().catch(e=>{root.textContent='Archive chart unavailable; no continuous coverage inferred.';console.error(e);});
+ };
+ draw('persistency-temp-chart','Temperature / dewpoint (°C)',[['Temperature','temperature','#d55e00'],['Dewpoint','dewpoint','#0072b2']],'line');
+ draw('persistency-rain-chart','Hourly rain (mm)',[['Rain','rain_1h','#0072b2']],'bar');
+ draw('persistency-wind-chart','Wind speed (kt)',[['Wind','wind_speed','#009e73']],'line');
+ draw('persistency-pressure-chart','Pressure (hPa)',[['Pressure','pressure','#8c6bb1']],'line');
 }
 
 function setupClimatology(clim, valid_start_str) {
@@ -1554,9 +1525,11 @@ function setupIndividualModels(modelsData, timeLabels) {
     const keys=['Temperature','Dewpoint','Pressure','Wind Dir.','Wind Speed','Wind Gust','Rainfall','Precip Probability','Prob Precip 1.0mm'];
     const present=[...new Set(keys.flatMap(k=>Object.keys(modelsData[k]||{})))];
     const names={ECMWF_HRES:'ECMWF IFS 0.25°',ECMWF_IFS_9KM:'ECMWF IFS HRES 9 km (independent)',GFS_GLOBAL:'NOAA GFS Global',ICON_SEAMLESS:'DWD ICON Seamless',GEM_GLOBAL:'ECCC GEM Global',CMA_GRAPES_GLOBAL:'CMA GRAPES Global',JMA_GSM:'JMA GSM',METEOFRANCE_ARPEGE_WORLD:'Météo-France ARPEGE World',UKMO_GLOBAL_10KM:'UKMO Global 10 km'};
+    const priorModel=modelSelect.value;
     modelSelect.replaceChildren();
     for(const key of present){const opt=document.createElement('option');opt.value=key;opt.textContent=names[key]||key;modelSelect.append(opt);}
     modelSelect.disabled=!present.length;
+    if(present.includes(priorModel))modelSelect.value=priorModel;
     function renderModel(modelName) {
         tbody.innerHTML = '';
         if(!timeLabels) return;
@@ -1619,9 +1592,7 @@ function setupIndividualModels(modelsData, timeLabels) {
         });
     }
     
-    modelSelect.addEventListener('change', (e) => {
-        renderModel(e.target.value);
-    });
+    modelSelect.onchange=e=>renderModel(e.target.value);
     
     // Render first model initially
     renderModel(modelSelect.value);
