@@ -4,6 +4,7 @@ No run initialization/lead claims and no production writes. Aggregate results on
 """
 import argparse
 import json
+from itertools import combinations
 import sqlite3
 from pathlib import Path
 
@@ -117,14 +118,14 @@ def load(db):
     audit["rain_hard_anomaly_rows"]=int(bad_rain.sum())
     return d,audit
 
-def cohort(d,p):
-    v=d.pivot(index="time",columns="model",values="f_"+p).reindex(columns=MODELS)
+def cohort(d,p,models=MODELS):
+    v=d.pivot(index="time",columns="model",values="f_"+p).reindex(columns=models)
     o=d.groupby("time")["o_"+p].agg(["min","max"])
     v["obs"]=o["min"].where((o["max"]-o["min"]).abs()<1e-8)
-    coverage={m:int(v[m].notna().sum()) for m in MODELS}
+    coverage={m:int(v[m].notna().sum()) for m in models}
     return v.dropna().sort_index(),coverage
 
-def evaluate(v,p,start,end):
+def evaluate(v,p,start,end,models=MODELS):
     start,end=pd.Timestamp(start,tz="UTC"),pd.Timestamp(end,tz="UTC")
     train=v[v.index<start]; test=v[(v.index>=start)&(v.index<end)]
     result={"train_hours":len(train),"test_hours":len(test),
@@ -132,22 +133,22 @@ def evaluate(v,p,start,end):
             "test_days":int(test.index.normalize().nunique())}
     if len(train)<100 or len(test)<100 or result["train_days"]<30:
         result["status"]="insufficient_complete_support";return result
-    a=train[list(MODELS)].to_numpy(); b=test[list(MODELS)].to_numpy()
+    a=train[list(models)].to_numpy(); b=test[list(models)].to_numpy()
     y0=train.obs.to_numpy(); y=test.obs.to_numpy()
-    circular=p=="wind_dir"; weights=np.ones(len(MODELS))/len(MODELS)
-    result["raw_models"]={m:metrics(b[:,i],y,circular) for i,m in enumerate(MODELS)}
+    circular=p=="wind_dir"; weights=np.ones(len(models))/len(models)
+    result["raw_models"]={m:metrics(b[:,i],y,circular) for i,m in enumerate(models)}
     result["season_raw_models"]={}
     season=seasons(test.index)
     for s in SEASONS:
         idx=season==s
-        result["season_raw_models"][s]={m:metrics(b[idx,i],y[idx],circular) for i,m in enumerate(MODELS)}
+        result["season_raw_models"][s]={m:metrics(b[idx,i],y[idx],circular) for i,m in enumerate(models)}
     raw=center(b,weights,circular)
     preds={"equal_raw":raw}
     errors=np.mean(np.abs(diff(a,y0[:,None],circular)),axis=0)
     inverse=1/np.maximum(errors,.05)
     fitted=.5*weights+.5*inverse/inverse.sum()
     preds["frozen_inverse_error"]=center(b,fitted,circular)
-    result["fit_weights"]={m:float(w) for m,w in zip(MODELS,fitted)}
+    result["fit_weights"]={m:float(w) for m,w in zip(models,fitted)}
     if p not in ("rain","wind_dir"):
         # Long-term per-model signed bias (median residual), independent of test.
         bias=np.median(y0[:,None]-a,axis=0)
@@ -173,11 +174,54 @@ def evaluate(v,p,start,end):
         for threshold in (1.5,5.0):
             vals=(b>=threshold).astype(float)
             result["thresholds"][str(threshold)]={
-                "models":{m:events(vals[:,i],y,threshold) for i,m in enumerate(MODELS)},
+                "models":{m:events(vals[:,i],y,threshold) for i,m in enumerate(models)},
                 "raw_vote":events(vals@weights,y,threshold),
                 "inverse_mae_vote":events(vals@fitted,y,threshold),
                 "climatology":events(np.full(len(y),np.mean(y0>=threshold)),y,threshold)}
     return result
+
+
+def availability_cohort(d,p):
+    """Choose a fixed model set only by calendar-period availability, not loss."""
+    v=d.pivot(index="time",columns="model",values="f_"+p).reindex(columns=MODELS)
+    o=d.groupby("time")["o_"+p].agg(["min","max"])
+    v["obs"]=o["min"].where((o["max"]-o["min"]).abs()<1e-8)
+    v=v.sort_index()
+    periods=[("2023","2023-01-01","2024-01-01"),*FOLDS]
+    masks=[(v.index>=pd.Timestamp(a,tz="UTC"))&(v.index<pd.Timestamp(b,tz="UTC")) for _,a,b in periods]
+    avail=v[list(MODELS)].notna().to_numpy() & v.obs.notna().to_numpy()[:,None]
+    days=v.index.normalize()
+    coverage={name:{m:int(avail[mask,i].sum()) for i,m in enumerate(MODELS)}
+              for (name,_,_),mask in zip(periods,masks)}
+    sizes=np.array([8760,8784,8760,4344])
+    # Prefer largest fixed set. Require at least 500 complete hours and 30
+    # distinct days in each calendar holdout and the 2023 training period.
+    for n in range(len(MODELS),2,-1):
+        candidates=[]
+        for indices in combinations(range(len(MODELS)),n):
+            ok=avail[:,indices].all(axis=1)
+            counts=[int((ok&mask).sum()) for mask in masks]
+            if min(counts)<500:continue
+            if min(days[ok&mask].nunique() for mask in masks)<30:continue
+            candidates.append((min(np.array(counts)/sizes),sum(counts),indices))
+        if candidates:
+            _,_,indices=max(candidates,key=lambda x:(x[0],x[1],tuple(-i for i in x[2])))
+            models=tuple(MODELS[i] for i in indices)
+            return models,v[list(models)+["obs"]].dropna(),coverage
+    return (),None,coverage
+
+def summarize_folds(folds):
+    summary={}
+    for name,row in folds.items():
+        if "ensemble" not in row:
+            summary[name]=row;continue
+        rank=sorted(row["raw_models"],key=lambda k:row["raw_models"][k]["mae"])
+        summary[name]={"n":row["test_hours"],"top":rank[:3],
+               "best_mae":row["raw_models"][rank[0]]["mae"],
+               "ensemble_mae":{k:v["mae"] for k,v in row["ensemble"].items()}}
+        if "thresholds" in row:
+            summary[name]["rain_events"]={k:{a:t[a] for a in ("raw_vote","climatology")} for k,t in row["thresholds"].items()}
+    return summary
 
 def self_test():
     assert np.allclose(diff([359,1],[1,359],True),[-2,2])
@@ -209,24 +253,23 @@ def main():
             "units":{"temperature":"C","dewpoint":"C","pressure":"hPa QFF",
                      "wind_speed":"kt","wind_dir":"degrees","rain":"mm/hour historical rain column"},
             "audit":audit,"parameters":{}}
-    summary={}
+    summary={}; availability_summary={}
     for p in PARAMS:
         v,coverage=cohort(d,p)
         folds={name:evaluate(v,p,start,end) for name,start,end in FOLDS}
+        models,common,year_coverage=availability_cohort(d,p)
+        chosen_folds={name:evaluate(common,p,start,end,models) for name,start,end in FOLDS} if models else {}
         result["parameters"][p]={"individual_valid_hours":coverage,
-                                 "all_model_hours":len(v),"folds":folds}
-        summary[p]={}
-        for name,row in folds.items():
-            if "ensemble" not in row:
-                summary[p][name]=row;continue
-            rank=sorted(row["raw_models"],key=lambda k:row["raw_models"][k]["mae"])
-            summary[p][name]={"n":row["test_hours"],"top":rank[:3],
-                   "best_mae":row["raw_models"][rank[0]]["mae"],
-                   "ensemble_mae":{k:v["mae"] for k,v in row["ensemble"].items()}}
-            if "thresholds" in row:
-                summary[p][name]["rain_events"]={k:{a:t[a] for a in ("raw_vote","climatology")} for k,t in row["thresholds"].items()}
+                                 "all_model_hours":len(v),"folds":folds,
+                                 "annual_coverage":year_coverage,
+                                 "availability_selected_models":models,
+                                 "availability_selected_folds":chosen_folds}
+        summary[p]=summarize_folds(folds)
+        availability_summary[p]={"models":models,"annual_coverage":year_coverage,
+                                 "folds":summarize_folds(chosen_folds)}
     result["summary"]=summary
+    result["availability_summary"]=availability_summary
     args.out.parent.mkdir(parents=True,exist_ok=True)
     args.out.write_text(json.dumps(result,indent=2,allow_nan=False)+"\n")
-    print("MULTIYEAR_SUMMARY "+json.dumps({"audit":audit,"summary":summary},allow_nan=False))
+    print("MULTIYEAR_SUMMARY "+json.dumps({"audit":audit,"summary":summary,"availability_summary":availability_summary},allow_nan=False))
 if __name__=="__main__":main()
