@@ -101,6 +101,7 @@ def main():
     source_name=f'shadow-source-{cycle}.zip';path=dirs['source']/source_name
     if not path.exists():path=fetch(src,source_name,dirs['source'])
     if s.digest(path.read_bytes())!=existing['source_sha256']:raise ValueError('stored forecast source mismatch')
+    source_manifest,_=s.read_shadow_source(path)
     # Evaluation reads only previously issued immutable rows and observed hours.
     verification=s.verify_forecasts(forecasts,obs,datetime.now(UTC),obs_inventory)
     vpath=json_file(dirs['new']/f'shadow-verification-{args.execution_id}.json',verification);publish(vpath,ver,dirs['readback'])
@@ -111,6 +112,7 @@ def main():
     status['integrated']['current_cycle_all_fits_active']=sum(all(f['active'] for f in v['fits'].values()) for v in existing.get('integrated',{}).get('vectors',[]))
     status['temperature_portfolio']={k:v for k,v in verification['temperature_portfolio'].items() if k!='scores'}
     status['temperature_portfolio']['current_cycle_vectors']=len(existing.get('temperature_portfolio',{}).get('vectors',[]))
+    status['source_acquisition']=s.source_status(source_manifest)
     args.report.parent.mkdir(parents=True,exist_ok=True);json_file(args.report,status);print(json.dumps(status),flush=True)
 
 
