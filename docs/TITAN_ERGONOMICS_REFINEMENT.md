@@ -10,7 +10,7 @@ Scope: presentation and navigation only. Forecast generation, weighting, model s
 | P1 | All workspace changes reset the content and page scroll while leaving selected settings and handover notes in place. |
 | P2 | A labeled native mobile section selector replaces the horizontal scrolling navigation on narrow viewports. The desktop sidebar and workspace sub-views remain available. |
 | P2 | Compact 1366 × 768 spacing, consistent control sizing, chart headings, and keyboard focus indications. |
-| P3 | Structural dashboard redesign deferred pending operational forecaster feedback. |
+| P3 | Station Observations and Nowcast & Remote Sensing are separate adjacent operations workspaces following forecaster feedback. The latter opens without station history, prioritizes monitoring products, places official warning links near the top and uses a grouped native product selector on mobile. Briefing shortcuts open the relevant workspace directly. |
 
 Reference exports and atmospheric media retain on-demand loading. A successful retrieval is not proof of chart freshness or validity. Automated TAF remains withheld.
 

@@ -629,7 +629,7 @@ function switchTab(tabId) {
     if(!nextPane||!navItem)return;
     const changed=!nextPane.classList.contains('active');
     document.body.classList.toggle('spatial-active', tabId === 'tab-spatial');
-    document.body.classList.toggle('observations-active',tabId==='tab-observations');
+    document.body.classList.toggle('observations-active',tabId==='tab-observations'||tabId==='tab-nowcast');
     document.body.classList.toggle('regional-active',tabId==='tab-regional');
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-links li').forEach(el => el.classList.remove('active'));
