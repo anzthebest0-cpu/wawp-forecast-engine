@@ -9,8 +9,9 @@ const {chromium}=require('playwright'),{pathToFileURL}=require('node:url'),path=
  assert.match(await page.locator('#connected-preview-banner').textContent(),/Published TITAN data only/);
  assert.match(await page.locator('#taf-text-display').textContent(),/withheld/i);
  await page.screenshot({path:'browser-audit/connected-matrix.png'});
- if(gate.startsWith('RAW MODEL PREVIEW')){
+ if(gate.startsWith('CURRENT POINT PREVIEW')){
   await page.locator('.nav-links [data-tab="tab-meteogram"]').click();await page.locator('#forecast-only-detail > summary').click();await page.locator('#chart-temp .apexcharts-svg').first().waitFor({timeout:15000});await page.screenshot({path:'browser-audit/connected-meteogram.png'});
  }
  console.log(JSON.stringify({source_status:source,gate,uncaught_errors:errors},null,2));assert.deepEqual(errors,[]);
 }finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

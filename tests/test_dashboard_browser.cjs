@@ -4,6 +4,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
+const selectSection=(p,id)=>p.locator('#mobile-section-select').isVisible().then(mobile=>mobile?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click());
 const root='http://127.0.0.1:8765';
 const now=Date.now(),hour=Math.floor(now/3600000)*3600000;
 const iso=t=>new Date(t).toISOString();
@@ -53,13 +54,13 @@ async function fixture(browser,mode,viewport){
   if(mode==='fresh'){assert.equal(await loc('#tab-spread').getAttribute('data-point-state'),'pending');assert.equal(await loc('#data-table tbody tr').count(),12,'Point mean must be available while member response is deliberately blocked');releaseMembers();console.log('TITAN_INDEPENDENT_MEAN_PASS');}
   const open=async id=>{
     const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
-    await loc('.nav-links [data-tab="'+parent+'"]').click();
+    await selectSection(page,parent);
     if(id==='tab-regional')await loc('#spatial-analysis-link').click();
     else if(parent!==id)await loc('[data-workspace-view="'+id+'"]').click();
     await loc('#'+id).waitFor({state:'visible'});
   };
   if(mode==='expired'){
-    assert.match(await loc('#preview-safety-banner').textContent(),/EXPIRED OR UNAVAILABLE/);
+    assert.match(await loc('#preview-safety-banner').textContent(),/^EXPIRED —/);
     assert.equal(await loc('#data-table tbody tr').count(),0);
   }else{
     await loc('#data-table tbody tr').first().waitFor();
@@ -184,3 +185,4 @@ async function fixture(browser,mode,viewport){
   await page.close();
 }
 (async()=>{fs.mkdirSync('browser-audit',{recursive:true});const browser=await chromium.launch({headless:true});try{await fixture(browser,'fresh',{width:1440,height:900});await fixture(browser,'expired',{width:390,height:844});await fixture(browser,'mismatch',{width:1280,height:800});console.log('PASS: isolated Chromium dashboard fixture scenarios');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

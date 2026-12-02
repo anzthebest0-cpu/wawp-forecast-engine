@@ -16,4 +16,18 @@ assert.deepEqual(p.cumulative([r[0],r[3]]).map(x=>x[1]),[0,null]);
 assert.equal(p.rainClass(null),'missing');assert.equal(p.rainClass(0),'zero');assert.equal(p.rainClass(12),'r5');
 assert.deepEqual(p.barbParts(65),{flags:1,full:1,half:true,ring:false});
 assert.equal(p.barbParts(0).ring,true);assert.equal(p.barbParts(null),null);
+const start=Date.parse('2026-12-01T00:00Z'),end=start+6*3600000;
+const m={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:new Date(start).toISOString(),expires_at_utc:new Date(end).toISOString()};
+assert.equal(p.pointStatus(m,true,start-1),'Not yet valid');
+assert.equal(p.pointStatus(m,true,start),'Current');
+assert.equal(p.pointStatus(m,false,start),'No forecast hours');
+assert.equal(p.pointStatus(m,true,end-1),'Current');
+assert.equal(p.pointStatus(m,true,end),'Expired');
+assert.equal(p.pointStatus({...m,expires_at_utc:m.as_of_utc},true,start),'Unavailable');
+assert.equal(p.pointStatus(null,true,start),'Unavailable');
+const ticks=p.axisTicks(start+17*60000,end+11*60000,4);
+assert(ticks.length<=5&&ticks.every(t=>t%3600000===0&&t>=start+17*60000&&t<=end+11*60000));
+const days=p.axisTicks(start,start+96*3600000,4,'WITA');
+assert(days.every(t=>p.label(t,'WITA',true).endsWith('00:00')));
 console.log('TITAN preview presentation unit checks passed');
+

@@ -23,6 +23,7 @@ async function checkImage(frame){
   }
   throw Error("Spatial panel failed to load within 20 seconds");
 }
+const selectSection=(p,id)=>p.locator('#mobile-section-select').isVisible().then(mobile=>mobile?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click());
 (async()=>{
  const b=await chromium.launch({headless:true});
  try{
@@ -43,10 +44,10 @@ async function checkImage(frame){
    p.on("requestfailed",r=>{if(r.url().startsWith("http://127.0.0.1:8765"))console.log("LOCAL_REQUEST_FAILED",r.url(),r.failure()?.errorText)});
    await p.goto("http://127.0.0.1:8765/",{waitUntil:"domcontentloaded",timeout:30000});
    const nav=p.locator('.nav-links li[data-tab="tab-spatial"]');
-   await nav.waitFor({state:"visible"});
-   await p.waitForSelector('.nav-links li[data-tab="tab-spatial"][role="button"]');
+   await nav.waitFor({state:"attached"});
+   await p.waitForSelector('.nav-links li[data-tab="tab-spatial"][role="button"]',{state:'attached'});
    assert.equal(await p.locator("#spatial-viewer").getAttribute("src"),null);
-   await nav.click();
+   await selectSection(p,'tab-spatial');
    assert(await p.locator("#tab-spatial").isVisible());
    assert.equal(await nav.getAttribute("aria-current"),"page");
    assert(!(await p.locator(".preview-controls").isVisible()),"Point controls must not appear in spatial workspace");
@@ -82,7 +83,7 @@ async function checkImage(frame){
    await frame.locator("#compare").click();
    await checkImage(frame);
    await p.screenshot({animations:"disabled",path:"titan-review-screenshots/spatial-layout-"+width+"x"+height+".png"});
-   await p.locator('.nav-links li[data-tab="tab-intel"]').click();
+   await selectSection(p,'tab-intel');
    assert(!(await p.locator("#tab-spatial").isVisible()));
    assert(!(await p.locator(".preview-controls").isVisible()),"Point controls hidden outside airport guidance");
    await p.locator('#tab-intel [data-open-tab="tab-spatial"]').click();
@@ -99,3 +100,4 @@ async function checkImage(frame){
  }finally{await b.close()}
  console.log("TITAN_MAIN_DASHBOARD_SPATIAL_PASS 360 390 768 1440 844-landscape")
 })().catch(e=>{console.error(e);process.exit(1)});
+

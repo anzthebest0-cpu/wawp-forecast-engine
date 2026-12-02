@@ -16,6 +16,23 @@ function label(t, zone='WITA', short=false) {
     const s=d.toISOString();
     return short?s.slice(5,10)+' '+s.slice(11,16):s.slice(0,10)+' '+s.slice(11,16)+' '+zone;
 }
+// All point availability labels use the same contract as the data gate.
+function pointStatus(manifest, hasRows=true, now=Date.now()) {
+    const start=Date.parse(manifest?.as_of_utc), end=Date.parse(manifest?.expires_at_utc);
+    if(manifest?.contract!=='raw-model-preview-v1'||manifest.status!=='model_only'||!Number.isFinite(start)||!Number.isFinite(end)||end<=start) return 'Unavailable';
+    if(now<start)return 'Not yet valid';
+    if(now>=end)return 'Expired';
+    return hasRows?'Current':'No forecast hours';
+}
+// Choose regular clock-hour ticks, not awkward fractional-minute subdivisions.
+function axisTicks(start,end,target=6,zone='UTC'){
+    if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)return [];
+    const step=([1,2,3,4,6,8,12,24,48,72].find(h=>h*HOUR>=(end-start)/target)||96)*HOUR;
+    const ticks=[];
+    const offset=zone==='WITA'?8*HOUR:0;
+    for(let t=Math.ceil((start+offset)/step)*step-offset;t<=end;t+=step)ticks.push(t);
+    return ticks.length?ticks:[start];
+}
 function settings(search='') {
     const p=new URLSearchParams(search);
     const hours=Number(p.get('hours'));
@@ -47,7 +64,7 @@ function barbParts(speed) {
     const flags=Math.floor(rounded/50);rounded%=50;
     return {flags,full:Math.floor(rounded/10),half:rounded%10===5,ring:speed<2.5};
 }
-const api={epoch,label,settings,windowRows,numeric,rainClass,cumulative,barbParts};
+const api={epoch,label,pointStatus,axisTicks,settings,windowRows,numeric,rainClass,cumulative,barbParts};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 else root.TitanPreview=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
@@ -114,3 +131,4 @@ function renderWindBarbs(rows){
     }
     wrap.appendChild(strip);root.appendChild(wrap);if(typeof updateTerminalCrosshairs==='function')updateTerminalCrosshairs();
 }
+

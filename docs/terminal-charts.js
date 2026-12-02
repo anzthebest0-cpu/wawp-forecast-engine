@@ -99,7 +99,7 @@ function initAlignedTerminalCharts(data,rows,manifest){
   const chart=new ApexCharts(m,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'aligned-'+id,type,height:176,animations:{enabled:false},toolbar:{show:false},zoom:{enabled:false},redrawOnParentResize:false,redrawOnWindowResize:false,events:{mounted:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);},updated:ctx=>{if(generation===terminalRenderGeneration)attachTerminalCursor(m,rows,ctx);}}},title:{text:title,style:{fontSize:'12px',fontWeight:600}},series,colors,
    dataLabels:{enabled:false},stroke:{curve:'straight',width:type==='bar'?0:2,dashArray:series.length===2?[0,4]:0},fill:{type:'solid',opacity:1},dropShadow:{enabled:false},
    grid:{...TITAN_BASE.grid,padding:{left:2,right:12,top:0,bottom:0}},
-   xaxis:{...previewXAxis(),min:bounds.min,max:bounds.max, tickAmount:6,tooltip:{enabled:false}},
+   xaxis:{...previewXAxis(),min:bounds.min,max:bounds.max,tooltip:{enabled:false}},
    yaxis:{tickAmount:4,labels:{minWidth:60,maxWidth:60,formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(type==='bar'||id==='chart-wind'||id==='chart-clouds'?{min:0}:{}),...(id==='chart-clouds'?{max:100}:{})},
    legend:{...TITAN_BASE.legend,show:series.length>1,position:'top'},tooltip:{...TITAN_BASE.tooltip,shared:true,y:{formatter:v=>Number.isFinite(v)?v.toFixed(1)+' '+unit:'—'}},...extra});
   pointCharts.add(chart);chart.render().then(()=>{if(generation===terminalRenderGeneration&&previewIsCurrent(manifest)&&m.isConnected)attachTerminalCursor(m,rows,chart);}).catch(e=>{if(generation===terminalRenderGeneration){m.textContent=title+': chart rendering failed. Use numerical detail.';console.error('Terminal plot failure',id,e);}});
@@ -141,3 +141,4 @@ function setupModelTraces(models,times){
  }
  param.onchange=draw;draw();
 }
+
