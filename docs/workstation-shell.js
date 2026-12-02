@@ -1,7 +1,8 @@
 /* Navigation, local notes and read-only display of existing gated point rows. */
 const WORKSPACE_GROUPS=[
  {primary:'tab-intel',views:[['tab-intel','Briefing']]},
- {primary:'tab-observations',views:[['tab-observations','Observations']]},
+ {primary:'tab-observations',views:[['tab-observations','Station observations']]},
+ {primary:'tab-nowcast',views:[['tab-nowcast','Nowcast & remote sensing']]},
  {primary:'tab-meteogram',views:[['tab-meteogram','Meteogram'],['tab-spread','Model disagreement'],['tab-matrix','Hourly matrix'],['tab-models','Individual model']]},
  {primary:'tab-spatial',views:[['tab-spatial','Spatial forecast'],['tab-regional','Atmospheric analysis']]},
  {primary:'tab-climatology',views:[['tab-climatology','Climatology'],['tab-verify','Historical verification'],['tab-persistency','Observation archive']]},
@@ -52,7 +53,7 @@ function setupWorkstationShell(){
  }
  const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
  function clock(){const now=Date.now();el('aero-clock').textContent=TitanPreview.label(now,'UTC',true)+'Z · '+TitanPreview.label(now,'WITA',true)+' WITA';}
- document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>{switchTab('tab-observations');const product=document.querySelector('[data-product="'+b.dataset.briefProduct+'"]');if(product){product.click();el('remote-title')?.scrollIntoView({block:'start'});}}));
+ document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>{switchTab('tab-nowcast');const product=document.querySelector('[data-product="'+b.dataset.briefProduct+'"]');if(product)product.click();}));
  sync();clock();setInterval(clock,30000);
  updateWorkspaceNavigation(document.querySelector('.tab-pane.active')?.id||'tab-intel');
 }

@@ -8,13 +8,14 @@ const H=3600000,bom=/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/;
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="#fff"/><text x="40" y="40">SYNTHETIC LAYOUT FIXTURE</text></svg>';
 const selectSection=async(p,id)=>await p.locator('#mobile-section-select').isVisible()?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click();
 async function fixture(browser,width,height,expiryMs=H){
- const p=await browser.newPage({viewport:{width,height}}),errors=[],requests=[],chartRequests=[];
+ const p=await browser.newPage({viewport:{width,height}}),errors=[],requests=[],chartRequests=[],remoteRequests=[];
  p.on('pageerror',e=>errors.push(e.message));
  const now=Date.now(),iso=t=>new Date(t).toISOString(),hour=Math.floor(now/H)*H;
  const m={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+expiryMs),models:{GFS_GLOBAL:{}}};
  const rows=Array.from({length:96},(_,i)=>({Datetime:iso(hour+i*H+8*H).slice(0,19).replace('T',' '),Temperature:27,Dewpoint:24,Wind:5,Gust:8,Rain:i%4,Pressure:1011,'Wind Dir.':90,'Low Clouds':40,'Mid Clouds':30,'High Clouds':20,Model_Count:1}));
  await p.route('**/*',r=>{const u=new URL(r.request().url());
   if(bom.test(u.pathname)){chartRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
+  if(u.pathname==='/IMAGE/HIMA/H08_EH_Indonesia.png'){remoteRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
   if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({contentType:'application/javascript',body:'/* Detailed Apex charts are not exercised here. */'});
   if(u.origin!==base)return r.abort();
   if(u.pathname==='/titan/')return r.fulfill({contentType:'text/html',body:'<p>Synthetic spatial mount</p>'});
@@ -40,6 +41,22 @@ async function fixture(browser,width,height,expiryMs=H){
    assert.equal(await p.evaluate(()=>location.hash),'#tab-meteogram');
    assert.deepEqual(errors,[]);await p.close();return;
  }
+ await selectSection(p,'tab-observations');
+ assert(await p.locator('#obs-status').isVisible());assert(!(await p.locator('#remote-title').isVisible()));
+ assert.equal(await p.locator('#tab-observations #remote-media').count(),0);
+ await p.locator('#tab-observations [data-open-tab="tab-nowcast"]').click();
+ assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert(!(await p.locator('#obs-status').isVisible()));
+ assert(await p.locator('#remote-title').isVisible());assert.equal(remoteRequests.length,0);
+ assert.equal(await p.locator('#remote-product-select').isVisible(),width<=900);
+ assert(await p.evaluate(()=>document.querySelector('.content').scrollTop<=1&&scrollY<=1));
+ if(width<=900)await p.locator('#remote-product-select').selectOption('ir');else await p.locator('[data-product="ir"]').click();
+ await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(remoteRequests.length,1);
+ assert.equal(await p.locator('#remote-product-select').inputValue(),'ir');assert.match(await p.locator('#remote-status').textContent(),/printed time UNVERIFIED/);
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.screenshot({animations:'disabled',path:'titan-review-screenshots/nowcast-workspace-'+width+'.png'});
+ await p.locator('#tab-nowcast [data-open-tab="tab-observations"]').click();assert(await p.locator('#obs-status').isVisible());
+ await selectSection(p,'tab-intel');await p.locator('[data-brief-product="ir"]').click();
+ await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert.equal(remoteRequests.length,2);
  await selectSection(p,'tab-meteogram');
  await p.locator('#awos-history-meteogram svg').first().waitFor();
  const read=await p.locator('#awos-history-meteogram svg').first().evaluate(s=>({label:s.getAttribute('aria-label'),ticks:[...s.querySelectorAll('.axis-date')].map(e=>e.textContent),hours:[...s.querySelectorAll('.obs-context-label')].map(e=>e.textContent).filter(x=>/^\d\d:\d\d$/.test(x))}));
