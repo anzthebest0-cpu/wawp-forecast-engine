@@ -636,9 +636,8 @@ async function loadDashboard(){
 window.addEventListener('titan-preview-settings',()=>{if(pointPayload)renderPointPayload(pointPayload);else refreshUnifiedMeteogram();});
 
 function syncSpatialTheme() {
-    const frame = document.getElementById('spatial-viewer');
-    if (frame?.contentWindow && frame.hasAttribute('src')) {
-        frame.contentWindow.postMessage({type:'titan-spatial-theme',theme:document.documentElement.classList.contains('light-mode')?'light':'dark'},location.origin);
+    for(const frame of document.querySelectorAll('#spatial-viewer[src], .analysis-native-frame[src]')){
+        frame.contentWindow?.postMessage({type:'titan-spatial-theme',theme:document.documentElement.classList.contains('light-mode')?'light':'dark'},location.origin);
     }
 }
 let spatialSelectionHash='';
@@ -670,7 +669,6 @@ function switchTab(tabId) {
     requestAnimationFrame(()=>{if(typeof resizeVisiblePointCharts==='function')resizeVisiblePointCharts();updateTerminalCrosshairs();});
 
     if(tabId==='tab-observations'||tabId==='tab-regional') {document.querySelector('.content').scrollTop=0;}
-    if(tabId==='tab-regional') setupRegionalCharts();
     if (tabId === 'tab-spatial') {
         const frame = document.getElementById('spatial-viewer');
         if (frame && !frame.hasAttribute('src')) {
@@ -785,20 +783,6 @@ function setupSpreadCharts(modelsData, timeLabels) {
     draw('spread-wind','Wind speed model distribution','kt','Wind Speed');
     renderRainHeatmap(modelsData,spreadTimeLabels);
     setupModelTraces(modelsData,spreadTimeLabels);
-}
-
-function setupRegionalCharts() {
-    const entries=[
-        ['regional-olr-img','regional-olr-status','https://cews.bmkg.go.id/operational-early-warning-pdi/0_Latest/olr.cfs.all.indonesia.2_latest.png'],
-        ['sat-img','regional-sat-status','https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png']
-    ];
-    for(const [id,statusId,url] of entries){
-        const img=document.getElementById(id),status=document.getElementById(statusId);if(!img||!status||img.hasAttribute('src'))continue;
-        img.hidden=true;status.textContent='Requesting source image…';
-        img.addEventListener('load',()=>{img.hidden=false;status.textContent='Image received. Check printed issue/valid time; receipt is not product time.';});
-        img.addEventListener('error',()=>{img.hidden=true;status.textContent='Image unavailable now. Use the official source link; no stale image displayed.';});
-        img.src=url;
-    }
 }
 
 function setupVerifyCharts(lbMetrics, ltData) {

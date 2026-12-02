@@ -16,7 +16,7 @@ const archive={metrics:{Month:{Temperature:{overall:{ECMWF_HRES:{MAE:1,RMSE:1.2,
 async function fixture(browser,mode,viewport){
   const page=await browser.newPage({viewport});
   const errors=[],requested=[];let documentRequests=0,releaseMembers;const memberGate=new Promise(resolve=>releaseMembers=resolve);
-  let awosRequests=0;
+  let awosRequests=0,chartRequests=[];
   const proxy='https://awos-fixture.invalid/awos';
   page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',mode,e.stack||e.message);});
   page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_FAILED/.test(m.text())){console.log('BROWSER CONSOLE',mode,m.text());if(/attribute (?:width|height|transform|d):.*NaN/.test(m.text()))errors.push(m.text());}});
@@ -24,6 +24,11 @@ async function fixture(browser,mode,viewport){
     const u=new URL(route.request().url());
     if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
     if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:7},headers:{'Access-Control-Allow-Origin':root}});}
+    if(/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/.test(u.pathname)){
+      chartRequests.push(u.href);
+      return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="white"/></svg>'});
+    }
+    if(u.hostname==='ncics.org'||u.hostname==='cews.bmkg.go.id'||/\/model\/highsigwx\//.test(u.pathname)){chartRequests.push(u.href);return route.abort();}
     if(u.origin!==root)return route.abort();
     if(u.pathname==='/'){documentRequests++;const body=fs.readFileSync(path.join('docs','index.html'),'utf8').replace(/name="titan-awos-proxy" content="[^"]*"/,'name="titan-awos-proxy" content="'+(mode==='mismatch'?proxy:'')+'"');return route.fulfill({body,contentType:'text/html'});}
     if(!u.pathname.startsWith('/data/'))return route.continue();
@@ -92,14 +97,33 @@ async function fixture(browser,mode,viewport){
     }
   }
   await open('tab-regional');
+  assert.equal(chartRequests.length,0,'Collapsed charts must not request external images');
+  assert.equal(await loc('#tab-regional .analysis-toggle[aria-expanded="true"]').count(),0);
   await loc('#analysis-scales button[data-scale="local"]').click();
   // Four canonical local source cards plus one native numerical diagnostics card.
   assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),4);
   assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),1);
   assert.equal(await loc('#analysis-cards [data-diagnostic="rain"]').count(),1);
+  assert.equal(await loc('#analysis-cards .analysis-native-frame').getAttribute('src'),null);
+  await loc('#analysis-cards .diagnostic-card .analysis-toggle').click();
+  assert.match(await loc('#analysis-cards .analysis-native-frame').getAttribute('src'),/product=rain/);
+  await loc('#analysis-cards .diagnostic-card .analysis-toggle').click();
+  assert.equal(await loc('#analysis-cards .analysis-native-frame').getAttribute('src'),null);
   await loc('#analysis-scales button[data-scale="global"]').click();
-  await loc('#analysis-cards button').first().click();
-  await page.waitForFunction(()=>document.getElementById('analysis-image-status').textContent.includes('unavailable'));
+  const enso=loc('[data-analysis-source="enso"]'),iod=loc('[data-analysis-source="iod"]');
+  await enso.locator('.analysis-toggle').click();await enso.locator('.analysis-chart-media img').waitFor({state:'visible'});
+  await iod.locator('.analysis-toggle').click();await iod.locator('.analysis-chart-media img').waitFor({state:'visible'});
+  assert.equal(await loc('#analysis-cards .analysis-toggle[aria-expanded="true"]').count(),2);
+  assert.equal(chartRequests.length,2);
+  await enso.getByRole('button',{name:'Refresh',exact:true}).click();await enso.locator('.analysis-chart-media img').waitFor({state:'visible'});
+  assert.equal(chartRequests.length,3);assert.match(chartRequests[2],/_t=/);
+  await page.screenshot({path:'browser-audit/'+mode+'-analysis-expanded-'+viewport.width+'.png',fullPage:false});
+  await enso.locator('.analysis-toggle').click();assert.equal(await enso.locator('img').count(),0);
+  assert.equal(await iod.locator('img').isVisible(),true);
+  await iod.locator('.analysis-toggle').click();
+  const waves=loc('[data-analysis-source="waves"]');await waves.locator('.analysis-toggle').click();
+  await page.waitForFunction(()=>document.querySelector('[data-analysis-source="waves"] .analysis-chart-status').textContent.includes('unavailable'));
+  assert.equal(await waves.locator('img').count(),0);
   assert.equal(await loc('#aviation-product-sources a[href$="sigwx_medium_level.php"]').count(),1);
   assert.equal(await loc('#aviation-product-sources a[href$="sigwx_high_level.php"]').count(),1);
   assert.equal(await loc('#regional-chart-type').count(),0);

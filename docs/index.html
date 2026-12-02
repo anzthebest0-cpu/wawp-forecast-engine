@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p4-inplace"></script>
-    <script src="analysis-workspace.js?v=6-canonical-obs"></script>
+    <script src="analysis-workspace.js?v=7-inline-charts"></script>
     <script src="forecast-workflow.js?v=p4-lazy"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
@@ -22,7 +22,7 @@
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=4-aligned"></script>
     <script src="terminal-charts.js?v=p5-lifecycle-1"></script>
-    <link rel="stylesheet" href="style.css?v=p6-final">
+    <link rel="stylesheet" href="style.css?v=p7-inline-charts">
 </head>
 <body>
 
@@ -342,34 +342,15 @@
             </div>
             
             <div id="analysis-workspace" class="panel">
-                <p class="section-note">Work from large-scale background to local evidence. External monitoring products and TITAN model diagnostics are clearly separated. Compare the same valid time where available; check initialization, product definition and observation times. Research guidance only.</p>
+                <p class="section-note">Expand the charts you need and compare their valid times. Source charts and TITAN model diagnostics retain their own legends and timestamps.</p>
                 <div id="analysis-scales" class="analysis-actions" role="group" aria-label="Atmospheric scale"></div>
                 <h3 id="analysis-question"></h3>
                 <div id="analysis-cards" class="analysis-grid"></div>
-                <div id="analysis-image-viewer" class="analysis-viewer" hidden>
-                    <h3 id="analysis-image-title"></h3>
-                    <div class="analysis-actions"><a id="analysis-image-source" target="_blank" rel="noopener noreferrer"></a><button id="analysis-image-refresh" type="button">Reload image</button><button id="analysis-image-full" type="button">Open full-size image</button></div>
-                    <p id="analysis-image-status" role="status" class="section-note"></p>
-                    <img id="analysis-image" hidden alt="External meteorological chart">
-                </div>
             </div>
             <div class="panel" id="aviation-product-sources">
                 <h3>Official BMKG aviation products</h3>
-                <p class="section-note">Use the provider's date/valid-time selector. Coverage, issue time and flight levels must be read from each selected chart. These are source links, not embedded or TITAN-generated products.</p>
-                <div class="analysis-grid">
-                    <article class="analysis-card"><h4>Medium Level SIGWX</h4><p>Regional significant weather, particularly convective hazards. Inspect the chart's actual vertical coverage and valid time.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">Open Medium Level SIGWX</a></div></article>
-                    <article class="analysis-card"><h4>High Level SIGWX</h4><p>En-route significant weather, including upper-level CB, turbulence and jet-stream context. Not a surface or aerodrome forecast.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/sigwx_high_level.php" target="_blank" rel="noopener noreferrer">Open High Level SIGWX</a></div></article>
-                    <article class="analysis-card"><h4>WAFC Wind / Temperature</h4><p>Choose level and forecast hour at the provider.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/windtemp_full.php" target="_blank" rel="noopener noreferrer">Open Wind / Temp</a></div></article>
-                    <article class="analysis-card"><h4>Upper-air sounding and analysis</h4><p>Use sounding observations where available. Legacy gridded RASON image menu retired from TITAN because recent products are unavailable; check provider for recovery.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/maps" target="_blank" rel="noopener noreferrer">Open sounding map</a><a href="https://web-aviation.bmkg.go.id/web/upper_air.php" target="_blank" rel="noopener noreferrer">Check upper-air products</a></div></article>
-                    <article class="analysis-card"><h4>SIGMET</h4><p>Check official active significant meteorological information and its validity separately from SIGWX.</p><div class="analysis-actions"><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">Open SIGMET</a></div></article>
-                </div>
-            </div>
-            <div class="panel" id="regional-olr-panel">
-                <h3>Indonesia · two-day OLR and equatorial waves</h3>
-                <p class="section-note">BMKG CEWS · observed and CFS forecast panels. Read generation date, panel dates and contour legend.</p>
-                <div class="analysis-actions"><a href="https://cews.bmkg.go.id/operational-early-warning-pdi/0_Latest/olr.cfs.all.indonesia.2_latest.png" target="_blank" rel="noopener noreferrer">Open original OLR chart</a></div>
-                <img id="regional-olr-img" hidden alt="BMKG two-day OLR and equatorial waves" style="max-width:100%;border-radius:8px">
-                <p id="regional-olr-status" role="status" class="section-note">Open analysis to request image.</p>
+                <p class="section-note">Select a requested chart and verify its printed issue time, validity, coverage and flight levels.</p>
+                <div id="aviation-chart-cards" class="analysis-grid"></div>
             </div>
             </section>
 
@@ -853,6 +834,6 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p1-briefing"></script><script src="dashboard.js?v=p4-final-1"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p1-briefing"></script><script src="dashboard.js?v=p5-inline-charts"></script>
 </body>
 </html>

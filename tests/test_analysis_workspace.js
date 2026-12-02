@@ -4,7 +4,7 @@ const fs=require('node:fs');
 const a=require('../docs/analysis-workspace.js');
 assert.deepEqual(a.scales.map(s=>s.id),['global','synoptic','meso','local']);
 assert.equal(new Set(a.sources.map(x=>x.id)).size,a.sources.length);
-assert.equal(a.sources.length,20);
+assert.equal(a.sources.length,21);
 for(const s of a.scales)assert.ok(a.forScale(s.id).length>=4);
 for(const x of a.sources){
   assert.ok(x.source&&x.prompt&&x.type);
@@ -14,13 +14,20 @@ for(const x of a.sources){
 assert.equal(a.sources.find(x=>x.id==='awos').image,null);
 assert.equal(a.sources.find(x=>x.id==='radar').image,null);
 const html=fs.readFileSync('docs/index.html','utf8');
-for(const id of ['analysis-workspace','analysis-scales','analysis-cards','analysis-image','analysis-image-status','aviation-product-sources','regional-olr-img','regional-olr-status'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
+for(const id of ['analysis-workspace','analysis-scales','analysis-cards','aviation-product-sources','aviation-chart-cards'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
 assert.ok(html.includes('analysis-workspace.js'));
 assert.ok(html.includes('Automated TAF withheld'));
-assert.ok(html.includes('https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php'));
-assert.ok(html.includes('https://web-aviation.bmkg.go.id/web/sigwx_high_level.php'));
+assert.ok(a.aviationSources.some(x=>x.url.endsWith('sigwx_medium_level.php')));
+assert.ok(a.aviationSources.some(x=>x.url.endsWith('sigwx_high_level.php')));
 assert.ok(!html.includes('rason_wind_streamlines'));
-for(const id of ['enso','sst','mjo'])assert.equal(a.sources.find(x=>x.id===id).image,null);
+for(const id of ['enso','iod','sst','mjo','waves','kelvin','regional-olr'])assert.ok(a.sources.find(x=>x.id===id).image);
+const aviation=id=>a.aviationSources.find(x=>x.id===id);
+assert.equal(a.chartUrl(aviation('sigwx-medium'),{date:'2026-12-02',hour:'12'}),'https://web-aviation.bmkg.go.id/storage/photos/2/sigwx_202612021200.png');
+assert.equal(a.chartUrl(aviation('sigwx-high'),{date:'2026-12-02',hour:'18'}),'https://web-aviation.bmkg.go.id/model/highsigwx/20261202_1800_PGGE05_EGRR.png');
+assert.equal(a.chartUrl(aviation('wafc-windtemp'),{level:'500',hour:'12'}),'https://web-aviation.bmkg.go.id/model/windtemp/500_12.png');
+assert.equal(a.chartUrl(aviation('sigwx-high'),{date:'2026-02-30',hour:'00'}),null);
+assert.equal(a.chartUrl(aviation('wafc-windtemp'),{level:'999',hour:'12'}),null);
+assert.equal(a.chartUrl(a.sources.find(x=>x.id==='mjo'),{alternate:true,date:'2026-11-30'}),'https://www.bom.gov.au/clim_data/IDCK000080/mjo_rmm.daily.20261130.png');
 console.log('TITAN analysis catalog and markup checks passed');
 
 assert.ok(!html.includes('id="sigwx-image-panel"'));
