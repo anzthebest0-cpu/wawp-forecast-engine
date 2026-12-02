@@ -63,7 +63,7 @@ function plot(rows,start,end,track,models=[],options={}){
  if(['wind_speed_kt','rain_current_hour_mm','model_rain','spread'].includes(series[0][0]))lo=Math.min(0,lo);
  if(series[0][0]==='relative_humidity_pct'||series[0][0]==='cloud_low'){lo=0;hi=100;}
  if(hi<=lo)hi=lo+1;
- const small=window.innerWidth<=660,W=unified?(small?420:960):640,L=small?43:52,R=W-15,top=13,bottom=99,H=unified?130:152;
+ const small=window.innerWidth<=660,W=unified?(small?420:960):640,L=small?43:52,R=W-15,top=13,bottom=99,H=unified?142:152;
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('role','img');svg.setAttribute('aria-label',title+' over the selected time window, with missing observations left as gaps');
  const add=(tag,attrs,txt)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(txt!==undefined)e.textContent=txt;svg.append(e);return e;};
  const X=t=>L+(t-start)/(end-start)*(R-L),Y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
@@ -74,8 +74,16 @@ function plot(rows,start,end,track,models=[],options={}){
  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);add('line',{x1:L,x2:R,y1:y,y2:y,class:'obs-context-grid'});add('text',{x:L-5,y:y+4,'text-anchor':'end',class:'obs-context-label'},bearing?String(v):v.toFixed(1));}
  const zone=typeof titanPreviewSettings==='function'?titanPreviewSettings().zone:'UTC';
  svg.setAttribute('aria-label',title+' · '+zone+' time axis; missing observations left as gaps');
- const ticks=unified?(small?4:7):4;
- for(let i=0;i<=ticks;i++){const t=start+(end-start)*i/ticks;const label=typeof TitanPreview!=='undefined'?TitanPreview.label(t,zone,true):new Date(t).toISOString().slice(11,16);add('text',{x:X(t),y:H-9,'text-anchor':i===0?'start':i===ticks?'end':'middle',class:'obs-context-label'},label);}
+ const ticks=typeof TitanPreview!=='undefined'?TitanPreview.axisTicks(start,end,unified?(small?4:7):4,zone):[start,end];
+ let previousDay='';
+ for(const t of ticks){
+  const stamp=typeof TitanPreview!=='undefined'?TitanPreview.label(t,zone,true):new Date(t).toISOString().slice(5,16).replace('T',' '),day=stamp.slice(0,5),hour=stamp.slice(6);
+  const x=X(t),anchor=x<L+25?'start':x>R-25?'end':'middle';
+  add('line',{x1:x,x2:x,y1:bottom,y2:bottom+4,class:'obs-context-grid'});
+  add('text',{x,y:bottom+16,'text-anchor':anchor,class:'obs-context-label'},hour);
+  if(day!==previousDay)add('text',{x,y:bottom+29,'text-anchor':anchor,class:'obs-context-label axis-date'},day);
+  previousDay=day;
+ }
  for(const [key,label,cls] of series){
   let d='',dots='',prev=null;
   for(const s of rows){const v=obsValue(s,key);if(!finite(v)){prev=null;continue;}const x=X(s.at),y=Y(v);
@@ -253,3 +261,4 @@ function setup(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })(typeof globalThis!=='undefined'?globalThis:this);
+

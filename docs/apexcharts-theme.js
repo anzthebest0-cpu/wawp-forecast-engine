@@ -2,7 +2,7 @@
 function previewValidEpoch(value) { return TitanPreview.epoch(value); }
 function previewWitaLabel(epoch, dateOnly = false) { return titanPreviewLabel(epoch,dateOnly); }
 const previewAxisLabel=(_value,timestamp)=>previewWitaLabel(timestamp,true);
-const previewXAxis = () => ({ type:'datetime', tickAmount:6, labels:{datetimeUTC:true, formatter:previewAxisLabel, hideOverlappingLabels:true, rotate:0, trim:false, style:{colors:'#475569',fontSize:'10px'}},title:{text:'Valid time · '+titanPreviewSettings().zone} });
+const previewXAxis = () => ({ type:'datetime', tickAmount:window.innerWidth<=660?3:6, labels:{datetimeUTC:true, formatter:previewAxisLabel, hideOverlappingLabels:true, rotate:0, trim:false, style:{colors:'#475569',fontSize:window.innerWidth<=660?'11px':'10px'}},title:{text:'Valid time · '+titanPreviewSettings().zone} });
 
 /**
  * ABSOLUTE TITAN — ApexCharts Theme Configuration
@@ -535,3 +535,4 @@ function initTitanCharts(data) {
   });
   return { chartTemp, chartWind, chartRain, chartClouds, chartPressure, extras };
 }
+

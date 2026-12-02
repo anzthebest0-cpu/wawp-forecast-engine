@@ -1,0 +1,67 @@
+'use strict';
+// Synthetic UI fixtures: no real meteorological products or forecast data.
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const fs=require('node:fs');
+const base='http://127.0.0.1:8765';
+const H=3600000,bom=/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/;
+const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="#fff"/><text x="40" y="40">SYNTHETIC LAYOUT FIXTURE</text></svg>';
+const selectSection=async(p,id)=>await p.locator('#mobile-section-select').isVisible()?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click();
+async function fixture(browser,width,height,expiryMs=H){
+ const p=await browser.newPage({viewport:{width,height}}),errors=[],requests=[],chartRequests=[];
+ p.on('pageerror',e=>errors.push(e.message));
+ const now=Date.now(),iso=t=>new Date(t).toISOString(),hour=Math.floor(now/H)*H;
+ const m={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+expiryMs),models:{GFS_GLOBAL:{}}};
+ const rows=Array.from({length:96},(_,i)=>({Datetime:iso(hour+i*H+8*H).slice(0,19).replace('T',' '),Temperature:27,Dewpoint:24,Wind:5,Gust:8,Rain:i%4,Pressure:1011,'Wind Dir.':90,'Low Clouds':40,'Mid Clouds':30,'High Clouds':20,Model_Count:1}));
+ await p.route('**/*',r=>{const u=new URL(r.request().url());
+  if(bom.test(u.pathname)){chartRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
+  if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({contentType:'application/javascript',body:'/* Detailed Apex charts are not exercised here. */'});
+  if(u.origin!==base)return r.abort();
+  if(u.pathname==='/titan/')return r.fulfill({contentType:'text/html',body:'<p>Synthetic spatial mount</p>'});
+  if(!u.pathname.startsWith('/data/'))return r.continue();
+  requests.push(u.pathname);
+  if(u.pathname.endsWith('/taf_guidance.json'))return r.fulfill({json:{metadata:{preview_manifest:m,latest_data_pull_utc:iso(now-5*H)},data:rows}});
+  return r.fulfill({status:404,body:'Unavailable fixture'});
+ });
+ await p.goto(base+'/?hours=96&tz=WITA',{waitUntil:'domcontentloaded'});
+ await p.waitForFunction(()=>document.getElementById('pull-status').textContent==='Current');
+ assert.match(await p.locator('#preview-safety-banner').textContent(),/^CURRENT POINT PREVIEW/);
+ assert.match(await p.locator('#point-expiry').textContent(),/^Expires /);
+ assert.equal(await p.locator('#mobile-section-select').isVisible(),width<=900);
+ assert(requests.every(x=>['/data/taf_guidance.json','/data/individual_models.json'].includes(x)),'Reference exports must remain lazy');
+ if(expiryMs!==H){
+   await selectSection(p,'tab-meteogram');
+   await p.waitForFunction(()=>document.getElementById('pull-status').textContent==='Expired',{},{timeout:15000});
+   assert.match(await p.locator('#preview-safety-banner').textContent(),/^EXPIRED/);
+   assert.equal(await p.locator('#tab-meteogram').getAttribute('data-point-state'),'unavailable');
+   assert.equal(await p.locator('#data-table tbody tr').count(),0);
+   assert(await p.locator('.unified-meteogram-panel').isVisible());
+   assert.equal(await p.locator('#awos-history-meteogram').count(),1);
+   assert.equal(await p.evaluate(()=>location.hash),'#tab-meteogram');
+   assert.deepEqual(errors,[]);await p.close();return;
+ }
+ await selectSection(p,'tab-meteogram');
+ await p.locator('#awos-history-meteogram svg').first().waitFor();
+ const read=await p.locator('#awos-history-meteogram svg').first().evaluate(s=>({label:s.getAttribute('aria-label'),ticks:[...s.querySelectorAll('.axis-date')].map(e=>e.textContent),hours:[...s.querySelectorAll('.obs-context-label')].map(e=>e.textContent).filter(x=>/^\d\d:\d\d$/.test(x))}));
+ assert.match(read.label,/WITA time axis/);assert(read.ticks.length>=2);assert(read.hours.every(x=>x.endsWith(':00')));assert(read.hours.length<=8);
+ await p.locator('[data-workspace-view="tab-matrix"]').click();
+ await p.evaluate(()=>{document.querySelector('.content').scrollTop=1000;window.scrollTo(0,1000);});
+ await selectSection(p,'tab-spatial');await p.locator('#spatial-analysis-link').click();
+ assert.equal(chartRequests.length,0);
+ const scroll=await p.evaluate(()=>({content:document.querySelector('.content').scrollTop,window:scrollY}));assert(scroll.content<=1&&scroll.window<=1,JSON.stringify(scroll));
+ const enso=p.locator('[data-analysis-source="enso"]'),iod=p.locator('[data-analysis-source="iod"]');
+ await enso.locator('.analysis-toggle').click();await enso.locator('img').waitFor({state:'visible'});
+ await iod.locator('.analysis-toggle').click();await iod.locator('img').waitFor({state:'visible'});
+ assert.equal(await p.locator('.analysis-comparison-grid article').count(),2);assert.equal(chartRequests.length,2);
+ const geom=await p.locator('.analysis-comparison-grid article').evaluateAll(xs=>xs.map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width};}));
+ if(width===1366){assert(Math.abs(geom[0].y-geom[1].y)<2&&geom[0].w>=460&&geom[1].x>geom[0].x,JSON.stringify(geom));}
+ if(width<=900)assert(geom[1].y>geom[0].y,JSON.stringify(geom));
+ assert.match(await enso.locator('.analysis-chart-status').textContent(),/not chart validity/);
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ await p.screenshot({animations:'disabled',path:'titan-review-screenshots/refinement-comparison-'+width+'.png'});
+ await enso.locator('.analysis-toggle').click();assert.equal(await enso.locator('img').count(),0);assert.equal(await p.locator('.analysis-comparison-grid article').count(),1);
+ await iod.locator('.analysis-toggle').click();assert.equal(await p.locator('.analysis-comparison').count(),0);
+ assert.deepEqual(errors,[]);await p.close();
+ console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));
+}
+(async()=>{fs.mkdirSync('titan-review-screenshots',{recursive:true});const b=await chromium.launch({headless:true,...(process.env.TITAN_CHROMIUM_PATH?{executablePath:process.env.TITAN_CHROMIUM_PATH}:{})});try{for(const [w,h] of [[360,640],[390,844],[1366,768],[844,390]])await fixture(b,w,h);await fixture(b,1366,768,5000);console.log('TITAN_EXPIRY_WITHOUT_RELOAD_PASS');}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

@@ -40,6 +40,7 @@ jobs:
           sleep 2
           timeout 240s node scripts/test_titan_task_shell.cjs
           timeout 180s node scripts/test_titan_remote_observations.cjs
+          timeout 180s node scripts/test_titan_ergonomics_refinement.cjs
           timeout 120s node scripts/test_titan_map_fit.cjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -48,3 +49,4 @@ jobs:
           path: titan-review-screenshots/
           retention-days: 7
           if-no-files-found: ignore
+

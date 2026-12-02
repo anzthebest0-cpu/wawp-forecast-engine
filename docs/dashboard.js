@@ -191,43 +191,24 @@ function renderWeightDriftChart() {
 }
 
 function previewIsCurrent(manifest, now = Date.now()) {
-    if (!manifest || manifest.contract !== 'raw-model-preview-v1' || manifest.status !== 'model_only') return false;
-    const start = Date.parse(manifest.as_of_utc), end = Date.parse(manifest.expires_at_utc);
-    return Number.isFinite(start) && Number.isFinite(end) && start <= now && now < end;
+    return TitanPreview.pointStatus(manifest,true,now)==='Current';
 }
 
 function displayNumber(value, decimals = 1, suffix = '') {
     return value === null || value === undefined || !Number.isFinite(Number(value)) ? '—' : Number(value).toFixed(decimals) + suffix;
 }
 
-function updatePullStatus(timestamp) {
+function updatePullStatus(timestamp, manifest, status) {
     const statusEl = document.getElementById('pull-status');
     if (!statusEl) return;
-
-    if (!timestamp || timestamp === "Unknown") {
-        statusEl.innerText = "No pull data";
-        statusEl.className = "pull-status stale";
-        return;
-    }
-
-    const raw = String(timestamp).trim().replace(' ', 'T');
-    const normalized = /(?:Z|[+-]\d{2}:\d{2})$/.test(raw) ? raw : raw + 'Z';
-    const pulledAt = new Date(normalized);
-    if (Number.isNaN(pulledAt.getTime())) {
-        statusEl.innerText = "Pull time unknown";
-        statusEl.className = "pull-status stale";
-        return;
-    }
-
-    const ageHours = (Date.now() - pulledAt.getTime()) / 36e5;
-    if (ageHours < 0) {statusEl.innerText='Future pull time';statusEl.className='pull-status stale';return;}
-    if (ageHours <= 3) {
-        statusEl.innerText = "Fresh";
-        statusEl.className = "pull-status fresh";
-    } else {
-        statusEl.innerText = `Stale archive ${ageHours.toFixed(1)}h`;
-        statusEl.className = "pull-status stale";
-    }
+    statusEl.textContent=status;
+    statusEl.className='pull-status '+(status==='Current'?'fresh':'stale');
+    const raw=String(timestamp||'').trim().replace(' ','T');
+    const t=Date.parse(/(?:Z|[+-]\d{2}:\d{2})$/.test(raw)?raw:raw+'Z');
+    const pull=document.getElementById('update-time');
+    if(pull)pull.textContent=Number.isFinite(t)?TitanPreview.label(t,'UTC'):'Collection time unknown';
+    const expiry=document.getElementById('point-expiry');
+    if(expiry){const end=Date.parse(manifest?.expires_at_utc),known=status!=='Unavailable'&&Number.isFinite(end);expiry.textContent=known?(status==='Expired'?'Expired ':'Expires ')+TitanPreview.label(end,'UTC'):'Expiry unavailable';expiry.title=known?new Date(end).toISOString():'';}
 }
 
 function renderThunderstormProxy(proxy, renderData) {
@@ -513,29 +494,21 @@ function renderPointPayload(guidanceJson){
         const futureData = Array.isArray(data) ? data.filter(d => d && Number.isFinite(previewValidEpoch(d.Datetime))) : [];
         const previewManifest = guidanceJson.metadata?.preview_manifest;
         const candidateRows = TitanPreview.windowRows(futureData,now.getTime(),titanPreviewSettings().hours);
-        const currentPreview = previewIsCurrent(previewManifest) && candidateRows.length > 0;
+        const pointStatus=TitanPreview.pointStatus(previewManifest,candidateRows.length>0,now.getTime());
+        const currentPreview = pointStatus==='Current';
         const renderData = currentPreview ? candidateRows : [];
         renderBriefHourly(renderData, currentPreview ? previewManifest : null);
         setObservationModelContext(currentPreview?futureData:[],currentPreview?previewManifest:null);
-        setPointAvailability(currentPreview,previewManifest);
+        setPointAvailability(currentPreview,previewManifest,pointStatus);
         const safetyBanner = document.getElementById('preview-safety-banner');
         if (safetyBanner) safetyBanner.textContent = currentPreview
-            ? `RAW MODEL PREVIEW — ${Object.keys(previewManifest.models || {}).length} fresh model collections; unverified equal-model mean of original models (IFS 9 km independent), not an operational forecast. TAF withheld. Expires ${previewManifest.expires_at_utc}. Historical verification remains research-only.`
-            : 'EXPIRED OR UNAVAILABLE — no current model guidance. Automated TAF withheld. Historical verification is research-only.';
+            ? `CURRENT POINT PREVIEW · ${Object.keys(previewManifest.models || {}).length} eligible model collections · expires ${TitanPreview.label(Date.parse(previewManifest.expires_at_utc),'UTC')}. Unverified guidance; automated TAF withheld.`
+            : `${pointStatus.toUpperCase()} — no current point guidance.${pointStatus==='Expired'?' Expired '+TitanPreview.label(Date.parse(previewManifest.expires_at_utc),'UTC')+'.':''} Automated TAF withheld.`;
         clearTimeout(pointExpiryTimer);
-        if (currentPreview) pointExpiryTimer=setTimeout(() => {
-            if (safetyBanner) safetyBanner.textContent = 'EXPIRED — current guidance unavailable. Reloading…';
-            for (const id of ['tab-meteogram', 'tab-spread', 'tab-matrix', 'tab-models']) {
-                const el = document.getElementById(id); if (el) el.replaceChildren();
-            }
-            pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
-            setObservationModelContext([],null);
-            renderBriefHourly([],null);
-            renderTerminalTimeline([],null,null);
-            setupTerminalCursor([],null);
-            setPointAvailability(false,null);
-            window.location.reload();
-        }, Math.max(0, Date.parse(previewManifest.expires_at_utc) - Date.now()));
+        if (pointStatus==='Current'||pointStatus==='No forecast hours') pointExpiryTimer=setTimeout(() => {
+            // Re-run the same gate; preserve all observation and forecast mounts.
+            renderPointPayload(guidanceJson);
+        }, Math.max(1, Date.parse(previewManifest.expires_at_utc) - Date.now()));
 
         const modelsData=matchingPointMembers(previewManifest,currentPreview);
         renderTerminalTimeline(renderData,modelsData,currentPreview?previewManifest:null);
@@ -544,8 +517,7 @@ function renderPointPayload(guidanceJson){
         renderThunderstormProxy(null, []);
 
         // 1. Update Header
-        document.getElementById('update-time').innerText = generatedAt + " UTC";
-        updatePullStatus(currentPreview ? generatedAt : 'Unknown');
+        updatePullStatus(generatedAt,previewManifest,pointStatus);
         
         // All automated drafts, including legacy and experimental payloads,
         // are withheld in the raw-model preview release.
@@ -617,8 +589,8 @@ function renderPointPayload(guidanceJson){
  }catch(e){
   console.error(e);
   resetPointCharts();
-  document.getElementById('update-time').innerText='Load failed: '+(e.message||e);
-  updatePullStatus('Unknown');
+  clearTimeout(pointExpiryTimer);
+  updatePullStatus('Unknown',null,'Unavailable');
   document.getElementById('taf-text-display').textContent='Automated TAF withheld. Dashboard data load failed.';
   pendingPreviewChartData=null;pendingSpreadModelsData=null;pendingSpreadTimeLabels=[];
   document.querySelector('#data-table tbody')?.replaceChildren();document.querySelector('#model-table tbody')?.replaceChildren();
@@ -653,14 +625,17 @@ function openSpatialDiagnostic(product,domain,validUtc){
     frame.src=src.href;switchTab('tab-spatial');
 }
 function switchTab(tabId) {
+    const nextPane=document.getElementById(tabId),navItem=document.querySelector(`.nav-links li[data-tab="${tabId}"]`);
+    if(!nextPane||!navItem)return;
+    const changed=!nextPane.classList.contains('active');
     document.body.classList.toggle('spatial-active', tabId === 'tab-spatial');
     document.body.classList.toggle('observations-active',tabId==='tab-observations');
     document.body.classList.toggle('regional-active',tabId==='tab-regional');
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-links li').forEach(el => el.classList.remove('active'));
     
-    document.getElementById(tabId).classList.add('active');
-    document.querySelector(`.nav-links li[data-tab="${tabId}"]`).classList.add('active');
+    nextPane.classList.add('active');
+    navItem.classList.add('active');
     document.querySelectorAll('.nav-links li[data-tab]').forEach(el=>el.setAttribute('aria-current',el.getAttribute('data-tab')===tabId?'page':'false'));
     updateWorkspaceNavigation(tabId);
     loadReferenceWorkspace(tabId);
@@ -668,7 +643,7 @@ function switchTab(tabId) {
     if(window.location.hash !== '#'+tabId) window.history.replaceState(null,'','#'+tabId);
     requestAnimationFrame(()=>{if(typeof resizeVisiblePointCharts==='function')resizeVisiblePointCharts();updateTerminalCrosshairs();});
 
-    if(tabId==='tab-observations'||tabId==='tab-regional') {document.querySelector('.content').scrollTop=0;}
+    if(changed){document.querySelector('.content').scrollTop=0;window.scrollTo(0,0);}
     if (tabId === 'tab-spatial') {
         const frame = document.getElementById('spatial-viewer');
         if (frame && !frame.hasAttribute('src')) {
@@ -1586,3 +1561,4 @@ function setupIndividualModels(modelsData, timeLabels) {
 document.addEventListener('DOMContentLoaded', () => {
     try { localStorage.removeItem('gh_wawp_pat'); } catch (_) {}
 });
+

@@ -12,17 +12,17 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
-    <script src="preview-ui.js?v=p4-inplace"></script>
-    <script src="analysis-workspace.js?v=7-inline-charts"></script>
+    <script src="preview-ui.js?v=p8-ergonomics"></script>
+    <script src="analysis-workspace.js?v=p8-ergonomics"></script>
     <script src="forecast-workflow.js?v=p4-lazy"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
-    <script src="awos-history-ui.js?v=p5-final"></script>
+    <script src="awos-history-ui.js?v=p8-ergonomics"></script>
     <script src="remote-observations.js?v=5-bmkg-satellite"></script>
     <script src="research-ui.js?v=1"></script>
-    <script src="apexcharts-theme.js?v=4-aligned"></script>
-    <script src="terminal-charts.js?v=p5-lifecycle-1"></script>
-    <link rel="stylesheet" href="style.css?v=p7-inline-charts">
+    <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
+    <script src="terminal-charts.js?v=p8-ergonomics"></script>
+    <link rel="stylesheet" href="style.css?v=p8-ergonomics">
 </head>
 <body>
 
@@ -52,10 +52,19 @@
  <li data-tab="tab-persistency" class="legacy-route" hidden>Observation Archive</li>
  <li data-tab="tab-weighter" class="legacy-route" hidden>Archived Model Weights</li>
  </ul>
+        <label class="mobile-section" for="mobile-section-select"><span>Workspace</span><select id="mobile-section-select">
+            <option value="tab-intel">Briefing &amp; Triage</option>
+            <option value="tab-observations">Observation &amp; Nowcast</option>
+            <option value="tab-meteogram">Airport Forecast Guidance</option>
+            <option value="tab-spatial">Spatial &amp; Atmospheric Analysis</option>
+            <option value="tab-climatology">Climatology &amp; Verification</option>
+            <option value="tab-health">Research &amp; System Health</option>
+        </select></label>
         <div class="last-update">
-            <div>Latest Forecast Pull:</div>
+            <div>Point collection (UTC)</div>
             <div id="update-time" class="time-val">Loading...</div>
-            <div id="pull-status" class="pull-status">Checking...</div>
+            <div id="pull-status" class="pull-status" role="status">Checking...</div>
+            <div id="point-expiry" class="section-note">Expiry pending</div>
         </div>
     </nav>
 
@@ -834,6 +843,7 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p1-briefing"></script><script src="dashboard.js?v=p5-inline-charts"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p8-ergonomics"></script><script src="dashboard.js?v=p8-ergonomics"></script>
 </body>
 </html>
+

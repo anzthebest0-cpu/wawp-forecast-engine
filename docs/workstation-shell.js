@@ -14,6 +14,7 @@ function updateWorkspaceNavigation(tabId){
  document.body.classList.toggle('point-active',group.primary==='tab-meteogram');
  document.body.classList.toggle('utility-active',group.primary==='tab-health');
  document.body.classList.toggle('reference-active',group.primary==='tab-climatology');
+ const mobile=document.getElementById('mobile-section-select');if(mobile)mobile.value=group.primary;
  const primary=document.querySelector('.nav-links li[data-tab="'+group.primary+'"]');
  if(primary){primary.classList.add('active');primary.setAttribute('aria-current','page');}
  sub.replaceChildren();sub.hidden=group.views.length<2||tabId==='tab-spatial';
@@ -33,6 +34,7 @@ function setupWorkstationShell(){
  notes.before(placeholder);
  el('global-handover').onclick=()=>{el('handover-mount').append(notes);notes.open=true;dialog.showModal();};
  el('handover-close').onclick=()=>dialog.close();
+ el('mobile-section-select')?.addEventListener('change',e=>switchTab(e.target.value));
  dialog.addEventListener('close',()=>placeholder.after(notes));
  const read=id=>el(id)?.textContent?.trim()||'—';
  function sync(){
@@ -70,14 +72,14 @@ function renderTerminalTimeline(rows,models,manifest){
  jump.onclick=()=>{if(chosen&&previewIsCurrent(manifest))openSpatialDiagnostic('rain','kolaka',new Date(previewValidEpoch(chosen.Datetime)).toISOString());};readout.append(details,jump);wrap.append(table);root.append(wrap,readout);root.onterminalselect=select;select(0);
 }
 
-function setPointAvailability(available,manifest){
+function setPointAvailability(available,manifest,status=TitanPreview.pointStatus(manifest,available)){
  const summary=document.getElementById('point-source-summary');
- if(summary)summary.textContent=available?'Point preview: '+Object.keys(manifest.models||{}).length+' eligible model collections · expires '+manifest.expires_at_utc+' · collection times are not provider initialization times.':'No eligible current point collection. Spatial guidance has a separate freshness policy. Check the point-refresh workflow.';
+ if(summary)summary.textContent=available?'Current point preview · '+Object.keys(manifest.models||{}).length+' eligible collections · expires '+TitanPreview.label(Date.parse(manifest.expires_at_utc),'UTC')+'. Collection time is not provider initialization.':status+' · no current point guidance. Spatial guidance has a separate freshness policy.';
  for(const id of ['tab-meteogram','tab-spread','tab-matrix','tab-models']){
   const pane=document.getElementById(id);if(!pane)continue;
   pane.dataset.pointState=available?'available':'unavailable';
   const note=pane.querySelector('.point-empty');
-  if(note){note.hidden=available;note.textContent=available?'':'Current point forecast unavailable — no eligible unexpired model data. No stale values are displayed. Check source collection status or use the separately labeled spatial research preview.';}
+  if(note){note.hidden=available;note.textContent=available?'':status+' — no current point values displayed. Review the point-refresh workflow or separately labeled spatial preview.';}
  }
 }
 function setIndividualAvailability(available){
@@ -87,3 +89,4 @@ function setIndividualAvailability(available){
   const note=pane.querySelector('.point-empty');if(note){note.hidden=available;note.textContent=available?'':'Matching individual-model payload unavailable. No model ranges or individual values are displayed.';}
  }
 }
+

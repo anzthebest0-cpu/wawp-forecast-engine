@@ -249,10 +249,27 @@ function setupAnalysisWorkspace(){
     };
     function expandable(card,actions,panel,id,onShow,onHide){
         panel.id='analysis-content-'+id;panel.hidden=true;
+        let placeholder=null,comparison=null;
         const toggle=button('Show chart',()=>{
             const open=panel.hidden;panel.hidden=!open;card.classList.toggle('is-expanded',open);
             toggle.textContent=open?'Hide chart':'Show chart';toggle.setAttribute('aria-expanded',String(open));
-            open?onShow():onHide();
+            if(open){
+                const grid=card.parentElement;
+                comparison=grid.querySelector(':scope > .analysis-comparison');
+                if(!comparison){
+                    comparison=create('section',null,'analysis-comparison');comparison.setAttribute('aria-label','Open charts for comparison');
+                    comparison.append(create('h3','Open charts · compare valid times'),create('div',null,'analysis-comparison-grid'));
+                    grid.prepend(comparison);
+                }
+                placeholder=document.createComment('chart original position');card.before(placeholder);
+                comparison.querySelector('.analysis-comparison-grid').append(card);
+                onShow();
+            }else{
+                onHide();placeholder?.replaceWith(card);placeholder=null;
+                if(!comparison?.querySelector('.analysis-comparison-grid > article'))comparison?.remove();
+                comparison=null;
+            }
+            toggle.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});
         });
         toggle.className='analysis-toggle';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',panel.id);
         actions.prepend(toggle);card.append(actions,panel);
@@ -299,12 +316,12 @@ function setupAnalysisWorkspace(){
             const img=create('img');img.alt=item.title+' — '+item.source;img.hidden=true;img.decoding='async';img.referrerPolicy='no-referrer';
             status.textContent='Requesting original chart…';media.append(img);
             img.onload=()=>{
-                if(attempt!==request||panel.hidden)return;
+                if(attempt!==request||panel.hidden||!card.isConnected)return;
                 img.hidden=false;full.href=url.href;full.hidden=false;
-                status.textContent='Received '+new Date().toISOString().slice(0,19)+' UTC. Verify the provider’s printed chart time and validity.';
+                status.textContent='Retrieved '+new Date().toISOString().slice(0,19)+' UTC (not chart validity). Check original printed times and legend.';
             };
             img.onerror=()=>{
-                if(attempt!==request||panel.hidden)return;
+                if(attempt!==request||panel.hidden||!card.isConnected)return;
                 media.replaceChildren();status.textContent='Chart unavailable for this request. Select another date or open the official source.';
             };
             img.src=url.href;
@@ -345,3 +362,4 @@ function setupAnalysisWorkspace(){
     TitanAnalysis.aviationSources.forEach(item=>aviation.append(sourceCard(item)));
     render('global');
 }
+
