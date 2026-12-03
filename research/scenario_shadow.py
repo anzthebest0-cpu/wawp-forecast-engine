@@ -182,18 +182,29 @@ class Ledger:
         selected={}
         for r in self.db.execute('SELECT payload FROM scenario WHERE issued<=? ORDER BY issued,id',(stamp(asof),)):
             s=json.loads(r[0]);selected.setdefault(s['windows'][0]['start_utc'],s)
-        counts={'windows_total':len(selected),'completed_hourly':0,'pairs_scored':0,'positive_pairs':0,'missing_or_abstained_judgement':0,'incomplete_outcome':0}
+        counts={'windows_total':len(selected),'completed_hourly':0,'positive_completed_windows':0,'pairs_scored':0,'positive_pairs':0,'paired_independent_heavy_episodes':0,'missing_or_abstained_judgement':0,'incomplete_outcome':0}
         scores={k:dict(hit=0,miss=0,false_alarm=0,correct_negative=0) for k in ('nwp_only','obs_updated')};rows=[]
+        # Merge heavy hours by at most two intervening non-heavy, complete
+        # hours; a missing intermediate hour breaks episode linkage.
+        gauge={utc(r['end_utc']):r['rain_mm'] for r in self.db.execute('SELECT end_utc,rain_mm FROM hourly WHERE received<=? ORDER BY end_utc',(stamp(asof),))};episode={};last=None;eid=0;paired_episodes=set()
+        for t,v in gauge.items():
+            if v<10:continue
+            gap=int((t-last).total_seconds()/3600) if last else 999
+            if not last or gap>3 or any(last+timedelta(hours=h) not in gauge for h in range(1,gap)):eid+=1
+            episode[t]=eid;last=t
         for s in selected.values():
             a=self.assess(s['scenario_id'],asof)['windows'][0];y=a['observed_any_hour_ge10mm'];j={r['stage']:json.loads(r['payload']) for r in self.db.execute('SELECT stage,payload FROM judgement WHERE scenario_id=? AND received<=?',(s['scenario_id'],stamp(asof)))}
             if y is None:counts['incomplete_outcome']+=1;continue
             counts['completed_hourly']+=1
+            counts['positive_completed_windows']+=int(y)
             if not all(k in j and j[k]['decision'] in ('yes','no') for k in scores):counts['missing_or_abstained_judgement']+=1;continue
             counts['pairs_scored']+=1;counts['positive_pairs']+=int(y)
+            start=utc(a['start_utc']);paired_episodes.update(episode[start+timedelta(hours=h)] for h in (1,2,3) if start+timedelta(hours=h) in episode)
             for k in scores:
                 yes=j[k]['decision']=='yes';c='hit' if y and yes else 'miss' if y else 'false_alarm' if yes else 'correct_negative';scores[k][c]+=1
             rows.append({'scenario_id':s['scenario_id'],'window_start_utc':a['start_utc'],'outcome':y,'nwp_only':j['nwp_only']['decision'],'obs_updated':j['obs_updated']['decision']})
-        return {'research_only':True,'as_of_utc':stamp(asof),'counts':counts,'scores':scores,'rows':rows,'note':'First complete window only, one earliest-issued scenario per start; independent episodes and block uncertainty required before any skill claim.'}
+        counts['paired_independent_heavy_episodes']=len(paired_episodes)
+        return {'research_only':True,'as_of_utc':stamp(asof),'counts':counts,'scores':scores,'rows':rows,'note':'First complete window only, one earliest-issued scenario per start; episodes allow at most two intervening complete hours; missing intervals split linkage. Block uncertainty and >=30 independent episodes required before confirmatory skill assessment.'}
 
     def assess(self,scenario_id,asof):
         rec=self.db.execute('SELECT payload FROM scenario WHERE id=?',(scenario_id,)).fetchone()
