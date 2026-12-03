@@ -1,0 +1,38 @@
+name: WAWP prospective scenario shadow trial
+on:
+  push:
+    branches: [codex/precursor-scenario-shadow]
+    paths: ['.github/workflows/wawp_scenario_shadow_trial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run research ledger tests
+        run: cd research && python -m unittest -v test_scenario_shadow.py
+      - name: Install public-source decoders
+        run: pip install requests eccodes numpy 'satpy==0.58.0' pyresample pandas
+      - name: Collect one real prospectively issued scenario
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+        run: python research/scenario_shadow_capture.py --db shadow-trial.db --out out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scenario-shadow-trial
+          path: |
+            out/
+            shadow-trial.db
+          retention-days: 30
+          if-no-files-found: warn
