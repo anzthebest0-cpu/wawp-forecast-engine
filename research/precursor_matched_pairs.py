@@ -29,7 +29,12 @@ def satellite_case(anchor,out):
     manifest=[];arrays=[];session=requests.Session()
     with tempfile.TemporaryDirectory() as tmp:
         for t in times:
-            key=sat_key(t);url=BUCKET+'/'+key;info={'scan_nominal_utc':t.isoformat(),'url':url};bt=np.full((len(lats),len(lons)),np.nan,dtype=np.float32)
+            # JMA switched H9 -> H8 on 12 Oct 2025 13 UTC and reversed
+            # on 26 Nov 2025 05 UTC. Source: JMA operational pause bulletin.
+            h8=datetime(2025,10,12,13,tzinfo=UTC)<=t<datetime(2025,11,26,5,tzinfo=UTC)
+            key=sat_key(t).replace('HS_H09_','HS_H08_') if h8 else sat_key(t)
+            bucket=BUCKET.replace('himawari9','himawari8') if h8 else BUCKET
+            url=bucket+'/'+key;info={'scan_nominal_utc':t.isoformat(),'url':url,'platform':'H08' if h8 else 'H09'};bt=np.full((len(lats),len(lons)),np.nan,dtype=np.float32)
             scheduled=(t.hour,t.minute) in ((2,40),(14,40))
             try:
                 r=get_response(session,url);info['http_status']=r.status_code
