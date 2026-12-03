@@ -17,12 +17,13 @@
     <script src="forecast-workflow.js?v=p4-lazy"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
+    <script src="brief-comparison.js?v=1"></script>
     <script src="awos-history-ui.js?v=p8-ergonomics"></script>
     <script src="remote-observations.js?v=6-nowcast-workspace"></script>
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p9-nowcast-workspace">
+    <link rel="stylesheet" href="style.css?v=p10-brief-comparison">
 </head>
 <body>
 
@@ -109,8 +110,14 @@
   <a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">SIGMET ↗</a><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">SIGWX ↗</a></div>
   <p class="section-note">Check original scan / valid times and coverage. Links do not imply active hazards.</p><button type="button" data-open-tab="tab-nowcast">Open nowcast workspace</button><button type="button" data-open-tab="tab-spatial">Spatial forecast</button>
  </section>
+ <section class="panel brief-panel brief-guidance" id="brief-comparison" aria-label="Forecast versus observation"><div class="brief-heading"><h3>Forecast vs. observation</h3><button type="button" id="brief-review-ir">Review Himawari IR</button></div>
+  <div class="brief-compare-grid">
+   <div><span class="brief-compare-label">AWOS · current-hour rain so far</span><strong id="brief-compare-rain">—</strong><small id="brief-compare-sensor-time">No recent live AWOS snapshot</small></div>
+   <div><span class="brief-compare-label">Model mean · next three output hours (WITA)</span><div class="brief-compare-hours"><div><small id="brief-compare-model-time-0">—</small><strong id="brief-compare-model-rain-0">—</strong></div><div><small id="brief-compare-model-time-1">—</small><strong id="brief-compare-model-rain-1">—</strong></div><div><small id="brief-compare-model-time-2">—</small><strong id="brief-compare-model-rain-2">—</strong></div></div><small id="brief-compare-model-state">Current point guidance unavailable</small></div>
+   <div><span class="brief-compare-label">Near-hour surface difference · obs − model</span><div class="brief-compare-deltas"><span>T <strong id="brief-compare-temp">—</strong></span><span>Td <strong id="brief-compare-dew">—</strong></span></div><small id="brief-compare-match-time">No eligible near-hour match</small></div>
+  </div><p id="brief-compare-context" class="brief-compare-context" role="status">Checking available rainfall context…</p><p class="section-note">Different rain periods; not a forecast-error test. IR imagery requires manual scan-time review. No hazard probability or warning inferred.</p>
+  <details class="brief-guidance-detail"><summary>Hourly guidance · six outputs</summary><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p><button type="button" data-open-tab="tab-meteogram">Full guidance</button></details></section>
  <section class="panel brief-panel brief-history" aria-label="Recent station evolution"><div class="brief-heading"><h3>Recent evolution</h3><button type="button" data-open-tab="tab-observations">All station tracks</button></div><p id="brief-history-status" class="section-note" role="status">Retrieving rolling AWOS history…</p><div id="brief-history-tracks" class="brief-trend-grid"></div></section>
- <section class="panel brief-panel brief-guidance" aria-label="Upcoming airport guidance"><div class="brief-heading"><h3>Upcoming airport guidance</h3><button type="button" data-open-tab="tab-meteogram">Full guidance</button></div><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p></section>
 </div>
             <div id="shift-status-banner" style="background: rgba(14, 165, 233, 0.1); border-left: 4px solid var(--cyan); padding: 12px 20px; margin-bottom: 20px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
                 <div style="font-weight: 600; color: var(--cyan);">Next configured TAF issuance: <span id="next-taf-issuance-label">...</span></div>
@@ -850,7 +857,7 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p9-nowcast-workspace"></script><script src="dashboard.js?v=p9-nowcast-workspace"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p10-brief-comparison"></script><script src="dashboard.js?v=p9-nowcast-workspace"></script>
 </body>
 </html>
 

@@ -30,6 +30,12 @@ function renderBriefHourly(rows,manifest){
  for(const [name,key] of [['Wind (kt)','Wind'],['Gust (kt)','Gust'],['Rain (mm/output h)','Rain'],['Temp (°C)','Temperature'],['Td (°C)','Dewpoint'],['Models (row count)','Model_Count']]){const r=table.createTBody().insertRow();previewCell(r,'th',name);for(const row of first){const v=TitanPreview.numeric(row[key]);previewCell(r,'td',v===null?'—':key==='Model_Count'?String(v):v.toFixed(1));}}
  wrap.append(table);root.append(wrap);
 }
+function renderBriefComparison(){
+ const mount=document.getElementById('brief-comparison');
+ if(!mount||typeof TitanBriefComparison==='undefined'||typeof obsContext==='undefined')return;
+ const {sample,rows,manifest}=obsContext;
+ TitanBriefComparison.render(mount,TitanBriefComparison.summarize(sample,rows,manifest,Date.now(),TitanPreview,TitanObservation),TitanPreview);
+}
 function setupWorkstationShell(){
  const el=id=>document.getElementById(id),dialog=el('handover-dialog'),notes=document.querySelector('.shift-notes'),placeholder=document.createComment('handover original location');
  notes.before(placeholder);
@@ -50,10 +56,12 @@ function setupWorkstationShell(){
   for(const [target,source] of Object.entries(pairs))el(target).textContent=read(source);
   el('brief-wind').textContent=read('obs-wind_direction_deg')+' / '+wind;
   el('brief-tt').textContent=read('obs-temperature_c')+' / '+read('obs-dewpoint_c');
+  renderBriefComparison();
  }
- const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
- function clock(){const now=Date.now();el('aero-clock').textContent=TitanPreview.label(now,'UTC',true)+'Z · '+TitanPreview.label(now,'WITA',true)+' WITA';}
+ const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c','obs-model-context'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
+ function clock(){const now=Date.now();el('aero-clock').textContent=TitanPreview.label(now,'UTC',true)+'Z · '+TitanPreview.label(now,'WITA',true)+' WITA';renderBriefComparison();}
  document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>{switchTab('tab-nowcast');const product=document.querySelector('[data-product="'+b.dataset.briefProduct+'"]');if(product)product.click();}));
+ el('brief-review-ir')?.addEventListener('click',()=>{switchTab('tab-nowcast');document.querySelector('[data-product="ir"]')?.click();});
  sync();clock();setInterval(clock,30000);
  updateWorkspaceNavigation(document.querySelector('.tab-pane.active')?.id||'tab-intel');
 }
