@@ -1,0 +1,39 @@
+name: WAWP continuous satellite research
+on:
+  push:
+    branches: [codex/precursor-continuous-satellite]
+    paths:
+      - '.github/workflows/wawp_precursor_continuous_satellite.yml'
+      - 'research/precursor_continuous_satellite.py'
+permissions:
+  contents: read
+jobs:
+  satellite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        start: ['2025-02-01','2025-02-08','2025-05-01','2025-05-08','2025-08-01','2025-08-08','2026-02-01','2026-02-08','2026-05-01','2026-05-08','2026-08-01','2026-08-08']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'satpy==0.58.0' requests pandas pyresample
+      - name: Retrieve 7-day block, 30-minute cadence
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+        run: python research/precursor_continuous_satellite.py --start "${{ matrix.start }}" --out out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: satellite-continuous-${{ matrix.start }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: warn
