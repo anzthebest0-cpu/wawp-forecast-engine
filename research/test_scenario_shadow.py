@@ -79,7 +79,7 @@ class Tests(unittest.TestCase):
         q=t+timedelta(minutes=2);self.db.observe('awos',awos_snapshot(raw_awos(q),q+timedelta(minutes=1)))
         self.db.judge(self.id,'obs_updated','yes','Observed trend test',q+timedelta(minutes=2),'supported')
         end=ANCHOR+timedelta(hours=4);self.db.hourly_import(self.csv([(stamp(ANCHOR+timedelta(hours=h)),10 if h==1 else 0) for h in (1,2,3)]),'test',end)
-        r=self.db.paired_summary(end);self.assertEqual(r['counts']['pairs_scored'],1);self.assertEqual(r['scores']['nwp_only']['miss'],1);self.assertEqual(r['scores']['obs_updated']['hit'],1)
+        r=self.db.paired_summary(end);self.assertEqual(r['counts']['pairs_scored'],1);self.assertEqual(r['counts']['paired_independent_heavy_episodes'],1);self.assertEqual(r['scores']['nwp_only']['miss'],1);self.assertEqual(r['scores']['obs_updated']['hit'],1)
     def test_late_and_unfounded_judgement_rejected(self):
         with self.assertRaises(ValueError):self.db.judge(self.id,'nwp_only','yes','late',ANCHOR)
         t=ISSUE+timedelta(minutes=1);self.db.judge(self.id,'nwp_only','no','baseline',t)
