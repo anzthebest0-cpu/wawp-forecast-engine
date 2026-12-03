@@ -116,6 +116,7 @@ class Ledger:
         self.db.executescript('''CREATE TABLE IF NOT EXISTS scenario (id TEXT PRIMARY KEY, issued TEXT NOT NULL, payload TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS obs (kind TEXT NOT NULL, observed TEXT NOT NULL, source_received TEXT NOT NULL, ingested TEXT NOT NULL, hash TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(kind,observed,hash));
         CREATE TABLE IF NOT EXISTS hourly (end_utc TEXT PRIMARY KEY, rain_mm REAL NOT NULL, received TEXT NOT NULL, source TEXT NOT NULL, file_sha256 TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS judgement (scenario_id TEXT NOT NULL, stage TEXT NOT NULL, received TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(scenario_id,stage));
         CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY, time_utc TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL);''')
 
     def issue(self,s):
@@ -153,6 +154,46 @@ class Ledger:
                 self.db.execute('INSERT OR IGNORE INTO hourly VALUES(?,?,?,?,?)',(k,v,stamp(received),source,sha))
             self.db.execute('INSERT INTO audit(time_utc,kind,detail) VALUES(?,?,?)',(stamp(received),'hourly_import',canonical({'source':source,'file_sha256':sha,'valid_rows':len(rows)})))
         return len(rows)
+
+    def judge(self,scenario_id,stage,decision,note,received,agreement=None):
+        """Optional manual shadow judgement for first full 3h window. No alert or model score."""
+        if stage not in ('nwp_only','obs_updated') or decision not in ('yes','no','abstain') or not note.strip() or len(note)>1000:raise ValueError('decision contract')
+        r=self.db.execute('SELECT payload FROM scenario WHERE id=?',(scenario_id,)).fetchone()
+        if not r:raise KeyError('scenario missing')
+        s=json.loads(r[0]);a=utc(s['windows'][0]['start_utc'])
+        if not utc(s['issued_at_utc'])<=received<a:raise ValueError('judgement must be recorded before target start')
+        evidence=[]
+        if stage=='nwp_only':
+            if agreement is not None:raise ValueError('baseline is model-only')
+        else:
+            prior=self.db.execute("SELECT received FROM judgement WHERE scenario_id=? AND stage='nwp_only'",(scenario_id,)).fetchone()
+            if not prior or utc(prior[0])>=received:raise ValueError('record model-only judgement first')
+            if agreement not in ('supported','weakened','unconfirmed'):raise ValueError('observation agreement')
+            for kind,maxage in [('awos',5),('satellite',45)]:
+                q=self.db.execute('SELECT observed,ingested,hash FROM obs WHERE kind=? AND ingested>? AND ingested<=? AND observed<=? ORDER BY observed DESC LIMIT 1',(kind,prior[0],stamp(received),stamp(received))).fetchone()
+                if q and received-utc(q['observed'])<=timedelta(minutes=maxage):evidence.append(dict(kind=kind,observed_at_utc=q['observed'],ingested_at_utc=q['ingested'],sha256=q['hash']))
+            if not evidence and agreement!='unconfirmed':raise ValueError('fresh post-baseline observational evidence required')
+        data={'scenario_id':scenario_id,'stage':stage,'recorded_at_utc':stamp(received),'target':'first complete 3h window: any observed hourly rain >=10mm','window_start_utc':s['windows'][0]['start_utc'],'window_end_utc':s['windows'][0]['end_utc'],'decision':decision,'agreement':agreement,'note':note,'evidence':evidence,'research_only':True,'baseline_blinding':'forecaster self-attestation; software cannot verify what was seen'}
+        with self.db:self.db.execute('INSERT INTO judgement VALUES(?,?,?,?)',(scenario_id,stage,stamp(received),canonical(data)))
+        return data
+
+    def paired_summary(self,asof):
+        """One earliest issued scenario per first-window start, even if its judgements are absent."""
+        selected={}
+        for r in self.db.execute('SELECT payload FROM scenario WHERE issued<=? ORDER BY issued,id',(stamp(asof),)):
+            s=json.loads(r[0]);selected.setdefault(s['windows'][0]['start_utc'],s)
+        counts={'windows_total':len(selected),'completed_hourly':0,'pairs_scored':0,'positive_pairs':0,'missing_or_abstained_judgement':0,'incomplete_outcome':0}
+        scores={k:dict(hit=0,miss=0,false_alarm=0,correct_negative=0) for k in ('nwp_only','obs_updated')};rows=[]
+        for s in selected.values():
+            a=self.assess(s['scenario_id'],asof)['windows'][0];y=a['observed_any_hour_ge10mm'];j={r['stage']:json.loads(r['payload']) for r in self.db.execute('SELECT stage,payload FROM judgement WHERE scenario_id=? AND received<=?',(s['scenario_id'],stamp(asof)))}
+            if y is None:counts['incomplete_outcome']+=1;continue
+            counts['completed_hourly']+=1
+            if not all(k in j and j[k]['decision'] in ('yes','no') for k in scores):counts['missing_or_abstained_judgement']+=1;continue
+            counts['pairs_scored']+=1;counts['positive_pairs']+=int(y)
+            for k in scores:
+                yes=j[k]['decision']=='yes';c='hit' if y and yes else 'miss' if y else 'false_alarm' if yes else 'correct_negative';scores[k][c]+=1
+            rows.append({'scenario_id':s['scenario_id'],'window_start_utc':a['start_utc'],'outcome':y,'nwp_only':j['nwp_only']['decision'],'obs_updated':j['obs_updated']['decision']})
+        return {'research_only':True,'as_of_utc':stamp(asof),'counts':counts,'scores':scores,'rows':rows,'note':'First complete window only, one earliest-issued scenario per start; independent episodes and block uncertainty required before any skill claim.'}
 
     def assess(self,scenario_id,asof):
         rec=self.db.execute('SELECT payload FROM scenario WHERE id=?',(scenario_id,)).fetchone()
@@ -197,12 +238,16 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('--db',default='scenario_shadow.db');sub=p.add_subparsers(dest='action',required=True)
     a=sub.add_parser('issue');a.add_argument('json');a=sub.add_parser('awos');a.add_argument('json');a=sub.add_parser('satellite');a.add_argument('json')
     a=sub.add_parser('hourly');a.add_argument('csv');a.add_argument('--source',required=True)
+    a=sub.add_parser('judge');a.add_argument('scenario_id');a.add_argument('--stage',choices=['nwp_only','obs_updated'],required=True);a.add_argument('--decision',choices=['yes','no','abstain'],required=True);a.add_argument('--note',required=True);a.add_argument('--agreement',choices=['supported','weakened','unconfirmed'])
+    a=sub.add_parser('summary');a.add_argument('--output',required=True)
     a=sub.add_parser('assess');a.add_argument('scenario_id');a.add_argument('--output',required=True)
     args=p.parse_args();ledger=Ledger(args.db);t=now()
     if args.action=='issue':ledger.issue(json.loads(Path(args.json).read_text()))
     elif args.action=='awos':ledger.observe('awos',awos_snapshot(json.loads(Path(args.json).read_text()),t))
     elif args.action=='satellite':ledger.observe('satellite',satellite_snapshot(json.loads(Path(args.json).read_text()),t))
     elif args.action=='hourly':print('valid hourly rows:',ledger.hourly_import(args.csv,args.source,t))
+    elif args.action=='judge':print(json.dumps(ledger.judge(args.scenario_id,args.stage,args.decision,args.note,t,args.agreement),indent=2))
+    elif args.action=='summary':write_json(args.output,ledger.paired_summary(t))
     else:write_json(args.output,ledger.assess(args.scenario_id,t))
 
 
