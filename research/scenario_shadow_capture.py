@@ -35,7 +35,9 @@ def boundary(d):
 
 
 def latest_cycle(t):
-    d=t-timedelta(hours=6)
+    # Live receipts establish actual availability. Avoid cycles younger than
+    # 3h; unlike historical replay, do not force 6h lag when data exist now.
+    d=t-timedelta(hours=3)
     return d.replace(hour=12*(d.hour//12),minute=0,second=0,microsecond=0)
 
 
@@ -94,12 +96,20 @@ def env_features(d):
 
 
 def acquire_forecast(out):
-    begin=now();init=latest_cycle(begin);anchor0=boundary(begin);leads=[int((anchor0-init).total_seconds()/3600)+3*k for k in range(6)]
-    if min(leads)<6 or max(leads)>36:raise ValueError('unsupported lead window')
-    fields={};manifest={}
-    with requests.Session() as s:
-        for lead in leads:
-            fields[lead],manifest[lead]=fetch_step(s,init,lead)
+    begin=now();candidate=latest_cycle(begin);anchor0=boundary(begin);attempts=[]
+    for init in (candidate,candidate-timedelta(hours=12)):
+        if begin-init>timedelta(hours=24):raise ValueError('no eligible recent GFS cycle')
+        leads=[int((anchor0-init).total_seconds()/3600)+3*k for k in range(6)]
+        if min(leads)<3 or max(leads)>39:raise ValueError('unsupported lead window')
+        fields={};manifest={}
+        try:
+            with requests.Session() as s:
+                for lead in leads:fields[lead],manifest[lead]=fetch_step(s,init,lead)
+            attempts.append({'init_utc':stamp(init),'status':'accepted'});break
+        except requests.HTTPError as e:
+            if e.response is None or e.response.status_code!=404:raise
+            attempts.append({'init_utc':stamp(init),'status':'not_yet_published','http_status':404})
+    else:raise ValueError('no complete published GFS cycle')
     got=now();issue=got;anchor=boundary(issue);a=int((anchor-init).total_seconds()/3600);windows=[]
     for lead in range(a+3,a+13,3):
         d=fields[lead];m=manifest[lead];start=m['fields']['qpf']['start'];rain=d['qpf'].astype(float);pub=m['available_proxy_utc']
@@ -110,7 +120,7 @@ def acquire_forecast(out):
         if rain.min()<-.03:raise ValueError('negative deaccumulated QPF')
         rain=np.maximum(rain,0);center=round(float(rain[2,2]),4);local=round(float(rain[1:4,1:4].max()),4)
         windows.append({'start_utc':stamp(init+timedelta(hours=lead-3)),'end_utc':stamp(init+timedelta(hours=lead)),'native_lead_h':lead,'available_proxy_utc':pub,'qpf_center_mm':center,'qpf_local_max_mm':local,'expected_rain_occurrence':'wet' if center>=.1 else 'dry',**env_features(d)})
-    s=build_scenario(issue,init,got,windows,{'collection_started_utc':stamp(begin),'availability':'native archive Last-Modified plus actual collector receipt','spatial_grid':'5x5 native GFS, 3x3 regional means, center -4.25/121.5','field_manifest':'gfs_manifest.json','raw_crop':'gfs_crops.npz'})
+    s=build_scenario(issue,init,got,windows,{'collection_started_utc':stamp(begin),'availability':'native archive Last-Modified plus actual collector receipt','cycle_attempts':attempts,'spatial_grid':'5x5 native GFS, 3x3 regional means, center -4.25/121.5','field_manifest':'gfs_manifest.json','raw_crop':'gfs_crops.npz'})
     write_json(out/'gfs_manifest.json',manifest);np.savez_compressed(out/'gfs_crops.npz',data=np.stack([np.stack([fields[l][k] for k in ALL]) for l in leads]),names=np.array(list(ALL)),leads=leads,lat=LAT,lon=LON,init_utc=stamp(init));write_json(out/'issued_scenario.json',s);return s
 
 
@@ -160,25 +170,26 @@ def get_awos(path):
 
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--db',default='scenario_shadow.db');p.add_argument('--out',required=True);p.add_argument('--awos-json');p.add_argument('--observe-only',action='store_true');a=p.parse_args();out=Path(a.out);out.mkdir(parents=True,exist_ok=True)
+    p=argparse.ArgumentParser();p.add_argument('--db',default='scenario_shadow.db');p.add_argument('--out',required=True);p.add_argument('--awos-json');g=p.add_mutually_exclusive_group();g.add_argument('--observe-only',action='store_true');g.add_argument('--issue-only',action='store_true');a=p.parse_args();out=Path(a.out);out.mkdir(parents=True,exist_ok=True)
     if any(out.iterdir()):raise SystemExit('Capture directory must be empty; use a new timestamped directory to preserve provenance.')
     ledger=Ledger(a.db)
     status={'research_only':True,'started_at_utc':stamp(now()),'warning_or_probability_generated':False}
     if not a.observe_only:
         try:s=acquire_forecast(out);ledger.issue(s);status['forecast']={'status':'issued','scenario_id':s['scenario_id'],'issued_at_utc':s['issued_at_utc']}
         except Exception as e:status['forecast']={'status':'unavailable','reason':str(e)[:200]}
-    awos,st=get_awos(a.awos_json);status['awos']=st
-    if awos:ledger.observe('awos',awos);write_json(out/'awos_context.json',awos)
-    try:
-        sat=acquire_satellite(out)
-        if sat:
-            sat=satellite_snapshot(sat,now());ledger.observe('satellite',sat);write_json(out/'satellite_context.json',sat);status['satellite']={'status':'accepted','scan_utc':sat['scan_utc']}
-        else:status['satellite']={'status':'unavailable','reason':'no fresh valid B13 crop'}
-    except Exception as e:status['satellite']={'status':'unavailable','reason':str(e)[:200]}
+    if not a.issue_only:
+        awos,st=get_awos(a.awos_json);status['awos']=st
+        if awos:ledger.observe('awos',awos);write_json(out/'awos_context.json',awos)
+        try:
+            sat=acquire_satellite(out)
+            if sat:
+                sat=satellite_snapshot(sat,now());ledger.observe('satellite',sat);write_json(out/'satellite_context.json',sat);status['satellite']={'status':'accepted','scan_utc':sat['scan_utc']}
+            else:status['satellite']={'status':'unavailable','reason':'no fresh valid B13 crop'}
+        except Exception as e:status['satellite']={'status':'unavailable','reason':str(e)[:200]}
     t=now();assessments=[]
     for r in ledger.db.execute('SELECT id FROM scenario WHERE issued<=? AND issued>=? ORDER BY issued',(stamp(t),stamp(t-timedelta(days=7)))):
         assessments.append(ledger.assess(r[0],t))
-    write_json(out/'assessments.json',assessments);status['finished_at_utc']=stamp(t);write_json(out/'capture_status.json',status);print(json.dumps(status,indent=2))
+    write_json(out/'assessments.json',assessments);write_json(out/'paired_summary.json',ledger.paired_summary(t));status['finished_at_utc']=stamp(t);write_json(out/'capture_status.json',status);print(json.dumps(status,indent=2))
     if not a.observe_only and status['forecast']['status']!='issued':raise SystemExit(2)
 
 
