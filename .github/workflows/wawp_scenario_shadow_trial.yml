@@ -17,7 +17,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run research ledger tests
+      - name: Run research ledger and paired-judgement tests
         run: cd research && python -m unittest -v test_scenario_shadow.py
       - name: Install public-source decoders
         run: pip install requests eccodes numpy 'satpy==0.58.0' pyresample pandas
