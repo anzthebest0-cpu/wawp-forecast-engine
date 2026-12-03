@@ -1,0 +1,51 @@
+name: WAWP continuous native GFS ingredients
+on:
+  push:
+    branches: [codex/precursor-nwp-ingredients]
+    paths: ['.github/workflows/wawp_precursor_nwp_gfs_continuous.yml']
+permissions:
+  contents: read
+jobs:
+  native-gfs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        year: [2024, 2025, 2026]
+        block:
+          - {start: '01-01', days: 15}
+          - {start: '01-16', days: 16}
+          - {start: '02-01', days: 15}
+          - {start: '02-16', days: 0}
+          - {start: '03-01', days: 15}
+          - {start: '03-16', days: 16}
+          - {start: '04-01', days: 15}
+          - {start: '04-16', days: 15}
+          - {start: '05-01', days: 14}
+          - {start: '08-01', days: 14}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests eccodes numpy
+      - name: Acquire archived 00/12 UTC forecasts
+        env:
+          OPENBLAS_NUM_THREADS: '1'
+          OMP_NUM_THREADS: '1'
+          MKL_NUM_THREADS: '1'
+        run: |
+          days=${{ matrix.block.days }}
+          if [ "$days" = 0 ]; then days=$(python -c 'import calendar;print(calendar.monthrange(${{ matrix.year }}, 2)[1]-15)'); fi
+          python research/precursor_nwp_gfs.py --start "${{ matrix.year }}-${{ matrix.block.start }}" --days "$days" --out out --workers 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gfs-ingredients-${{ matrix.year }}-${{ matrix.block.start }}
+          path: out/
+          retention-days: 30
+          if-no-files-found: warn
