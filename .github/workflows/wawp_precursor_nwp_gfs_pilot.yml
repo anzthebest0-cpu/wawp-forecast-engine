@@ -1,0 +1,26 @@
+name: WAWP native GFS decoder pilot
+on:
+  push:
+    branches: [codex/precursor-nwp-ingredients]
+    paths: ['.github/workflows/wawp_precursor_nwp_gfs_pilot.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install requests eccodes numpy
+      - run: python research/precursor_nwp_gfs.py --start 2025-01-01 --days 1 --workers 2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-gfs-pilot
+          path: out/
+          retention-days: 30
