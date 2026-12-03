@@ -74,6 +74,17 @@ class Tests(unittest.TestCase):
     def test_duplicate_snapshots_idempotent(self):
         t=ANCHOR;self.db.observe('awos',awos_snapshot(raw_awos(t),t+timedelta(minutes=1)));self.db.observe('awos',awos_snapshot(raw_awos(t),t+timedelta(minutes=2)))
         self.assertEqual(self.db.db.execute('select count(*) from obs').fetchone()[0],1)
+    def test_prospective_paired_judgements(self):
+        t=ISSUE+timedelta(minutes=1);self.db.judge(self.id,'nwp_only','no','Model-only test',t)
+        q=t+timedelta(minutes=2);self.db.observe('awos',awos_snapshot(raw_awos(q),q+timedelta(minutes=1)))
+        self.db.judge(self.id,'obs_updated','yes','Observed trend test',q+timedelta(minutes=2),'supported')
+        end=ANCHOR+timedelta(hours=4);self.db.hourly_import(self.csv([(stamp(ANCHOR+timedelta(hours=h)),10 if h==1 else 0) for h in (1,2,3)]),'test',end)
+        r=self.db.paired_summary(end);self.assertEqual(r['counts']['pairs_scored'],1);self.assertEqual(r['scores']['nwp_only']['miss'],1);self.assertEqual(r['scores']['obs_updated']['hit'],1)
+    def test_late_and_unfounded_judgement_rejected(self):
+        with self.assertRaises(ValueError):self.db.judge(self.id,'nwp_only','yes','late',ANCHOR)
+        t=ISSUE+timedelta(minutes=1);self.db.judge(self.id,'nwp_only','no','baseline',t)
+        with self.assertRaises(ValueError):self.db.judge(self.id,'obs_updated','yes','no evidence',t+timedelta(minutes=1),'supported')
+        self.db.judge(self.id,'obs_updated','abstain','missing evidence',t+timedelta(minutes=2),'unconfirmed')
 
 
 if __name__=='__main__':unittest.main()
