@@ -25,6 +25,8 @@ jobs:
           node --check docs/forecast-workflow.js
           node --check docs/awos-history-ui.js
           node --check docs/terminal-charts.js
+          node --check docs/brief-comparison.js
+          node tests/test_brief_comparison.js
           node --check scripts/test_titan_task_shell.cjs
           node --check scripts/test_titan_remote_observations.cjs
           node --check scripts/test_titan_point_content.cjs
