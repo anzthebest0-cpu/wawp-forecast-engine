@@ -134,7 +134,13 @@ def nwp(out):
             try:
                 r=s.get(API,params=params,timeout=(10,45)); info['url']=r.url
                 if r.status_code==429:
-                    info.update(status='rate_limited');manifest.append(info);write_json(out/'nwp_manifest.json',manifest);return
+                    info.update(status='rate_limited',provider_message=r.text[:500]);manifest.append(info)
+                    write_json(out/'nwp_manifest.json',manifest)
+                    if rows:
+                        with (out/'nwp_hourly.csv').open('w',newline='') as file:
+                            w=csv.DictWriter(file,fieldnames=list(rows[0]));w.writeheader();w.writerows(rows)
+                    return
+                if not r.ok: info['provider_message']=r.text[:500]
                 r.raise_for_status(); raw=r.content; p=r.json()
                 if p.get('error') or p.get('utc_offset_seconds')!=0:raise ValueError('provider error / timezone')
                 data=p['hourly'];times=[datetime.fromisoformat(x).replace(tzinfo=UTC) for x in data['time']]
@@ -142,7 +148,7 @@ def nwp(out):
                 units=p['hourly_units'];counts={}
                 for field in SURFACE:
                     vals=data.get(field,[None]*len(times));assert len(vals)==len(times)
-                    counts[field]=sum(isinstance(v,(int,float)) and np.isfinite(v) for v in vals)
+                    counts[field]=int(sum(isinstance(v,(int,float)) and np.isfinite(v) for v in vals))
                 if units.get('precipitation')!='mm' or units.get('wind_speed_10m')!='kn' or units.get('temperature_2m')!='°C':raise ValueError('core unit mismatch')
                 if min(counts['temperature_2m'],counts['precipitation'],counts['wind_speed_10m'])<24:raise ValueError('incomplete core fields')
                 if abs(p['latitude']-WAWP[0])>.25 or abs(p['longitude']-WAWP[1])>.25:raise ValueError('grid location mismatch')
