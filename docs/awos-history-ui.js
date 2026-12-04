@@ -63,7 +63,7 @@ function plot(rows,start,end,track,models=[],options={}){
  if(['wind_speed_kt','rain_current_hour_mm','model_rain','spread'].includes(series[0][0]))lo=Math.min(0,lo);
  if(series[0][0]==='relative_humidity_pct'||series[0][0]==='cloud_low'){lo=0;hi=100;}
  if(hi<=lo)hi=lo+1;
- const small=window.innerWidth<=660,W=unified?(small?420:960):640,L=small?43:52,R=W-15,top=13,bottom=99,H=unified?142:152;
+ const small=window.innerWidth<=660,W=small?420:unified?960:640,L=small?43:52,R=W-15,top=13,bottom=99,H=unified?142:152;
  const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('role','img');svg.setAttribute('aria-label',title+' over the selected time window, with missing observations left as gaps');
  const add=(tag,attrs,txt)=>{const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(txt!==undefined)e.textContent=txt;svg.append(e);return e;};
  const X=t=>L+(t-start)/(end-start)*(R-L),Y=v=>bottom-(v-lo)/(hi-lo)*(bottom-top);
@@ -245,6 +245,7 @@ function stop(){sequence++;if(controller){controller.abort();lastRequest=0;}cont
 function schedule(){if(!visible()){stop();return;}if(data)paint();else renderMeteogram();if(Date.now()-lastRequest>=300000)refresh();}
 function setup(){
  if(!el('awos-history-hours'))return;
+ el('awos-track-select')?.addEventListener('change',e=>{el('awos-history-tracks').dataset.track=e.target.value;});
  const change=e=>{const v=e.target.value;el('awos-history-hours').value=v;if(el('unified-history-hours'))el('unified-history-hours').value=v;stop();clear('Retrieving selected history window…');refresh();};
  el('awos-history-hours').addEventListener('change',change);el('unified-history-hours')?.addEventListener('change',change);
  el('unified-history-refresh')?.addEventListener('click',()=>{stop();refresh();});
@@ -261,4 +262,5 @@ function setup(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })(typeof globalThis!=='undefined'?globalThis:this);
+
 
