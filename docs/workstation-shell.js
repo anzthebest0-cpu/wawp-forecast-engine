@@ -72,6 +72,7 @@ function setupWorkstationShell(){
   if(mobile.matches)requestAnimationFrame(()=>{
    const stage=document.querySelector('.remote-stage');
    const header=document.querySelector('.sidebar').getBoundingClientRect().height;
+   stage.style.setProperty('--remote-header-height',header+'px');
    stage.style.scrollMarginTop=(header+8)+'px';
    stage.focus({preventScroll:true});
    stage.scrollIntoView({block:'start'});

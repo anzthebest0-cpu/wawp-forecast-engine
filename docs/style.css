@@ -1586,6 +1586,7 @@ body:not(.point-active) .preview-controls{display:none;}
  #tab-nowcast .nowcast-warning-links{margin:4px 0;}
  .remote-stage .analysis-actions{margin:4px 0;}
  .remote-stage .section-note,.remote-status{margin:4px 0;}
+ .remote-stage{min-height:calc(100dvh - var(--remote-header-height,80px) - 12px);}
  .awos-track-picker{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:.88rem;}
  .awos-track-picker select{flex:1;min-width:0;min-height:44px;font:inherit;color:var(--text-primary);background:var(--bg-tertiary);border:1px solid var(--border-glass);border-radius:5px;padding:6px;}
  #awos-history-tracks:not([data-track="all"])>.awos-history-track{display:none;}

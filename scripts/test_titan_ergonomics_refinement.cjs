@@ -58,9 +58,9 @@ async function fixture(browser,width,height,expiryMs=H){
  await selectSection(p,'tab-intel');await p.locator('[data-brief-product="ir"]').click();
  await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert.equal(remoteRequests.length,2);
  if(width<=900){
-  await p.waitForFunction(()=>{const s=document.querySelector('.remote-stage').getBoundingClientRect(),h=document.querySelector('.sidebar').getBoundingClientRect();return s.top>=h.bottom-2&&s.top<h.bottom+35;});
-  const image=await p.locator('#remote-media img').boundingBox();
-  if(height>=640)assert(image.y<height,JSON.stringify(image));
+  await p.waitForFunction(()=>{const s=document.querySelector('.remote-stage').getBoundingClientRect(),h=document.querySelector('.sidebar').getBoundingClientRect();return s.top>=Math.max(0,h.bottom)-2&&s.top<h.height+45;});
+  const image=await p.locator('#remote-media img').boundingBox(),status=await p.locator('#remote-status').boundingBox();
+  if(height>=640)assert(image.y<height&&status.y>=0&&status.y+status.height<height,JSON.stringify({image,status}));
   await p.screenshot({animations:'disabled',path:'titan-review-screenshots/nowcast-direct-'+width+'.png'});
  }
  await selectSection(p,'tab-meteogram');
