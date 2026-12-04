@@ -20,6 +20,7 @@ const raster='<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960">
   assert(fit.top>=0&&fit.bottom<=height+2&&fit.height>=160&&Math.abs(fit.ratio-fit.native)<.03,JSON.stringify({width,...fit}));
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   console.log("TITAN_MAP_FIT_FIXTURE",width,height,JSON.stringify(fit));
+  if(width<850){await p.locator("#map-zoom").click();assert(await p.locator("#zoom").evaluate(x=>x.open));await p.locator("#close").click();}
   await p.screenshot({path:"titan-review-screenshots/map-fit-"+width+"x"+height+".png"});
   const first=await p.locator("#valid").inputValue();await p.locator("#map-next").click();assert.notEqual(await p.locator("#valid").inputValue(),first);
   await p.locator("#map-prev").click();assert.equal(await p.locator("#valid").inputValue(),first);
@@ -31,3 +32,4 @@ const raster='<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="960">
   await p.locator("#close").click();assert.deepEqual(errors,[]);const requested=new Date(Date.parse(a)+600000).toISOString();await p.goto(base+"/titan/?embedded=1&theme=dark#"+new URLSearchParams({product:"rain",domain:"kolaka",time:requested,window:"[]",requested}));await p.waitForFunction(()=>document.getElementById("map-valid-status").textContent.includes("offset -10 min"));assert.match(await p.locator("#map-valid-status").textContent(),/Spatial accumulation 1 h/);await p.close();
  }
 }finally{await browser.close()}console.log("TITAN_MAP_FIT_FIXTURE_PASS")})().catch(e=>{console.error(e);process.exit(1)});
+

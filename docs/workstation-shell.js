@@ -42,6 +42,12 @@ function setupWorkstationShell(){
  el('global-handover').onclick=()=>{el('handover-mount').append(notes);notes.open=true;dialog.showModal();};
  el('handover-close').onclick=()=>dialog.close();
  el('mobile-section-select')?.addEventListener('change',e=>switchTab(e.target.value));
+ const mobile=matchMedia('(max-width:900px)');
+ function compactLayout(){
+  document.querySelectorAll('.collection-details,.remote-guidance').forEach(d=>{d.open=!mobile.matches;});
+ }
+ compactLayout();mobile.addEventListener('change',compactLayout);
+ document.querySelector('.brief-nowcast').before(document.querySelector('.brief-guidance'));
  dialog.addEventListener('close',()=>placeholder.after(notes));
  const read=id=>el(id)?.textContent?.trim()||'—';
  function sync(){
@@ -60,8 +66,19 @@ function setupWorkstationShell(){
  }
  const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c','obs-model-context'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
  function clock(){const now=Date.now();el('aero-clock').textContent=TitanPreview.label(now,'UTC',true)+'Z · '+TitanPreview.label(now,'WITA',true)+' WITA';renderBriefComparison();}
- document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>{switchTab('tab-nowcast');const product=document.querySelector('[data-product="'+b.dataset.briefProduct+'"]');if(product)product.click();}));
- el('brief-review-ir')?.addEventListener('click',()=>{switchTab('tab-nowcast');document.querySelector('[data-product="ir"]')?.click();});
+ function openBriefProduct(id){
+  switchTab('tab-nowcast');
+  document.querySelector('[data-product="'+id+'"]')?.click();
+  if(mobile.matches)requestAnimationFrame(()=>{
+   const stage=document.querySelector('.remote-stage');
+   const header=document.querySelector('.sidebar').getBoundingClientRect().height;
+   stage.style.scrollMarginTop=(header+8)+'px';
+   stage.focus({preventScroll:true});
+   stage.scrollIntoView({block:'start'});
+  });
+ }
+ document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>openBriefProduct(b.dataset.briefProduct)));
+ el('brief-review-ir')?.addEventListener('click',()=>openBriefProduct('ir'));
  sync();clock();setInterval(clock,30000);
  updateWorkspaceNavigation(document.querySelector('.tab-pane.active')?.id||'tab-intel');
 }
@@ -98,4 +115,5 @@ function setIndividualAvailability(available){
   const note=pane.querySelector('.point-empty');if(note){note.hidden=available;note.textContent=available?'':'Matching individual-model payload unavailable. No model ranges or individual values are displayed.';}
  }
 }
+
 

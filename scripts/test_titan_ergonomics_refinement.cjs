@@ -57,6 +57,12 @@ async function fixture(browser,width,height,expiryMs=H){
  await p.locator('#tab-nowcast [data-open-tab="tab-observations"]').click();assert(await p.locator('#obs-status').isVisible());
  await selectSection(p,'tab-intel');await p.locator('[data-brief-product="ir"]').click();
  await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert.equal(remoteRequests.length,2);
+ if(width<=900){
+  await p.waitForFunction(()=>{const s=document.querySelector('.remote-stage').getBoundingClientRect(),h=document.querySelector('.sidebar').getBoundingClientRect();return s.top>=h.bottom-2&&s.top<h.bottom+35;});
+  const image=await p.locator('#remote-media img').boundingBox();
+  if(height>=640)assert(image.y<height,JSON.stringify(image));
+  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/nowcast-direct-'+width+'.png'});
+ }
  await selectSection(p,'tab-meteogram');
  await p.locator('#awos-history-meteogram svg').first().waitFor();
  const read=await p.locator('#awos-history-meteogram svg').first().evaluate(s=>({label:s.getAttribute('aria-label'),ticks:[...s.querySelectorAll('.axis-date')].map(e=>e.textContent),hours:[...s.querySelectorAll('.obs-context-label')].map(e=>e.textContent).filter(x=>/^\d\d:\d\d$/.test(x))}));
@@ -82,3 +88,4 @@ async function fixture(browser,width,height,expiryMs=H){
  console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));
 }
 (async()=>{fs.mkdirSync('titan-review-screenshots',{recursive:true});const b=await chromium.launch({headless:true,...(process.env.TITAN_CHROMIUM_PATH?{executablePath:process.env.TITAN_CHROMIUM_PATH}:{})});try{for(const [w,h] of [[360,640],[390,844],[1366,768],[844,390]])await fixture(b,w,h);await fixture(b,1366,768,5000);console.log('TITAN_EXPIRY_WITHOUT_RELOAD_PASS');}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+

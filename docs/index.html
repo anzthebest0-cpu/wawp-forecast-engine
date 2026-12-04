@@ -18,12 +18,12 @@
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
-    <script src="awos-history-ui.js?v=p8-ergonomics"></script>
+    <script src="awos-history-ui.js?v=p11-mobile"></script>
     <script src="remote-observations.js?v=6-nowcast-workspace"></script>
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p10-brief-comparison">
+    <link rel="stylesheet" href="style.css?v=p11-mobile">
 </head>
 <body>
 
@@ -63,12 +63,12 @@
             <option value="tab-climatology">Climatology &amp; Verification</option>
             <option value="tab-health">Research &amp; System Health</option>
         </select></label>
-        <div class="last-update">
+        <details class="collection-details" open><summary>Point collection details</summary><div class="last-update">
             <div>Point collection (UTC)</div>
             <div id="update-time" class="time-val">Loading...</div>
             <div id="pull-status" class="pull-status" role="status">Checking...</div>
             <div id="point-expiry" class="section-note">Expiry pending</div>
-        </div>
+        </div></details>
     </nav>
 
     <main class="content">
@@ -100,8 +100,8 @@
 <div class="brief-grid">
  <section class="panel brief-panel brief-station" aria-label="Current station observations">
   <h3>Station now</h3>
-  <div class="brief-source-group"><p id="brief-report-time" class="section-note">Report observation time: —</p><div class="brief-values"><div><span>Visibility · report</span><strong id="brief-vis">—</strong></div><div><span>Weather · report</span><strong id="brief-weather">—</strong></div><div><span>Sky · report</span><strong id="brief-sky">—</strong></div><div><span>Report QNH</span><strong id="brief-qnh">—</strong></div></div></div>
   <div class="brief-source-group"><p id="brief-awos-time" class="section-note">Sensor observation time: —</p><div class="brief-values"><div><span>AWOS wind · 2 min</span><strong id="brief-wind">—</strong></div><div><span>T / Td</span><strong id="brief-tt">—</strong></div><div><span>Current-hour rain</span><strong id="brief-rain">—</strong></div><div><span>Altimeter</span><strong id="brief-altimeter">—</strong></div></div></div>
+  <div class="brief-source-group"><p id="brief-report-time" class="section-note">Report observation time: —</p><div class="brief-values"><div><span>Visibility · report</span><strong id="brief-vis">—</strong></div><div><span>Weather · report</span><strong id="brief-weather">—</strong></div><div><span>Sky · report</span><strong id="brief-sky">—</strong></div><div><span>Report QNH</span><strong id="brief-qnh">—</strong></div></div></div>
   <p id="brief-source-status" class="section-note" role="status">AWOS not connected · no local METAR report</p>
  </section>
  <section class="panel brief-panel brief-nowcast" aria-label="Nowcast and official products"><h3>Nowcast &amp; official sources</h3><div class="brief-shortcuts">
@@ -306,7 +306,8 @@
 <h4>Recent AWOS observations · rolling 24 hours</h4>
 <div class="awos-history-toolbar"><label>History window <select id="awos-history-hours"><option value="3">3 hours</option><option value="6" selected>6 hours</option><option value="12">12 hours</option><option value="24">24 hours</option></select></label><button id="awos-history-refresh" type="button">Refresh history</button></div>
 <p id="awos-history-status" class="section-note" role="status">Awaiting history service.</p><div id="awos-history-tendency"></div>
-<div id="awos-history-tracks" class="awos-history-tracks"></div>
+<label class="awos-track-picker" for="awos-track-select">Chart <select id="awos-track-select"><option value="5">Rainfall</option><option value="1">Wind speed / gust</option><option value="0">Temperature / dewpoint</option><option value="2">Wind direction</option><option value="3">Altimeter</option><option value="4">Humidity</option><option value="all">Show all tracks</option></select></label>
+<div id="awos-history-tracks" class="awos-history-tracks" data-track="5"></div>
 <p class="section-note"><span id="awos-history-axis-zone" data-preview-zone>WITA</span> axis · source and report timestamps remain UTC · missing periods are gaps. Direction is the raw source bearing (reference unverified); calm has no bearing. Rainfall is the current-hour source accumulation, not a rolling sum.</p>
 <details class="obs-support"><summary>Recent METAR / SPECI log</summary><div id="awos-history-reports"></div></details>
 </section>
@@ -338,10 +339,10 @@
  <section id="tab-nowcast" class="tab-pane" aria-labelledby="remote-heading">
  <div class="header-bar"><div><h2 id="remote-heading">Nowcast &amp; Remote Sensing</h2><p class="section-note">Kolaka / WAWP · published satellite, radar, lightning and aviation sources</p></div><div class="observation-links"><button type="button" data-open-tab="tab-observations">Station observations</button><button type="button" data-open-tab="tab-regional">Atmospheric analysis</button></div></div>
  <div class="nowcast-warning-links observation-links" aria-label="Official warning sources"><strong>Official warnings</strong><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">BMKG SIGMET ↗</a><a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener noreferrer">BMKG weather warnings ↗</a></div>
- <p class="remote-notice" role="note"><strong>External source review only.</strong> Check original timestamps, coverage, legends and warning validity. A loaded image is not proof of freshness; no active warning, raw radar access or official warning issuance is implied.</p>
+ <details class="remote-guidance" open><summary>Source review guidance</summary><p class="remote-notice" role="note"><strong>External source review only.</strong> Check original timestamps, coverage, legends and warning validity. A loaded image is not proof of freshness; no active warning, raw radar access or official warning issuance is implied.</p></details>
  <div class="remote-layout">
   <aside class="panel remote-rail" aria-label="Nowcast source products"><h3>Source products</h3><div id="remote-products"></div><label class="remote-mobile-picker" for="remote-product-select">Product<select id="remote-product-select"><option value="">Select a source product</option></select></label></aside>
-  <div class="panel remote-stage">
+  <div class="panel remote-stage" tabindex="-1">
    <div class="remote-stage-title"><div><p class="analysis-meta" id="remote-type"></p><h3 id="remote-title">Select an observation product</h3></div><div class="analysis-actions"><a id="remote-source" target="_blank" rel="noopener noreferrer">Open provider</a><button type="button" id="remote-reload" hidden>Reload</button><a id="remote-original" target="_blank" rel="noopener noreferrer" hidden>Full-size source image</a></div></div>
    <p id="remote-description" class="section-note"></p>
    <p id="remote-status" role="status" class="remote-status">Select a source to begin. No external requests until selected.</p>
@@ -857,7 +858,8 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p10-brief-comparison"></script><script src="dashboard.js?v=p9-nowcast-workspace"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p9-nowcast-workspace"></script>
 </body>
 </html>
+
 
