@@ -6,6 +6,14 @@ from datetime import datetime,timezone
 from titan_rolling_publication import obtain,verify,stage,freshness,need,load,digest,utc,api
 TAG="titan-rolling-images-v1"
 PAT=re.compile(r"titan-panels-([0-9]+)\.(zip|json)")
+MAX_INVENTORY_BYTES=350_000_000
+def inventory_size(entries):
+    entries=list(entries);names=[name for name,_ in entries];size=sum(n for _,n in entries)
+    need(0<len(names)<=5001 and len(set(names))==len(names) and size<MAX_INVENTORY_BYTES,
+         f"Unsafe image ZIP inventory: {len(names)} files, {size} bytes (limit {MAX_INVENTORY_BYTES})")
+    return size
+def preflight(files):
+    return inventory_size((name,path.stat().st_size) for name,path in files.items())
 def gh(*a):return subprocess.check_output(["gh",*map(str,a)],text=True)
 def release(required=False):
     r=subprocess.run(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/releases/tags/"+TAG],capture_output=True,text=True)
@@ -39,7 +47,7 @@ def marker(run,a,root,require_payload=True):
 def extract(z,root):
     root.mkdir()
     with zipfile.ZipFile(z) as f:
-        info=f.infolist();need(0<len(info)<=5001 and len({x.filename for x in info})==len(info) and sum(x.file_size for x in info)<350_000_000,"Unsafe image ZIP inventory")
+        info=f.infolist();inventory_size((x.filename,x.file_size) for x in info)
         for x in info:
             n=x.filename;need(n=="catalog.json" or re.fullmatch(r"panels/[0-9a-f]{64}\.webp",n),"Unsafe image ZIP member")
             p=root/n;p.parent.mkdir(parents=True,exist_ok=True)
@@ -66,15 +74,18 @@ def prepare(run,site,work):
         need(all(utc(receipt["sources"][m]["cycle"])>=utc(s["cycle"]) for m,s in previous["receipt"]["sources"].items()),"Public model cycle regression")
         if not any(utc(receipt["sources"][m]["cycle"])>utc(s["cycle"]) for m,s in previous["receipt"]["sources"].items()):
             print("TITAN_PUBLIC_IDENTICAL_CYCLES",flush=True);return False
+    _,files=verify(w/"site",receipt)
+    size=preflight(files)
     stage(w/"site",receipt,site/"titan")
     (work/"pending.json").write_text(json.dumps(receipt,sort_keys=True))
-    print("TITAN_PUBLIC_CANDIDATE_PREPARED",json.dumps({"run":run,"panels":receipt["panels"],"freshness":f}),flush=True);return True
+    print("TITAN_PUBLIC_CANDIDATE_PREPARED",json.dumps({"run":run,"panels":receipt["panels"],"inventory_bytes":size,"freshness":f}),flush=True);return True
 def commit(site,work):
     pending=work/"pending.json"
     if not pending.is_file():return
     r=load(pending);run=r["run"];z,n=names(run)
     need(freshness(r["sources"],datetime.now(timezone.utc))["pass"],"Candidate aged out before commit")
     source=site/"titan";_,files=verify(source,r)
+    preflight(files) # reject before creating or uploading any release asset
     p=work/z
     with zipfile.ZipFile(p,"x",compression=zipfile.ZIP_STORED,allowZip64=True) as f:
         for name,v in sorted(files.items()):
@@ -128,3 +139,4 @@ def main():
     elif cmd=="retire":retire()
     else:raise ValueError("Unknown command")
 if __name__=="__main__":main()
+

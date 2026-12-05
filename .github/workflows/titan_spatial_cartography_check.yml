@@ -1,10 +1,16 @@
 name: TITAN spatial cartography checks
 on:
   pull_request:
-    paths: ['titan-engine/**', '.github/workflows/titan_spatial_cartography_check.yml']
+    paths: ['titan-engine/**', 'scripts/titan_image_release.py', 'scripts/test_titan_image_inventory.py', '.github/workflows/titan_spatial_cartography_check.yml']
   workflow_dispatch:
+    inputs:
+      reference_run:
+        description: 'Optional verified rolling run for a real-cycle image size benchmark'
+        required: false
+        type: string
 permissions:
   contents: read
+  actions: read
 jobs:
   cartography:
     runs-on: ubuntu-24.04
@@ -20,3 +26,44 @@ jobs:
       - run: python titan-engine/test_spatial_cartography.py
         env:
           TITAN_REAL_RENDER_TEST: '1'
+      - run: python scripts/test_titan_image_inventory.py
+  real-cycle-size:
+    # The failed publication is the reference for this specific PR. Future
+    # benchmarks can explicitly select another verified run via dispatch.
+    if: github.head_ref == 'codex/titan-spatial-size-budget' || (github.event_name == 'workflow_dispatch' && inputs.reference_run != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r titan-engine/panel-runtime-lock.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: titan-auto-validated-site
+          path: benchmark-reference
+          run-id: ${{ inputs.reference_run || '47479111419' }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: titan-rolling-baseline
+          path: benchmark-receipt
+          run-id: ${{ inputs.reference_run || '47479111419' }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: titan-full-cache-*
+          path: benchmark-cache
+          run-id: ${{ inputs.reference_run || '47479111419' }}
+          github-token: ${{ github.token }}
+      - run: python titan-engine/benchmark_spatial_size.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: titan-real-cycle-size-benchmark
+          path: spatial-size-benchmark/
+          if-no-files-found: ignore
+          retention-days: 7
