@@ -1,0 +1,133 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { chromium } = require('playwright');
+
+const base = 'http://127.0.0.1:8765';
+const H = 3600000;
+const now = Date.parse('2026-12-03T10:35:00Z');
+const iso = t => new Date(t).toISOString();
+const stamp = t => iso(t).slice(0,19) + 'Z';
+const hour = Math.floor(now/H)*H;
+const themes = ['dark', 'light'];
+const point = {
+  metadata: {
+    preview_manifest: {contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+H),models:{GFS_GLOBAL:{}}},
+    latest_data_pull_utc:iso(now-60000)
+  },
+  data:Array.from({length:24},(_,i)=>({
+    Datetime:iso(hour+i*H+8*H).slice(0,19).replace('T',' '),
+    Temperature:26+i*.1,Dewpoint:25,Wind:5,Gust:8,Rain:[0,0.2,1.2,0.1][i%4],
+    Pressure:1011,'Wind Dir.':90,'Low Clouds':40,'Mid Clouds':30,'High Clouds':20,Model_Count:1
+  }))
+};
+const awos = (at,dir,speed,temp=28,rain=0)=>({
+  schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',
+  observed_at_utc:stamp(at),retrieved_at_utc:stamp(at+1000),
+  wind_average_minutes:2,wind_reference:'true',units_confirmed:true,
+  wind_speed_kt:speed,wind_direction_deg:dir,temperature_c:temp,dewpoint_c:24,
+  altimeter_setting_hpa:1011,rain_current_hour_mm:rain,relative_humidity_pct:80
+});
+const report = {...awos(now-2*60000,120,7),metar_text:'METAR WAWP 031025Z 12007KT CAVOK 28/24 Q1010=',metar_date_utc:'2026-12-03'};
+const historyRows = Array.from({length:35},(_,i)=>awos(now-(34-i)*10*60000-2*60000,100+i%8*5,3+i%5,27+Math.sin(i/6)*1.3, i>20&&i<26?0.5:0));
+const syntheticImage = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><rect width="900" height="560" fill="#cbd5e1"/><text x="450" y="280" text-anchor="middle" font-size="28">Layout fixture — satellite image placeholder</text></svg>';
+const out = 'titan-flight-desk-review';
+fs.mkdirSync(out,{recursive:true});
+
+async function render(browser, theme, width, height) {
+  const page = await browser.newPage({viewport:{width,height},colorScheme:'dark'});
+  await page.clock.setFixedTime(now);
+  await page.route('**/*', async route=>{
+    const url = new URL(route.request().url());
+    if(url.origin===base){
+      if(url.pathname.endsWith('/taf_guidance.json'))return route.fulfill({json:point});
+      if(url.pathname.startsWith('/data/'))return route.fulfill({status:404,body:'Unavailable fixture'});
+      return route.continue();
+    }
+    if(url.href==='https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js')
+      return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
+    if(url.pathname==='/awos')return route.fulfill({json:report,headers:{'Access-Control-Allow-Origin':'*'}});
+    if(url.pathname==='/awos-history')return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{
+      schema:'titan-awos-history-v1',station:'WAWP',source:'AWOSnet',retention_hours:24,
+      window_hours:Number(url.searchParams.get('hours')),generated_at_utc:stamp(now),
+      wind_reference:'unverified_source_bearing',rows:historyRows,reports:[]
+    }});
+    if(url.pathname==='/IMAGE/HIMA/H08_EH_Indonesia.png')return route.fulfill({contentType:'image/svg+xml',body:syntheticImage});
+    return route.abort();
+  });
+  await page.goto(base+'/?hours=24&tz=WITA',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>document.getElementById('pull-status').textContent==='Current'&&document.getElementById('brief-qnh').textContent==='1010 hPa'&&document.querySelectorAll('#brief-history-tracks .awos-history-track').length===3);
+  await page.waitForFunction(()=>document.getElementById('brief-compare-model-rain-1').textContent==='1.2 mm');
+  assert.equal(await page.locator('#brief-compare-rain').textContent(),'0.0 mm');
+  assert.equal(await page.locator('#design-review').count(),0);
+  if(theme==='light')await page.locator('#theme-toggle').click();
+  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('light-mode')),theme==='light');
+  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'),theme==='light'?'Switch to dark mode':'Switch to light mode');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--col-base').trim()),theme==='light'?'#f3f3ef':'#101d20');
+  const contrast=await page.evaluate(()=>{
+    const css=getComputedStyle(document.documentElement);
+    const luminance=hex=>{
+      const values=hex.trim().slice(1).match(/../g).map(x=>parseInt(x,16)/255);
+      return values.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+    };
+    return ['--text-primary','--text-secondary','--text-muted','--cyan','--amber','--crimson','--green'].map(key=>{
+      const a=luminance(css.getPropertyValue(key)), b=luminance(css.getPropertyValue('--col-surface-3'));
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+  });
+  assert(contrast.every(value=>value>=4.5),JSON.stringify(contrast));
+  const screen = await page.evaluate(()=>{
+    const box = id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
+    return {rain:box('brief-rain'),wind:box('brief-wind'),sensor:box('brief-awos-time'),
+      model:box('brief-compare-model-rain-2'),satellite:box('brief-review-ir'),overflow:document.documentElement.scrollWidth>innerWidth+1};
+  });
+  assert(!screen.overflow,JSON.stringify(screen));
+  if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height,JSON.stringify(screen));
+  if(width===1366){
+    const utility=await page.locator('[data-tab="tab-health"]').boundingBox();
+    const nav=await page.locator('.nav-links').boundingBox();
+    assert(utility.y>=nav.y&&utility.y+utility.height<=nav.y+nav.height,JSON.stringify({utility,nav}));
+  }
+  assert.match(await page.locator('#preview-safety-banner').textContent(),/CURRENT POINT PREVIEW/);
+  const key=theme+'-'+width;
+  console.log('TITAN_FLIGHT_DESK',key,JSON.stringify(screen),JSON.stringify(contrast));
+  await page.screenshot({path:out+'/'+key+'.png',animations:'disabled'});
+  {
+    await page.locator('#brief-review-ir').click();
+    await page.locator('#remote-media img').waitFor({state:'visible'});
+    assert.match(await page.locator('#remote-status').textContent(),/printed time UNVERIFIED/);
+    if(width===390) {
+      const status=await page.locator('#remote-status').boundingBox();
+      assert(status.y>=0&&status.y+status.height<=height,JSON.stringify(status));
+    }
+    const choose=id=>width===390?page.locator('#mobile-section-select').selectOption(id):page.locator('.nav-links [data-tab="'+id+'"]').click();
+    await choose('tab-observations');
+    await page.waitForFunction(()=>document.querySelectorAll('#awos-history-tracks .awos-history-track').length===6);
+    if(width===390){
+      await page.locator('#awos-track-select').selectOption('1');
+      assert.match(await page.locator('#awos-history-tracks .awos-history-track:visible h4').textContent(),/Wind speed/);
+    }
+    await page.screenshot({path:out+'/'+key+'-station.png',animations:'disabled'});
+    for(const id of ['tab-meteogram','tab-spatial','tab-climatology','tab-health']){
+      await choose(id);
+      assert(await page.locator('#'+id).isVisible(),id);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+' overflow');
+      await page.screenshot({path:out+'/'+key+'-'+id+'.png',animations:'disabled'});
+    }
+    await choose('tab-intel');
+    assert.equal(await page.locator('#brief-compare-model-rain-1').textContent(),'1.2 mm');
+    if(theme==='light'){
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.documentElement.classList.contains('light-mode')&&document.getElementById('theme-toggle').textContent==='Dark');
+      assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'),'Switch to dark mode');
+    }
+  }
+  await page.close();
+}
+
+(async()=>{
+  const browser=await chromium.launch();
+  try{for(const theme of themes)for(const [w,h] of [[1366,768],[390,844]])await render(browser,theme,w,h);}
+  finally{await browser.close();}
+  console.log('TITAN_FLIGHT_DESK_PASS');
+})().catch(e=>{console.error(e);process.exit(1);});

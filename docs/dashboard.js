@@ -670,13 +670,20 @@ document.addEventListener('DOMContentLoaded', () => {
     // Theme toggle logic
     const themeBtn = document.getElementById('theme-toggle');
     if (themeBtn) {
+        const updateThemeLabel = () => {
+            const isLight = document.documentElement.classList.contains('light-mode');
+            themeBtn.textContent = isLight ? 'Dark' : 'Light';
+            themeBtn.setAttribute('aria-label', isLight ? 'Switch to dark mode' : 'Switch to light mode');
+        };
         if (localStorage.getItem('theme') === 'light') {
             document.documentElement.classList.add('light-mode');
         }
+        updateThemeLabel();
         themeBtn.addEventListener('click', () => {
             document.documentElement.classList.toggle('light-mode');
             const isLight = document.documentElement.classList.contains('light-mode');
             localStorage.setItem('theme', isLight ? 'light' : 'dark');
+            updateThemeLabel();
             syncSpatialTheme();
         });
     }
@@ -1561,4 +1568,5 @@ function setupIndividualModels(modelsData, timeLabels) {
 document.addEventListener('DOMContentLoaded', () => {
     try { localStorage.removeItem('gh_wawp_pat'); } catch (_) {}
 });
+
 
