@@ -74,6 +74,11 @@ async function render(browser, design, width, height) {
   });
   assert(!screen.overflow,JSON.stringify(screen));
   if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height,JSON.stringify(screen));
+  if(width===1366&&design!=='baseline'){
+    const utility=await page.locator('[data-tab="tab-health"]').boundingBox();
+    const nav=await page.locator('.nav-links').boundingBox();
+    assert(utility.y>=nav.y&&utility.y+utility.height<=nav.y+nav.height,JSON.stringify({utility,nav}));
+  }
   assert.match(await page.locator('#preview-safety-banner').textContent(),/CURRENT POINT PREVIEW/);
   const key=design+'-'+width;
   console.log('TITAN_DESIGN_CONCEPT',key,JSON.stringify(screen));
