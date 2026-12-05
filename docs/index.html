@@ -356,9 +356,9 @@
 <section id="tab-spatial" class="tab-pane" aria-labelledby="spatial-heading">
             <div class="spatial-toolbar">
                 <div class="spatial-title"><h2 id="spatial-heading">Spatial Forecast</h2><span>Kolaka · Sulawesi · Regional</span></div>
-                <button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><a id="spatial-fullscreen" href="./titan/" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a>
+                <button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a>
             </div>
-            <iframe id="spatial-viewer" data-src="./titan/?embedded=1" title="TITAN spatial forecast maps" class="spatial-viewer"></iframe>
+            <iframe id="spatial-viewer" data-src="./titan/?embedded=1&amp;ui=spatial-desk-v4" title="TITAN spatial forecast maps" class="spatial-viewer"></iframe>
         </section>
         <section id="tab-regional" class="tab-pane">
             <div class="header-bar">
@@ -858,7 +858,7 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p12-flight-desk"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p13-spatial-desk"></script>
 </body>
 </html>
 

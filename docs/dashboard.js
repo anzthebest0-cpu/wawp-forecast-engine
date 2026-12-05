@@ -696,7 +696,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(typeof hash!=='string'||hash.length>2048||!hash.startsWith('#'))return;
         spatialSelectionHash=hash;
         const link=document.getElementById('spatial-fullscreen');
-        if(link){const url=new URL('./titan/',location.href);url.hash=hash;link.href=url.href;}
+        if(link){const url=new URL(link.getAttribute('href'),location.href);url.hash=hash;link.href=url.href;}
     });
     document.querySelectorAll('.nav-links li[data-tab]').forEach(li => {
         li.setAttribute('role','button'); li.tabIndex = 0;
