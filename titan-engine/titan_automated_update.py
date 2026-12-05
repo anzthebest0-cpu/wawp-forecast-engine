@@ -130,14 +130,17 @@ def read_dynamic():
 def previous_entries():
     c=load(OLD_SITE/"catalog.json");need(c["report"]["passed"] and c["report"]["native_leads"]==81 and c["report"]["panels"]==(BASELINE["panels"] if BASELINE else 3567),"Invalid previous catalogue")
     if BASELINE:need(sha(OLD_SITE/"catalog.json")==BASELINE["catalog_sha256"],"Baseline catalogue differs")
-    need(c["report"]["renderer"]==full.renderer_identity(),"Renderer changed; cannot reuse prior panels")
+    # A style revision must regenerate panels, not reject their verified baseline.
+    # The renderer digest is already part of every content-addressed panel key.
+    previous_renderer=c["report"]["renderer"]
+    if previous_renderer!=full.renderer_identity():print("Renderer revision changed; prior panels retained for verification only",flush=True)
     for m in MODELS:
         need(c["report"]["sources"][m]["cycle"]==full.CYCLES[m],"Previous source cycle mismatch")
     entries={}
     for group in c["comparisons"]:
         for e in group["panels"]:
             i={k:e[k] for k in ("renderer","product","domain","valid_utc","window_utc","model","init_utc","lead","numeric_sha256","qc")}
-            need(e["id"]==full.key(i) and e["id"] not in entries and e["path"]=="panels/"+e["id"]+".webp","Previous panel identity mismatch")
+            need(e["renderer"]==previous_renderer and e["id"]==full.key(i) and e["id"] not in entries and e["path"]=="panels/"+e["id"]+".webp","Previous panel identity mismatch")
             entries[e["id"]]=e
     need(len(entries)==(BASELINE["panels"] if BASELINE else 3567) and {x.name for x in (OLD_SITE/"panels").glob("*.webp")}=={i+".webp" for i in entries},"Previous image inventory differs")
     return entries
@@ -282,3 +285,4 @@ if __name__=="__main__":
     elif cmd=="assemble":assemble()
     elif cmd=="publish":publish_local()
     else:group_render(cmd)
+

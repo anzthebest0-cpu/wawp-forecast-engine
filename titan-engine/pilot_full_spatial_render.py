@@ -5,7 +5,7 @@ from datetime import datetime,timedelta
 from collections import defaultdict
 import numpy as np
 from PIL import Image,ImageChops
-from spatial_v3_style import DOMAINS,figure,base,finish,raster,save
+from spatial_v3_style import DOMAINS,figure,base,finish,raster,save,product_palette,patheffects
 from pilot_instability_moisture import PRODUCTS as DYN
 from pilot_vertical_profiles import PRODUCTS as VERT
 MODELS=("gfs","ifs-025","ifs-010","aifs-025","icon")
@@ -40,22 +40,30 @@ def render(out,p,valid,window,panels,domain):
     title,unit,levels,cmap=SPECS[p]
     if window and p=="rain":title+=f" ({(datetime.fromisoformat(window[1])-datetime.fromisoformat(window[0])).total_seconds()/3600:g} h)"
     t=datetime.fromisoformat(valid)
-    fig,axes,norm=figure(len(panels),title,domain,0,t,"NOAA/NCEP, ECMWF, DWD | model-specific initialization shown",unit,levels,cmap)
-    fig.suptitle(title+"\n"+domain.capitalize()+f" | Valid {t:%d %b %Y %HZ}",fontsize=14,weight="semibold",y=.98)
+    cmap,extend,_=product_palette(p,levels,cmap)
+    fig,axes,norm=figure(len(panels),title,domain,0,t,"NOAA/NCEP, ECMWF, DWD | model-specific initialization shown",unit,levels,cmap,extend=extend,product=p)
+    if len(panels)>1:fig.suptitle(title+"\n"+domain.capitalize()+f" | Valid {t:%d %b %Y %HZ}",fontsize=14,weight="semibold",y=.98)
     for ax,(model,init,e,path) in zip(axes,panels):
         with np.load(path,allow_pickle=False) as f:
             a=f[p];x=np.linspace(110,132,a.shape[1]);y=np.linspace(-10,5,a.shape[0]);m=base(ax,domain)
             label=LABELS[model]+f" · Init {datetime.fromisoformat(init):%d %HZ} · H+{e['lead']}"
             if model=="aifs-025" and p.startswith("rh"):label+=" · derived RH"
             if model=="icon":label+=" · native-centre display remap"
-            ax.set_title(label,fontsize=9);raster(ax,x,y,a,norm,cmap)
+            ax.set_title(label,fontsize=10);raster(ax,x,y,a,norm,cmap)
             if p.startswith("wind"):
                 pressure=p[4:];u,v=f["u"+pressure],f["v"+pressure];b=DOMAINS[domain];dx=e["dx"]
                 sx=(x>=b[0]-dx)&(x<=b[1]+dx);sy=(y>=b[2]-dx)&(y<=b[3]+dx)
-                ax.streamplot(x[sx],y[sy],np.ma.masked_invalid(u[np.ix_(sy,sx)]),np.ma.masked_invalid(v[np.ix_(sy,sx)]),density=.9,color="#253440",linewidth=.65,arrowsize=.7)
-            if p in ("mslp","z500"):
-                step=1 if p=="mslp" else 10;lev=np.arange(np.ceil(np.nanmin(a)/step)*step,np.floor(np.nanmax(a)/step)*step+1,step)
-                if len(lev):ax.clabel(ax.contour(x,y,a,levels=lev,colors="#253440",linewidths=.5),fmt="%.0f",fontsize=7)
+                count=len(ax.patches)
+                streams=ax.streamplot(x[sx],y[sy],np.ma.masked_invalid(u[np.ix_(sy,sx)]),np.ma.masked_invalid(v[np.ix_(sy,sx)]),density=.9,color="#253440",linewidth=.85,arrowsize=.85)
+                halo=[patheffects.Stroke(linewidth=1.8,foreground="white"),patheffects.Normal()]
+                streams.lines.set_path_effects(halo)
+                for arrow in list(ax.patches)[count:]:arrow.set_path_effects(halo)
+            if p in ("mslp","PMSL","z500") and np.isfinite(a).any():
+                step=1 if p in ("mslp","PMSL") else 10;lev=np.arange(np.ceil(np.nanmin(a)/step)*step,np.floor(np.nanmax(a)/step)*step+1,step)
+                if len(lev):
+                    cs=ax.contour(x,y,a,levels=lev,colors="#253440",linewidths=.7)
+                    cs.set_path_effects([patheffects.Stroke(linewidth=1.6,foreground="white"),patheffects.Normal()])
+                    for label in ax.clabel(cs,fmt="%.0f",fontsize=9):label.set_path_effects([patheffects.Stroke(linewidth=2,foreground="white"),patheffects.Normal()])
             finish(ax,m,domain)
     suffix=("_"+datetime.fromisoformat(window[0]).strftime("%Y%m%dT%H%MZ")) if window else ""
     name=f"{p}_{domain}_{t:%Y%m%dT%H%MZ}{suffix}"
@@ -78,3 +86,4 @@ def main():
     print("FULL_RENDER",json.dumps({"group":group,"products":sorted({e["product"] for e in entries}),"charts":len(entries),"bytes":sum(e["bytes"] for e in entries)}),flush=True)
     if not entries:raise SystemExit("Empty group")
 if __name__=="__main__":main()
+
