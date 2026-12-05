@@ -1,0 +1,22 @@
+name: TITAN spatial cartography checks
+on:
+  pull_request:
+    paths: ['titan-engine/**', '.github/workflows/titan_spatial_cartography_check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cartography:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r titan-engine/panel-runtime-lock.txt
+      - run: python titan-engine/test_spatial_cartography.py
+        env:
+          TITAN_REAL_RENDER_TEST: '1'
