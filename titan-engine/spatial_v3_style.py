@@ -104,6 +104,6 @@ def finish(ax,m,domain):
     ax.set_xlim(b[:2]);ax.set_ylim(b[2:]);ax.set_aspect("equal",adjustable="box")
 def raster(ax,x,y,a,norm,cmap):
     return ax.pcolormesh(x,y,np.ma.masked_invalid(a),shading="nearest",cmap=cmap,norm=norm,rasterized=True)
-def save(fig,path):
-    fig.savefig(path,dpi=135,facecolor="white");plt.close(fig)
+def save(fig,path,dpi=135):
+    fig.savefig(path,dpi=dpi,facecolor="white");plt.close(fig)
 

@@ -64,7 +64,7 @@ class Cartography(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("TITAN_REAL_RENDER_TEST")=="1","requires pinned production runtime")
     def test_real_renderer(self):
-        from pilot_full_spatial_render import render,SPECS
+        from pilot_full_spatial_render import render,SPECS,SPATIAL_DPI
         for product,(_,_,levels,default) in SPECS.items():
             cm,_,_=product_palette(product,levels,default)
             self.assertEqual(cm.N,len(levels)-1)
@@ -78,7 +78,9 @@ class Cartography(unittest.TestCase):
                 model="icon" if p=="PMSL" else "gfs"
                 r=render(d,p,t,(init,t) if p=="rain" else (),[(model,init,{"lead":6,"dx":.25,"sha256":"synthetic"},f)],"kolaka")
                 with Image.open(d/r["file"]) as im:
-                    self.assertEqual(im.format,"WEBP");self.assertGreater(im.width,750);self.assertGreater(im.height,950)
+                    self.assertEqual(im.format,"WEBP")
+                    self.assertEqual(im.size,(int(5.9*SPATIAL_DPI),int(7.55*SPATIAL_DPI)))
+                    self.assertGreaterEqual(im.width,640);self.assertGreaterEqual(im.height,825)
                 self.assertGreater(r["bytes"],1000)
 
 if __name__=="__main__":unittest.main()

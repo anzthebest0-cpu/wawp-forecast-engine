@@ -9,6 +9,9 @@ from spatial_v3_style import DOMAINS,figure,base,finish,raster,save,product_pale
 from pilot_instability_moisture import PRODUCTS as DYN
 from pilot_vertical_profiles import PRODUCTS as VERT
 MODELS=("gfs","ifs-025","ifs-010","aifs-025","icon")
+# Keep the cartographic geometry and discrete physical bins unchanged. Render
+# at a smaller native raster size rather than resampling or lossy compression.
+SPATIAL_DPI=110
 LABELS=dict(zip(MODELS,("GFS 0.25°","IFS 0.25°","IFS 0.1°","AIFS 0.25°","ICON Global")))
 GROUPS={"pwv":("pwv","refc"),"circulation":("wind925","wind850","rh850","rh700","mslp"),"dynamics":tuple(DYN),"vertical":tuple(VERT),"rain":("rain","gust_1h","gust_instant"),"icon":("TQV","PMSL","CAPE_ML")}
 WIND=[0,2,4,6,8,10,12,16,20,25,35];RH=list(range(0,111,10));MSLP=list(range(990,1021,2));PWV=[10,20,30,35,40,45,50,55,60,65,70,80];CAPE=[0,100,250,500,1000,1500,2000,3000,4000,6000];GUST=[0,5,10,15,20,25,30,40,50,60]
@@ -36,7 +39,7 @@ def load_catalog():
                     if p in ("rain","gust_1h","gust_instant") and (len(window)!=2 or window[1]!=e["valid_utc"]):raise ValueError("Window mismatch")
                     catalog[(p,e["valid_utc"],window)].append((model,m["cycle"],e,path))
     return catalog,sources
-def render(out,p,valid,window,panels,domain):
+def render(out,p,valid,window,panels,domain,*,dpi=SPATIAL_DPI):
     title,unit,levels,cmap=SPECS[p]
     if window and p=="rain":title+=f" ({(datetime.fromisoformat(window[1])-datetime.fromisoformat(window[0])).total_seconds()/3600:g} h)"
     t=datetime.fromisoformat(valid)
@@ -67,7 +70,7 @@ def render(out,p,valid,window,panels,domain):
             finish(ax,m,domain)
     suffix=("_"+datetime.fromisoformat(window[0]).strftime("%Y%m%dT%H%MZ")) if window else ""
     name=f"{p}_{domain}_{t:%Y%m%dT%H%MZ}{suffix}"
-    png=out/(name+".png");webp=out/(name+".webp");save(fig,png)
+    png=out/(name+".png");webp=out/(name+".webp");save(fig,png,dpi=dpi)
     with Image.open(png) as im:
         rgba=im.convert("RGBA")
         if rgba.getchannel("A").getextrema()!=(255,255):raise ValueError("Unexpected alpha")
