@@ -23,7 +23,9 @@ const raster='<svg xmlns="http://www.w3.org/2000/svg" width="649" height="830"><
   console.log("TITAN_MAP_FIT_FIXTURE",width,height,JSON.stringify(fit));
   await p.screenshot({path:"titan-review-screenshots/map-fit-"+width+"x"+height+".png"});
   assert(fit.top>=0&&fit.bottom<=height+2&&fit.height>=159&&Math.abs(fit.ratio-fit.native)<.03,JSON.stringify({width,...fit}));
-  if(width>=1126&&height>=604)assert(fit.height>=height-190,JSON.stringify({width,...fit}));
+  // The default canvas fills available height, up to the native image's
+  // resolution; deliberate enlargement is reserved for the inspector.
+  if(width>=1126&&height>=604)assert(fit.height>=Math.min(height-190,830)-1,JSON.stringify({width,...fit}));
   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const first=await p.locator("#valid").inputValue();await p.locator("#map-next").click();assert.notEqual(await p.locator("#valid").inputValue(),first);
   await p.locator("#map-prev").click();assert.equal(await p.locator("#valid").inputValue(),first);
