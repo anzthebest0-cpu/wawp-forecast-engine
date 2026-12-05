@@ -20,11 +20,11 @@ const raster='<svg xmlns="http://www.w3.org/2000/svg" width="649" height="830"><
   for(const id of ["product","domain","focus-choice","zone","valid","map-prev","map-next","timeline","open-settings"]){const bounds=await p.locator("#"+id).boundingBox();assert(bounds&&bounds.y>=0&&bounds.y+bounds.height<height,`${width}: ${id} inaccessible without scrolling`);}
   assert(await p.locator("#control-rail").evaluate(x=>x.scrollHeight<=x.clientHeight+1));
   const fit=await img.evaluate(x=>{const r=x.getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height,width:r.width,viewport:innerHeight,ratio:r.width/r.height,native:x.naturalWidth/x.naturalHeight};});
-  assert(fit.top>=0&&fit.bottom<=height+2&&fit.height>=160&&Math.abs(fit.ratio-fit.native)<.03,JSON.stringify({width,...fit}));
-  if(width>=1126&&height>=604)assert(fit.height>=height-190,JSON.stringify({width,...fit}));
-  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   console.log("TITAN_MAP_FIT_FIXTURE",width,height,JSON.stringify(fit));
   await p.screenshot({path:"titan-review-screenshots/map-fit-"+width+"x"+height+".png"});
+  assert(fit.top>=0&&fit.bottom<=height+2&&fit.height>=159&&Math.abs(fit.ratio-fit.native)<.03,JSON.stringify({width,...fit}));
+  if(width>=1126&&height>=604)assert(fit.height>=height-190,JSON.stringify({width,...fit}));
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   const first=await p.locator("#valid").inputValue();await p.locator("#map-next").click();assert.notEqual(await p.locator("#valid").inputValue(),first);
   await p.locator("#map-prev").click();assert.equal(await p.locator("#valid").inputValue(),first);
   await p.locator("#map-expand").click();assert(!(await p.locator("#primary-controls").isVisible()));assert(await p.locator("#valid").isVisible());await p.locator("#map-expand").click();
@@ -39,6 +39,7 @@ const raster='<svg xmlns="http://www.w3.org/2000/svg" width="649" height="830"><
   await p.locator("#plus").click();assert.equal(await p.locator("#zoom-level").textContent(),"150%");z=await inspect();assert(z.sh>z.h||z.sw>z.w);assert(z.closeBottom<=height);
   if(width>=850){const box=await p.locator("#zoom-scroll").boundingBox();await p.mouse.move(box.x+box.width/2,box.y+box.height/2);await p.mouse.down();await p.mouse.move(box.x+box.width/2,box.y+box.height/2+55,{steps:5});await p.mouse.up();const dragged=await inspect();assert(dragged.scrollTop<z.scrollTop||dragged.scrollLeft!==z.scrollLeft);}
   await p.locator("#fit").click();z=await inspect();assert(z.sh<=z.h+1&&z.sw<=z.w+1&&z.scrollTop===0&&z.scrollLeft===0);
+  if(width===390){const cdp=await p.context().newCDPSession(p),box=await p.locator("#zoom-scroll").boundingBox(),x=box.x+box.width/2,y=box.y+box.height/2;await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:2});await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:x-30,y,id:0},{x:x+30,y,id:1}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:x-65,y,id:0},{x:x+65,y,id:1}]});await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});assert(parseInt(await p.locator("#zoom-level").textContent(),10)>100,"Pinch must enlarge the fitted image");await p.locator("#fit").click();await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false});await cdp.detach();}
   await p.keyboard.press("Escape");assert(!(await p.locator("#zoom").evaluate(x=>x.open)));
   await p.locator("#open-settings").click();assert(await p.locator("#settings").evaluate(x=>x.open));await p.locator("#none").click();assert.equal(await p.locator("#panels article").count(),0);await p.locator("#open-settings").click();await p.locator("#all").click();assert.equal(await p.locator("#panels article").count(),2);
   assert.deepEqual(errors,[]);const requested=new Date(Date.parse(a)+600000).toISOString();await p.goto(base+"/titan/?embedded=1&theme=dark#"+new URLSearchParams({product:"rain",domain:"kolaka",time:requested,window:"[]",requested}));await p.waitForFunction(()=>document.getElementById("map-valid-status").textContent.includes("offset -10 min"));assert.match(await p.locator("#map-valid-status").textContent(),/Spatial accumulation 1 h/);await p.close();

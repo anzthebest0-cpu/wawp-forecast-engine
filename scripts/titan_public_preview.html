@@ -183,8 +183,8 @@ html.map-first .primary-controls{display:none;}
 }
 @media(max-width:480px){
  .primary-controls{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,.7fr);}
- .primary-controls label{font-size:11px;}
- .primary-controls select{min-height:36px;padding:4px;}
+ .primary-controls label{font-size:0;line-height:0;}
+ .primary-controls select{min-height:36px;padding:4px;margin:0;line-height:1.2;}
  .view-switch button{min-height:36px;font-size:10px;padding:3px;}
  .time-tools .timeline{order:2;flex:1 1 100px;}
  .time-tools .desk-actions{order:2;flex:0 0 auto;}
@@ -192,11 +192,12 @@ html.map-first .primary-controls{display:none;}
  .time-tools .desk-actions button{min-height:36px;}
  .map-toolbar #map-window{font-size:11px;}
  .map-toolbar #map-valid-status{font-size:10px;}
+ .notice{font-size:10px;line-height:1.25;}
  .zoom-buttons button{min-height:44px;min-width:44px;}
 }
 </style></head><body>
 <header><a id="dashboard-return" href="../#tab-spatial" target="_top">← WAWP dashboard</a><h1>TITAN · Spatial research</h1><p>Validated research snapshot · <span id="cycle-range">Loading model cycles</span></p></header>
-<main><p class="notice"><strong>Research snapshot — not live guidance.</strong> Not for operational decisions, warnings or TAF. <span id="freshness-status">Checking model ages…</span> RH experimental masks marked on affected panels.</p>
+<main><p class="notice"><strong>Research snapshot — not live guidance.</strong> Not for operational decisions, warnings or TAF. <span id="freshness-status">Checking model ages…</span></p>
 <div class="workspace"><aside class="control-rail" aria-label="Spatial forecast controls" id="control-rail">
 <div class="primary-controls" id="primary-controls"><label class="product-field">Product<select id="product"></select></label><label class="domain-field">Domain<select id="domain"></select></label>
 <div class="view-switch" role="group" aria-label="Model comparison"><button id="focus" aria-pressed="true" title="Single model">Single</button><button id="dual" aria-pressed="false" title="Two models">Two</button><button id="compare" aria-pressed="false" title="Compare all selected">All</button></div>
@@ -244,6 +245,7 @@ function fmt(t){return new Intl.DateTimeFormat("en-GB",{timeZone:Z.value==="WITA
 function short(t){return new Intl.DateTimeFormat("en-GB",{timeZone:Z.value==="WITA"?"Asia/Makassar":"UTC",day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(t))}
 function duration(g){return g.window_utc.length===2?(Date.parse(g.window_utc[1])-Date.parse(g.window_utc[0]))/3600000:null}
 function times(g){const d=duration(g);return fmt(g.valid_utc)+(d>0?" | "+fmt(g.window_utc[0])+" → "+fmt(g.window_utc[1])+" ("+d+" h)":"")}
+function displayWindow(g){const d=duration(g);return d>0?fmt(g.window_utc[0])+" → "+fmt(g.window_utc[1])+" ("+d+" h)":"Valid "+fmt(g.valid_utc)}
 function key(g){return g?JSON.stringify([Date.parse(g.valid_utc),g.window_utc.map(Date.parse)]):""}
 function compact(g){const d=duration(g);return short(g.valid_utc)+(d>0?" · "+d+"h from "+short(g.window_utc[0]):"")+" · "+g.panels.length+" models"}
 function productNote(){let p=P.value;return p==="rain"?"Accumulated precipitation in the exact displayed interval; different windows stay separate.":p==="gust_1h"?"Maximum gust over the native one-hour interval.":p==="gust_instant"?"Instantaneous native gust; not an hourly maximum.":p==="refc"?"Model-simulated reflectivity, not observed radar.":p==="shear"?"850–200 hPa wind-vector shear; not aviation low-level wind shear.":p==="freeze"?"Approximate freezing level in geopotential height above mean sea level.":p.startsWith("rh")?"Native or explicitly derived RH; experimental masks are flagged.":/cape|cin/i.test(p)?"Model-specific instability diagnostic; compare definitions before magnitude.":p.startsWith("mfc")?"Native-grid moisture flux convergence; below-ground pressure levels masked.":"Native valid times and model-specific source availability."}
@@ -291,7 +293,7 @@ function show(){
  for(const p of visible){const a=document.createElement("article"),heading=document.createElement("div"),h=document.createElement("h2"),info=document.createElement("p"),b=document.createElement("button"),img=document.createElement("img");h.textContent=labels[p.model];info.textContent="Init "+fmt(p.init_utc)+" · H+"+p.lead;info.className="map-model-meta";heading.className="map-card-heading";heading.append(h,info);a.append(heading);if(p.qc.length){const q=document.createElement("p");q.className="qc";q.textContent="Experimental QC: "+p.qc.reduce((n,v)=>n+v.above_ground_masked,0)+" regional native cell(s) masked; may lie outside this domain.";a.append(q)}b.className="map";b.setAttribute("aria-label","Enlarge "+labels[p.model]+" "+C.products[g.product].title);img.src=p.path;img.alt=labels[p.model]+" "+C.products[g.product].title+" "+times(g);img.width=p.dimensions[0];img.height=p.dimensions[1];img.loading=G.childElementCount===0?"eager":"lazy";img.decoding="async";img.onerror=()=>{img.hidden=true;const msg=document.createElement("p");msg.textContent="Map image unavailable. Try reselecting this forecast time.";msg.setAttribute("role","status");b.append(msg);};b.append(img);b.onclick=()=>openInspector(p,g,img);a.append(b);G.append(a)}
  el("map-zoom").disabled=!G.querySelector(".map");
  if(!visible.length){const p=document.createElement("p");p.className="empty";p.textContent="No selected models for this exact forecast window. Select All available to compare.";G.append(p)}
- el("summary").textContent=times(g);el("map-window").textContent=times(g);updateValidStatus(g);el("map-prev").disabled=stepIndex(-1)<0;el("map-next").disabled=stepIndex(1)<0;el("model-count").textContent=visible.length+" displayed · "+present.size+" available · "+(modelIds.length-present.size)+" unavailable";T.max=String(options.length-1);T.value=V.value;T.setAttribute("aria-valuetext",compact(g));
+ el("summary").textContent=times(g);el("map-window").textContent=displayWindow(g);updateValidStatus(g);el("map-prev").disabled=stepIndex(-1)<0;el("map-next").disabled=stepIndex(1)<0;el("model-count").textContent=visible.length+" displayed · "+present.size+" available · "+(modelIds.length-present.size)+" unavailable";T.max=String(options.length-1);T.value=V.value;T.setAttribute("aria-valuetext",compact(g));
  freshness();sync();requestAnimationFrame(fitMaps)
 }
 const zoomArea=el("zoom-scroll"),zoomImage=el("zoom-img"),settings=el("settings");
