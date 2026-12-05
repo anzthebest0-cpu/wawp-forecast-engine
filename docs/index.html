@@ -24,6 +24,8 @@
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
     <link rel="stylesheet" href="style.css?v=p11-mobile">
+    <script src="design-lab.js?v=1"></script>
+    <link rel="stylesheet" href="design-lab.css?v=1">
 </head>
 <body>
 
@@ -63,6 +65,7 @@
             <option value="tab-climatology">Climatology &amp; Verification</option>
             <option value="tab-health">Research &amp; System Health</option>
         </select></label>
+        <label id="design-review" hidden>Design concept <select id="design-concept"><option value="console">Operations console</option><option value="desk">Flight desk</option><option value="board">Forecast board</option></select></label>
         <details class="collection-details" open><summary>Point collection details</summary><div class="last-update">
             <div>Point collection (UTC)</div>
             <div id="update-time" class="time-val">Loading...</div>
