@@ -1,6 +1,6 @@
-# TITAN design exploration — candidate system
+# TITAN — Flight Desk design system
 
-Status: experimental. The published TITAN interface is the reference until a direction is selected.
+Selected 5 December 2026. Flight Desk uses the side-by-side station and forecast layout in both themes, with Forecast Board's teal-accented dark palette for night shifts.
 
 ## Shared visual rules
 
@@ -9,16 +9,18 @@ Status: experimental. The published TITAN interface is the reference until a dir
 - Use visual grouping and separators to reduce repeated containers. Each task retains its current data source, units, valid/observation times, controls and error state.
 - Preserve phone layout and progressive disclosure. Show observations and three-hour guidance before secondary sources. Support both desktop and mobile navigation; prefer a 44 px mobile touch target.
 
-## Candidate directions
+## Themes and hierarchy
 
-| Concept | Visual identity | Desktop briefing layout |
+| Element | Light | Dark |
 | --- | --- | --- |
-| Operations console | Deep navy, square edges, restrained cyan, compact instrument readouts | Station and forecast stacked at left; source shortcuts in a right rail; recent trends below |
-| Flight desk | Light neutral document surface, fine separators, blue selection, airy data hierarchy | Station and forecast side-by-side, horizontal source strip, recent trends below |
-| Forecast board | Dark slate and teal, larger horizontal numerical readouts, section bands | Station across the top, prominent forecast and compact source rail below, recent trends |
+| Page | #f3f3ef | #101d20 |
+| Panel | #fdfdfa | #18282d |
+| Control | #e9edf0 | #2b4047 |
+| Text | #182a39 | #f1f8f7 |
+| Selection | #174979 | #83dccb |
 
-Each has a light/dark counterpart. The review switch is opt-in on the experimental branch. Existing production rules remain the baseline.
+Both modes use the same layout and retained theme preference. The station and three-hour outlook are side by side above a horizontal source strip on desktop. On a phone, the station precedes the outlook and imagery shortcut, then the source strip. Value cells use tabular, legible figures. The spatial viewer uses the same palette while retaining the original raster, colourbar and valid times.
 
 ## Review gate
 
-Compare first-screen visibility, tap access to Himawari IR, station chart switching, source/expiry state, horizontal overflow, reading contrast and desktop data density. Capture same-data screenshots for the baseline and three options. Select one direction before consolidating the main stylesheet, reviewing all workspaces and going through the existing gated publication pipeline.
+Check first-screen visibility, tap access to Himawari IR, station chart switching, source/expiry state, horizontal overflow, reading contrast, desktop data density and theme persistence. Run the existing browser regression and gated publication pipeline. Preserve operational data and source contracts.

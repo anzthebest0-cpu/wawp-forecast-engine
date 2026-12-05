@@ -10,7 +10,7 @@
     <title>TITAN A WAWP Aviation Guidance</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p8-ergonomics"></script>
@@ -23,9 +23,7 @@
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p11-mobile">
-    <script src="design-lab.js?v=1"></script>
-    <link rel="stylesheet" href="design-lab.css?v=1">
+    <link rel="stylesheet" href="style.css?v=p12-flight-desk">
 </head>
 <body>
 
@@ -34,19 +32,19 @@
             <h1 class="logo">TITAN</h1>
             <div style="display: flex; gap: 8px; align-items: center;">
                 <div class="version-badge">Workstation preview</div>
-                <button id="theme-toggle" style="background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border-glass); padding: 2px 8px; border-radius: 4px; cursor: pointer; font-size: 0.75em;">☀️/🌙</button>
+                <button id="theme-toggle" type="button" aria-label="Switch to light mode">Light</button>
             </div>
         </div>
         <ul class="nav-links" aria-label="Workstation sections">
- <li class="nav-group">OPERATIONS</li>
+ <li class="nav-group">Operations</li>
  <li class="active" data-tab="tab-intel">Briefing &amp; Triage</li>
  <li data-tab="tab-observations">Station Observations</li>
  <li data-tab="tab-nowcast">Nowcast &amp; Remote Sensing</li>
  <li data-tab="tab-meteogram">Airport Forecast Guidance</li>
  <li data-tab="tab-spatial">Spatial &amp; Atmospheric Analysis</li>
- <li class="nav-group">REFERENCE</li>
+ <li class="nav-group">Reference</li>
  <li data-tab="tab-climatology">Climatology &amp; Verification</li>
- <li class="nav-group">UTILITIES</li>
+ <li class="nav-group">Utilities</li>
  <li data-tab="tab-health">Research &amp; System Health</li>
  <li data-tab="tab-spread" class="legacy-route" hidden>Model Disagreement</li>
  <li data-tab="tab-matrix" class="legacy-route" hidden>Hourly Matrix</li>
@@ -65,7 +63,6 @@
             <option value="tab-climatology">Climatology &amp; Verification</option>
             <option value="tab-health">Research &amp; System Health</option>
         </select></label>
-        <label id="design-review" hidden>Design concept <select id="design-concept"><option value="console">Operations console</option><option value="desk">Flight desk</option><option value="board">Forecast board</option></select></label>
         <details class="collection-details" open><summary>Point collection details</summary><div class="last-update">
             <div>Point collection (UTC)</div>
             <div id="update-time" class="time-val">Loading...</div>
@@ -861,7 +858,7 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p9-nowcast-workspace"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p12-flight-desk"></script>
 </body>
 </html>
 

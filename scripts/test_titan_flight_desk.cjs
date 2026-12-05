@@ -9,14 +9,7 @@ const now = Date.parse('2026-12-03T10:35:00Z');
 const iso = t => new Date(t).toISOString();
 const stamp = t => iso(t).slice(0,19) + 'Z';
 const hour = Math.floor(now/H)*H;
-const choices = ['baseline', 'console', 'desk', 'board'];
-const titles = {baseline:'Current release',console:'Operations console',desk:'Flight desk',board:'Forecast board'};
-const descriptions = {
-  baseline:'Existing TITAN layout, for comparison.',
-  console:'Compact instrument readings, with a dedicated source rail.',
-  desk:'Light flight-desk surface with observation and forecast side by side.',
-  board:'Forecast-focused section bands and a larger three-hour rainfall readout.'
-};
+const themes = ['dark', 'light'];
 const point = {
   metadata: {
     preview_manifest: {contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+H),models:{GFS_GLOBAL:{}}},
@@ -38,10 +31,10 @@ const awos = (at,dir,speed,temp=28,rain=0)=>({
 const report = {...awos(now-2*60000,120,7),metar_text:'METAR WAWP 031025Z 12007KT CAVOK 28/24 Q1010=',metar_date_utc:'2026-12-03'};
 const historyRows = Array.from({length:35},(_,i)=>awos(now-(34-i)*10*60000-2*60000,100+i%8*5,3+i%5,27+Math.sin(i/6)*1.3, i>20&&i<26?0.5:0));
 const syntheticImage = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><rect width="900" height="560" fill="#cbd5e1"/><text x="450" y="280" text-anchor="middle" font-size="28">Layout fixture — satellite image placeholder</text></svg>';
-const out = 'titan-design-review';
+const out = 'titan-flight-desk-review';
 fs.mkdirSync(out,{recursive:true});
 
-async function render(browser, design, width, height) {
+async function render(browser, theme, width, height) {
   const page = await browser.newPage({viewport:{width,height},colorScheme:'dark'});
   await page.clock.setFixedTime(now);
   await page.route('**/*', async route=>{
@@ -62,11 +55,27 @@ async function render(browser, design, width, height) {
     if(url.pathname==='/IMAGE/HIMA/H08_EH_Indonesia.png')return route.fulfill({contentType:'image/svg+xml',body:syntheticImage});
     return route.abort();
   });
-  await page.goto(base+'/?hours=24&tz=WITA'+(design==='baseline'?'':'&design='+design),{waitUntil:'domcontentloaded'});
+  await page.goto(base+'/?hours=24&tz=WITA',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('pull-status').textContent==='Current'&&document.getElementById('brief-qnh').textContent==='1010 hPa'&&document.querySelectorAll('#brief-history-tracks .awos-history-track').length===3);
   await page.waitForFunction(()=>document.getElementById('brief-compare-model-rain-1').textContent==='1.2 mm');
   assert.equal(await page.locator('#brief-compare-rain').textContent(),'0.0 mm');
-  assert.equal(await page.locator('#design-review').isVisible(),design!=='baseline');
+  assert.equal(await page.locator('#design-review').count(),0);
+  if(theme==='light')await page.locator('#theme-toggle').click();
+  assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('light-mode')),theme==='light');
+  assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'),theme==='light'?'Switch to dark mode':'Switch to light mode');
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--col-base').trim()),theme==='light'?'#f3f3ef':'#101d20');
+  const contrast=await page.evaluate(()=>{
+    const css=getComputedStyle(document.documentElement);
+    const luminance=hex=>{
+      const values=hex.trim().slice(1).match(/../g).map(x=>parseInt(x,16)/255);
+      return values.map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((a,v,i)=>a+v*[.2126,.7152,.0722][i],0);
+    };
+    return ['--text-primary','--text-secondary','--text-muted','--cyan','--amber','--crimson','--green'].map(key=>{
+      const a=luminance(css.getPropertyValue(key)), b=luminance(css.getPropertyValue('--col-surface-3'));
+      return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+  });
+  assert(contrast.every(value=>value>=4.5),JSON.stringify(contrast));
   const screen = await page.evaluate(()=>{
     const box = id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
     return {rain:box('brief-rain'),wind:box('brief-wind'),sensor:box('brief-awos-time'),
@@ -74,16 +83,16 @@ async function render(browser, design, width, height) {
   });
   assert(!screen.overflow,JSON.stringify(screen));
   if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height,JSON.stringify(screen));
-  if(width===1366&&design!=='baseline'){
+  if(width===1366){
     const utility=await page.locator('[data-tab="tab-health"]').boundingBox();
     const nav=await page.locator('.nav-links').boundingBox();
     assert(utility.y>=nav.y&&utility.y+utility.height<=nav.y+nav.height,JSON.stringify({utility,nav}));
   }
   assert.match(await page.locator('#preview-safety-banner').textContent(),/CURRENT POINT PREVIEW/);
-  const key=design+'-'+width;
-  console.log('TITAN_DESIGN_CONCEPT',key,JSON.stringify(screen));
+  const key=theme+'-'+width;
+  console.log('TITAN_FLIGHT_DESK',key,JSON.stringify(screen),JSON.stringify(contrast));
   await page.screenshot({path:out+'/'+key+'.png',animations:'disabled'});
-  if(design!=='baseline'){
+  {
     await page.locator('#brief-review-ir').click();
     await page.locator('#remote-media img').waitFor({state:'visible'});
     assert.match(await page.locator('#remote-status').textContent(),/printed time UNVERIFIED/);
@@ -98,25 +107,27 @@ async function render(browser, design, width, height) {
       await page.locator('#awos-track-select').selectOption('1');
       assert.match(await page.locator('#awos-history-tracks .awos-history-track:visible h4').textContent(),/Wind speed/);
     }
+    await page.screenshot({path:out+'/'+key+'-station.png',animations:'disabled'});
+    for(const id of ['tab-meteogram','tab-spatial','tab-climatology','tab-health']){
+      await choose(id);
+      assert(await page.locator('#'+id).isVisible(),id);
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),id+' overflow');
+      await page.screenshot({path:out+'/'+key+'-'+id+'.png',animations:'disabled'});
+    }
     await choose('tab-intel');
-    const next=choices[choices.indexOf(design)===3?1:choices.indexOf(design)+1];
-    await page.locator('#design-concept').selectOption(next);
-    assert.equal(await page.locator('html').getAttribute('data-design'),next);
     assert.equal(await page.locator('#brief-compare-model-rain-1').textContent(),'1.2 mm');
+    if(theme==='light'){
+      await page.reload({waitUntil:'domcontentloaded'});
+      await page.waitForFunction(()=>document.documentElement.classList.contains('light-mode')&&document.getElementById('theme-toggle').textContent==='Dark');
+      assert.equal(await page.locator('#theme-toggle').getAttribute('aria-label'),'Switch to dark mode');
+    }
   }
   await page.close();
 }
 
-function gallery(){
-  const cards=choices.map(key=>{
-    const images=[1366,390].map(width=>'<figure><figcaption>'+width+' px · '+(width===390?'phone':'desktop')+'</figcaption><img alt="'+titles[key]+' at '+width+' pixels" src="data:image/png;base64,'+fs.readFileSync(out+'/'+key+'-'+width+'.png').toString('base64')+'"></figure>').join('');
-    return '<section><h2>'+titles[key]+'</h2><p>'+descriptions[key]+'</p><div class="views">'+images+'</div></section>';
-  }).join('');
-  fs.writeFileSync(out+'/TITAN_Design_Concepts.html','<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>TITAN design concepts</title><style>body{font-family:system-ui,sans-serif;margin:0;background:#eef2f5;color:#182b3d}main{max-width:1600px;margin:auto;padding:24px}h1{margin:0;font-size:30px}h2{margin:0;font-size:22px}p{line-height:1.5}section{background:white;border:1px solid #c8d2dd;padding:18px;margin-top:18px;border-radius:8px}.views{display:grid;grid-template-columns:minmax(0,3.5fr) minmax(180px,1fr);gap:16px;align-items:start}figure{margin:0}figcaption{font-size:14px;font-weight:600;margin-bottom:6px}img{width:100%;height:auto;display:block;border:1px solid #c8d2dd}nav{display:flex;gap:12px;flex-wrap:wrap}nav a{color:#174979} @media(max-width:720px){main{padding:10px}.views{grid-template-columns:1fr}figure:nth-child(2){max-width:390px}}</style><main><h1>TITAN design exploration</h1><p>Eight same-data screenshots from the existing dashboard code. All forecast and AWOS values are synthetic test fixtures; this is a visual review, not a weather report. Choose a design after comparing the desktop and phone views.</p>'+cards+'</main></html>');
-}
 (async()=>{
   const browser=await chromium.launch();
-  try{for(const design of choices)for(const [w,h] of [[1366,768],[390,844]])await render(browser,design,w,h);gallery();}
+  try{for(const theme of themes)for(const [w,h] of [[1366,768],[390,844]])await render(browser,theme,w,h);}
   finally{await browser.close();}
-  console.log('TITAN_DESIGN_CONCEPTS_PASS');
+  console.log('TITAN_FLIGHT_DESK_PASS');
 })().catch(e=>{console.error(e);process.exit(1);});
