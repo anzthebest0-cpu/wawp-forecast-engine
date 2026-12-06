@@ -631,6 +631,7 @@ function switchTab(tabId) {
     if(!nextPane||!navItem)return;
     const changed=!nextPane.classList.contains('active');
     document.body.classList.toggle('spatial-active', tabId === 'tab-spatial');
+    document.body.classList.toggle('nowcast-active', tabId === 'tab-nowcast');
     document.body.classList.toggle('observations-active',tabId==='tab-observations'||tabId==='tab-nowcast');
     document.body.classList.toggle('regional-active',tabId==='tab-regional');
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
@@ -1576,6 +1577,7 @@ function setupIndividualModels(modelsData, timeLabels) {
 document.addEventListener('DOMContentLoaded', () => {
     try { localStorage.removeItem('gh_wawp_pat'); } catch (_) {}
 });
+
 
 
 

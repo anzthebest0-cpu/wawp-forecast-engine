@@ -42,21 +42,50 @@ function setupRemoteObservations(){
  const el=id=>document.getElementById(id);if(!el("remote-products"))return;
  let current=null,token=0,timeout=null,confirmed=null;
  const status=el("remote-status"),media=el("remote-media"),review=el("remote-time-review"),picker=el("remote-product-select");
+ const viewer=el("remote-image-viewer"),viewerMedia=el("remote-viewer-media"),expand=el("remote-expand");
+ let viewingImage=null,viewerToken=null;
+ function setViewerMode(mode){
+  viewerMedia.dataset.mode=mode;
+  el("remote-fit").setAttribute("aria-pressed",String(mode==="fit"));
+  el("remote-native").setAttribute("aria-pressed",String(mode==="native"));
+  viewerMedia.scrollTo(0,0);
+ }
+ expand.onclick=()=>{
+  const img=media.querySelector("img:not([hidden])");
+  if(!img||!current||viewer.open)return;
+  viewingImage=img;viewerToken=token;el("remote-viewer-title").textContent=current.title;
+  viewerMedia.append(img);setViewerMode("fit");viewer.showModal();
+ };
+ el("remote-fit").onclick=()=>setViewerMode("fit");
+ el("remote-native").onclick=()=>setViewerMode("native");
+ el("remote-viewer-close").onclick=()=>viewer.close();
+ viewer.addEventListener("close",()=>{
+  if(viewingImage&&viewerToken===token)media.append(viewingImage);
+  viewingImage=null;viewerToken=null;viewerMedia.replaceChildren();
+ });
  function renderAge(){if(confirmed===null||!current?.age)return;const utc=TitanRemoteObs.sourceUtc(confirmed,current.timeZone||"UTC"),a=TitanRemoteObs.age(utc,Date.now(),current.age);const converted=current.timeZone==="WIB"&&utc?" ("+utc.replace("T"," ")+" UTC)":"";el("remote-age").textContent=a.state==="invalid"?"Invalid or future printed source time; do not use as current.":a.state==="stale"?"Stale under TITAN review policy ("+a.minutes+" min old). Not current evidence."+converted:"Manually entered time: "+a.minutes+" min old. Timestamp not independently verified."+converted;}
  function select(item){
   if(item.dailyCB){const url=TitanRemoteObs.cbAnimationUrl();item={...item,url,media:url};}
-  current=item;const request=++token;clearTimeout(timeout);confirmed=null;media.replaceChildren();review.hidden=true;el("remote-timestamp").value="";el("remote-age").textContent="Unverified — image retrieval time is not observation time.";
+  current=item;const request=++token;clearTimeout(timeout);confirmed=null;
+  if(viewer.open)viewer.close();
+  viewingImage=null;viewerMedia.replaceChildren();media.replaceChildren();review.hidden=true;review.open=false;expand.hidden=true;
+  el("remote-timestamp").value="";el("remote-age").textContent="Unverified — image retrieval time is not observation time.";
   el("remote-time-label").textContent=item.timeZone==="WIB"?"Printed detection-window END time (WIB, UTC+7; enter manually)":"Printed source time (UTC; enter manually after reading chart)";
   el("remote-products").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.product===item.id)));
+  document.querySelectorAll("[data-quick-product]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.quickProduct===item.id)));
   if(picker)picker.value=item.id;
   el("remote-title").textContent=item.title;el("remote-type").textContent=item.type;el("remote-description").textContent=item.description;
-  el("remote-source").href=item.url;el("remote-source").textContent="Open provider";el("remote-original").hidden=item.kind!=="image";el("remote-reload").hidden=item.kind==="link";
-  if(item.kind==="link"){status.textContent="Provider link only. Embedded access and live coverage are not established.";if(item.extra){const a=document.createElement("a");a.href=item.extra;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Open supplementary source";media.append(a);}return;}
+  el("remote-source").href=item.url;el("remote-source").hidden=false;el("remote-source").textContent="Open provider ↗";el("remote-original").hidden=item.kind!=="image";el("remote-reload").hidden=item.kind==="link";
+  if(item.kind==="link"){
+   status.textContent="Provider link only. Embedded access and live coverage are not established.";
+   const note=document.createElement("p");note.className="section-note remote-empty";note.textContent="Open the provider to review the interactive map and its original valid time.";media.append(note);
+   if(item.extra){const a=document.createElement("a");a.href=item.extra;a.target="_blank";a.rel="noopener noreferrer";a.textContent="Open supplementary source";media.append(a);}return;
+  }
   if(item.kind==="frame"){status.textContent="External interactive viewer requested. Check the provider timestamp; embedding and content availability depend on provider and browser.";const f=document.createElement("iframe");f.title=item.title;f.src=item.media;f.referrerPolicy="strict-origin-when-cross-origin";media.append(f);return;}
   el("remote-original").href=item.media;status.textContent=item.dailyCB?"Requesting dated CB forecast animation · "+item.media.match(/prakcb\/(\d{8})\//)[1]+" (DDMMYYYY). Validity unverified.":"Requesting original provider image. Timestamp unverified.";
   const img=new Image();img.alt=item.title+" — original provider image";img.hidden=true;media.append(img);
-  function fail(){if(request!==token)return;clearTimeout(timeout);img.onload=null;img.onerror=null;img.hidden=true;img.removeAttribute("src");status.textContent=item.dailyCB?"Requested daily CB forecast GIF unavailable. Open original source directly; no older forecast substituted.":"Provider image unavailable. Open original source directly; no cached image is shown as current.";review.hidden=true;}
-  img.onload=()=>{if(request!==token)return;clearTimeout(timeout);if(!img.naturalWidth){fail();return;}img.hidden=false;status.textContent="Image received "+new Date().toISOString().slice(0,19)+" UTC — printed time UNVERIFIED. "+(item.age?"Read the observation timestamp before use.":"Read forecast initialization and valid date before use.");review.hidden=!item.age;};
+  function fail(){if(request!==token)return;clearTimeout(timeout);img.onload=null;img.onerror=null;img.hidden=true;img.removeAttribute("src");status.textContent=item.dailyCB?"Requested daily CB forecast GIF unavailable. Open original source directly; no older forecast substituted.":"Provider image unavailable. Open original source directly; no cached image is shown as current.";review.hidden=true;expand.hidden=true;}
+  img.onload=()=>{if(request!==token)return;clearTimeout(timeout);if(!img.naturalWidth){fail();return;}img.hidden=false;expand.hidden=false;status.textContent="Image received "+new Date().toISOString().slice(0,19)+" UTC — printed time UNVERIFIED. "+(item.age?"Check printed observation time.":"Check forecast initialization and validity.");review.hidden=!item.age;};
   img.onerror=fail;timeout=setTimeout(fail,15000);
   const u=new URL(item.media);if(!item.dailyCB)u.searchParams.set("_t",Date.now());img.src=u.href;
  }
@@ -66,9 +95,11 @@ function setupRemoteObservations(){
   if(group){const option=document.createElement("option");option.value=item.id;option.textContent=item.title;group.append(option);}
  }
  if(picker){picker.options[0].disabled=true;picker.onchange=()=>{const item=TitanRemoteObs.products.find(x=>x.id===picker.value);if(item)select(item);};}
+ document.querySelectorAll("[data-quick-product]").forEach(b=>b.onclick=()=>{const item=TitanRemoteObs.products.find(x=>x.id===b.dataset.quickProduct);if(item)select(item);});
  el("remote-reload").onclick=()=>{if(current)select(current)};
  el("remote-time-check").onclick=()=>{confirmed=el("remote-timestamp").value;renderAge();};
  el("remote-timestamp").oninput=()=>{confirmed=null;el("remote-age").textContent="Unverified — check the entered printed time.";};
  setInterval(renderAge,30000);
 }
+
 

@@ -52,17 +52,28 @@ async function fixture(browser,width,height,expiryMs=H){
  if(width<=900)await p.locator('#remote-product-select').selectOption('ir');else await p.locator('[data-product="ir"]').click();
  await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(remoteRequests.length,1);
  assert.equal(await p.locator('#remote-product-select').inputValue(),'ir');assert.match(await p.locator('#remote-status').textContent(),/printed time UNVERIFIED/);
+ assert.equal(await p.locator('#remote-media img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
+ assert.equal(await p.locator('#tab-nowcast .remote-guidance').evaluate(x=>x.open),false);
+ assert.equal(await p.locator('#remote-time-review').evaluate(x=>x.open),false);
+ if(width<=900){assert(await p.locator('[data-quick-product="ir"]').isVisible());assert.equal(await p.locator('[data-quick-product="ir"]').getAttribute('aria-pressed'),'true');}
+ const fit=await p.evaluate(()=>{const box=id=>{const r=document.querySelector(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom,height:r.height}};return {media:box('#remote-media'),image:box('#remote-media img'),rail:box('.remote-rail'),stage:box('.remote-stage'),content:document.querySelector('.content').scrollTop};});
+ assert(fit.image.height<=fit.media.height+1&&fit.media.height>=100,JSON.stringify(fit));
+ if(height>=700)assert(fit.image.top>=0&&fit.image.bottom<=height+1&&fit.rail.bottom<=height+1&&fit.content<=1,JSON.stringify(fit));
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/nowcast-workspace-'+width+'.png'});
  await p.locator('#tab-nowcast [data-open-tab="tab-observations"]').click();assert(await p.locator('#obs-status').isVisible());
  await selectSection(p,'tab-intel');await p.locator('[data-brief-product="ir"]').click();
  await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert.equal(remoteRequests.length,2);
  if(width<=900){
-  await p.waitForFunction(()=>{const s=document.querySelector('.remote-stage').getBoundingClientRect(),h=document.querySelector('.sidebar').getBoundingClientRect();return s.top>=Math.max(0,h.bottom)-2&&s.top<h.height+45;});
-  const image=await p.locator('#remote-media img').boundingBox(),status=await p.locator('#remote-status').boundingBox();
-  if(height>=640)assert(image.y<height&&status.y>=0&&status.y+status.height<height,JSON.stringify({image,status}));
+  const image=await p.locator('#remote-media img').boundingBox(),status=await p.locator('#remote-status').boundingBox(),quick=await p.locator('.remote-quick').boundingBox();
+  if(height>=640)assert(image.y<height&&status.y>=0&&status.y+status.height<height&&quick.y>=0&&quick.y+quick.height<height,JSON.stringify({image,status,quick}));
   await p.screenshot({animations:'disabled',path:'titan-review-screenshots/nowcast-direct-'+width+'.png'});
  }
+ await p.locator('#remote-expand').click();
+ assert(await p.locator('#remote-image-viewer').isVisible());assert.equal(await p.locator('#remote-viewer-media img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
+ await p.locator('#remote-native').click();assert.equal(await p.locator('#remote-viewer-media').getAttribute('data-mode'),'native');
+ await p.locator('#remote-viewer-close').click();await p.locator('#remote-media img').waitFor({state:'visible'});
+ assert.equal(remoteRequests.length,2,'Opening/closing the viewer must reuse the image');
  await selectSection(p,'tab-meteogram');
  await p.locator('#awos-history-meteogram svg').first().waitFor();
  const read=await p.locator('#awos-history-meteogram svg').first().evaluate(s=>({label:s.getAttribute('aria-label'),ticks:[...s.querySelectorAll('.axis-date')].map(e=>e.textContent),hours:[...s.querySelectorAll('.obs-context-label')].map(e=>e.textContent).filter(x=>/^\d\d:\d\d$/.test(x))}));
@@ -88,4 +99,5 @@ async function fixture(browser,width,height,expiryMs=H){
  console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));
 }
 (async()=>{fs.mkdirSync('titan-review-screenshots',{recursive:true});const b=await chromium.launch({headless:true,...(process.env.TITAN_CHROMIUM_PATH?{executablePath:process.env.TITAN_CHROMIUM_PATH}:{})});try{for(const [w,h] of [[360,640],[390,844],[1366,768],[844,390]])await fixture(b,w,h);await fixture(b,1366,768,5000);console.log('TITAN_EXPIRY_WITHOUT_RELOAD_PASS');}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
 
