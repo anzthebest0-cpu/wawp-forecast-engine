@@ -15,8 +15,9 @@ import numpy as np
 
 from src.archive_single_runs import verify_bundle
 from src.meteorological_contract import RAIN_EVENT_SHADOW_MM_H
-from src.shadow_research import CORE, PARAMS, parse_time, read_obs, scalar
+from src.shadow_research import CORE, PARAMS, parse_time, scalar
 from src.model_registry import PREVIEW_MODEL_REGISTRY
+from src.retrospective_observations import read_extended_obs
 
 UTC = timezone.utc
 LOCAL = timezone(timedelta(hours=8))
@@ -95,7 +96,7 @@ def ratio(a, b):
     return rounded(a / b) if b else None
 
 
-def summarize(cases, members, parameter):
+def summarize(cases, members, parameter, event_threshold=RAIN_EVENT_SHADOW_MM_H):
     # Each row represents one initialization/lead pair on a common sample.
     dates = [t.astimezone(LOCAL).date() for t, _, _ in cases]
     n, days = len(cases), len(set(dates))
@@ -124,8 +125,8 @@ def summarize(cases, members, parameter):
             score["mae_delta_vs_gfs"] = rounded(delta.mean())
             score["mae_delta_ci95"] = interval(delta, dates)
         if parameter == "precipitation":
-            observed = obs >= RAIN_EVENT_SHADOW_MM_H
-            predicted = fc >= RAIN_EVENT_SHADOW_MM_H
+            observed = obs >= event_threshold
+            predicted = fc >= event_threshold
             hits = int((observed & predicted).sum())
             misses = int((observed & ~predicted).sum())
             false = int((~observed & predicted).sum())
@@ -213,12 +214,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--historical", type=Path, required=True)
     parser.add_argument("--obs", type=Path, required=True)
+    parser.add_argument("--checkpoint", type=Path, help="Optional exact retained compressed September checkpoint")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    obs, _ = read_obs(args.obs)
+    obs, provenance = read_extended_obs(args.obs, args.checkpoint)
     runs, planned, conflicts, verified = load_runs(args.historical, min(obs), max(obs))
     # Use only elapsed outcomes; never assign forecast values to missing hours.
     report = build_report(runs, planned, conflicts, verified, obs, datetime.now(UTC))
+    report["observation_provenance"] = provenance
     args.out.parent.mkdir(parents=True, exist_ok=True)
     groups = report.pop("groups")
     for parameter in PARAMS:

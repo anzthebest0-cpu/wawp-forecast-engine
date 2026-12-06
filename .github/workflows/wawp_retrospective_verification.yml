@@ -22,9 +22,9 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y rclone
+          sudo apt-get install -y rclone zstd
           python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
-          PYTHONPATH=. python -m pytest -q tests/test_retrospective_verification.py
+          PYTHONPATH=. python -m pytest -q tests/test_retrospective_verification.py tests/test_retrospective_calibration.py
       - name: Read existing private source files and compute aggregates
         env:
           WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}

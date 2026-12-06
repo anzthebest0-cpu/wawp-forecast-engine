@@ -41,6 +41,8 @@ function setupRetrospectiveVerification(meta){
  const ci=v=>Array.isArray(v)&&v.length===2?v.map(metric).join(' to '):'—';
  const stamp=s=>s?TitanPreview.label(Date.parse(s),'WITA'):'Unavailable';
  status.textContent='Paired valid-time coverage: '+stamp(meta.paired_start_utc)+' – '+stamp(meta.paired_end_utc)+'. '+count(meta.accepted_cycles)+' accepted model cycles; '+count(meta.conflicting_cycles)+' conflicts excluded. AWOS archive: '+count(meta.observation_hours)+' hourly timestamps through '+stamp(meta.observation_end_utc)+'. Exported '+stamp(meta.generated_at_utc)+'.';
+ const provenance=meta.observation_provenance;
+ if(provenance?.recovered_checkpoint_hourly_records>0)status.textContent+=' AWOS provenance: '+count(provenance.original_hourly_records)+' original-file hours and '+count(provenance.recovered_checkpoint_hourly_records)+' hours recovered from the verified checkpoint.';
  let chart=null,generation=0;
  function models(){
   const previous=model.value;model.replaceChildren(...(meta.cohorts[cohort.value]||[]).map(m=>new Option(m,m)));
