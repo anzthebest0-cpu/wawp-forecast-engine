@@ -19,12 +19,12 @@
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
     <script src="awos-history-ui.js?v=p11-mobile"></script>
-    <script src="remote-observations.js?v=6-nowcast-workspace"></script>
+    <script src="remote-observations.js?v=7-map-desk"></script>
     <script src="research-ui.js?v=2"></script>
     <script src="retrospective-ui.js?v=2"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p15-verification">
+    <link rel="stylesheet" href="style.css?v=p16-nowcast-desk">
 </head>
 <body>
 
@@ -344,18 +344,28 @@
  </section>
 
  <section id="tab-nowcast" class="tab-pane" aria-labelledby="remote-heading">
- <div class="header-bar"><div><h2 id="remote-heading">Nowcast &amp; Remote Sensing</h2><p class="section-note">Kolaka / WAWP · published satellite, radar, lightning and aviation sources</p></div><div class="observation-links"><button type="button" data-open-tab="tab-observations">Station observations</button><button type="button" data-open-tab="tab-regional">Atmospheric analysis</button></div></div>
- <div class="nowcast-warning-links observation-links" aria-label="Official warning sources"><strong>Official warnings</strong><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">BMKG SIGMET ↗</a><a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener noreferrer">BMKG weather warnings ↗</a></div>
- <details class="remote-guidance" open><summary>Source review guidance</summary><p class="remote-notice" role="note"><strong>External source review only.</strong> Check original timestamps, coverage, legends and warning validity. A loaded image is not proof of freshness; no active warning, raw radar access or official warning issuance is implied.</p></details>
+ <div class="remote-toolbar">
+  <div class="remote-heading"><h2 id="remote-heading">Nowcast &amp; Remote Sensing</h2><span>Kolaka / WAWP</span></div>
+  <div class="remote-nav-links observation-links"><button type="button" data-open-tab="tab-observations">Station observations</button><button type="button" data-open-tab="tab-regional">Atmospheric analysis</button></div>
+  <div class="nowcast-warning-links observation-links" aria-label="Official warning sources"><strong>Official warnings</strong><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">BMKG SIGMET ↗</a><a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener noreferrer">BMKG weather warnings ↗</a></div>
+ </div>
  <div class="remote-layout">
-  <aside class="panel remote-rail" aria-label="Nowcast source products"><h3>Source products</h3><div id="remote-products"></div><label class="remote-mobile-picker" for="remote-product-select">Product<select id="remote-product-select"><option value="">Select a source product</option></select></label></aside>
+  <aside class="panel remote-rail" aria-label="Nowcast source products">
+   <h3>Source products</h3><div id="remote-products"></div>
+   <div class="remote-quick" aria-label="Primary products">
+    <button type="button" data-quick-product="ir" aria-pressed="false">IR</button>
+    <button type="button" data-quick-product="radar" aria-pressed="false">Radar ↗</button>
+    <button type="button" data-quick-product="lightning-image" aria-pressed="false">Lightning</button>
+    <button type="button" data-quick-product="rdca" aria-pressed="false">RDCA</button>
+   </div>
+   <label class="remote-mobile-picker" for="remote-product-select"><span>All products</span><select id="remote-product-select"><option value="">Select a source product</option></select></label>
+  </aside>
   <div class="panel remote-stage" tabindex="-1">
-   <div class="remote-stage-title"><div><p class="analysis-meta" id="remote-type"></p><h3 id="remote-title">Select an observation product</h3></div><div class="analysis-actions"><a id="remote-source" target="_blank" rel="noopener noreferrer">Open provider</a><button type="button" id="remote-reload" hidden>Reload</button><a id="remote-original" target="_blank" rel="noopener noreferrer" hidden>Full-size source image</a></div></div>
-   <p id="remote-description" class="section-note"></p>
+   <div class="remote-stage-title"><div><h3 id="remote-title">Select an observation product</h3><p class="analysis-meta" id="remote-type"></p></div><div class="analysis-actions"><a id="remote-source" target="_blank" rel="noopener noreferrer" hidden>Open provider</a><button type="button" id="remote-reload" hidden>Reload</button><button type="button" id="remote-expand" aria-label="Open full-screen image viewer" hidden>Expand</button><a id="remote-original" target="_blank" rel="noopener noreferrer" hidden>Original image ↗</a></div></div>
    <p id="remote-status" role="status" class="remote-status">Select a source to begin. No external requests until selected.</p>
-   <div id="remote-media" class="remote-media"></div>
-   <div id="remote-time-review" hidden><label id="remote-time-label" for="remote-timestamp">Printed source time (UTC; enter manually after reading chart)</label><input id="remote-timestamp" type="datetime-local" step="60"><button type="button" id="remote-time-check">Check age</button><p id="remote-age" role="status" class="section-note">Unverified — image retrieval time is not observation time.</p></div>
-   <p class="section-note">Source attribution remains on original images. No image storage or third-party text scraping.</p>
+   <div id="remote-media" class="remote-media"><p class="section-note remote-empty">Choose a product to review its latest published imagery or open its provider.</p></div>
+   <details id="remote-time-review" hidden><summary><span>Check printed timestamp</span><span id="remote-age" role="status" class="section-note">Unverified — image retrieval time is not observation time.</span></summary><div class="remote-time-fields"><label id="remote-time-label" for="remote-timestamp">Printed source time (UTC; enter manually after reading chart)</label><input id="remote-timestamp" type="datetime-local" step="60"><button type="button" id="remote-time-check">Check age</button></div></details>
+   <details class="remote-guidance"><summary>Source review guidance</summary><p id="remote-description" class="section-note"></p><p class="remote-notice" role="note"><strong>External source review only.</strong> Check original timestamps, coverage, legends and warning validity. A loaded image is not proof of freshness; no active warning, raw radar access or official warning issuance is implied. Source attribution remains on original images.</p></details>
   </div>
  </div>
 </section>
@@ -903,9 +913,11 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p15-verification"></script><script src="dashboard.js?v=p15-verification"></script>
+    <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p16-nowcast-desk"></script><script src="dashboard.js?v=p16-nowcast-desk"></script>
 </body>
 </html>
+
 
 
 

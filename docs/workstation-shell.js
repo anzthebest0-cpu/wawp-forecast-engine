@@ -44,7 +44,7 @@ function setupWorkstationShell(){
  el('mobile-section-select')?.addEventListener('change',e=>switchTab(e.target.value));
  const mobile=matchMedia('(max-width:900px)');
  function compactLayout(){
-  document.querySelectorAll('.collection-details,.remote-guidance').forEach(d=>{d.open=!mobile.matches;});
+  document.querySelectorAll('.collection-details').forEach(d=>{d.open=!mobile.matches;});
  }
  compactLayout();mobile.addEventListener('change',compactLayout);
  document.querySelector('.brief-nowcast').before(document.querySelector('.brief-guidance'));
@@ -69,14 +69,7 @@ function setupWorkstationShell(){
  function openBriefProduct(id){
   switchTab('tab-nowcast');
   document.querySelector('[data-product="'+id+'"]')?.click();
-  if(mobile.matches)requestAnimationFrame(()=>{
-   const stage=document.querySelector('.remote-stage');
-   const header=document.querySelector('.sidebar').getBoundingClientRect().height;
-   stage.style.setProperty('--remote-header-height',header+'px');
-   stage.style.scrollMarginTop=(header+8)+'px';
-   stage.focus({preventScroll:true});
-   stage.scrollIntoView({block:'start'});
-  });
+  document.querySelector('.remote-stage')?.focus({preventScroll:true});
  }
  document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>openBriefProduct(b.dataset.briefProduct)));
  el('brief-review-ir')?.addEventListener('click',()=>openBriefProduct('ir'));
@@ -116,6 +109,7 @@ function setIndividualAvailability(available){
   const note=pane.querySelector('.point-empty');if(note){note.hidden=available;note.textContent=available?'':'Matching individual-model payload unavailable. No model ranges or individual values are displayed.';}
  }
 }
+
 
 
 
