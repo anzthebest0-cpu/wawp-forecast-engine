@@ -415,28 +415,18 @@ function startShiftCountdown() {
     if(!labelEl || !cdEl) return;
     
     function update() {
-        const now = new Date();
-        const h = now.getUTCHours();
-        const m = now.getUTCMinutes();
-        const s = now.getUTCSeconds();
-        
-        const shifts = [5, 11, 17, 23];
-        let next = shifts.find(shift => shift > h || (shift === h && m === 0 && s === 0));
-        
-        let target = new Date(now);
-        if (next === undefined) {
-            next = 5;
-            target.setUTCDate(target.getUTCDate() + 1);
-        }
-        target.setUTCHours(next, 0, 0, 0);
-        
-        const diff = Math.max(0, target - now);
+        const now=Date.now(),schedule=TitanWorkflow.tafSchedule(now);
+        const diff=Math.max(0,(schedule.open?schedule.end:schedule.start)-now);
         const hrs = Math.floor(diff / 3600000);
         const mins = Math.floor((diff % 3600000) / 60000);
         const secs = Math.floor((diff % 60000) / 1000);
         
-        labelEl.innerText = `${String(next).padStart(2, '0')}00Z`;
-        cdEl.innerText = `in ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
+        const utcRange=TitanPreview.label(schedule.start,'UTC')+' – '+TitanPreview.label(schedule.end,'UTC');
+        const localRange=TitanPreview.label(schedule.start,'WITA')+' – '+TitanPreview.label(schedule.end,'WITA');
+        labelEl.textContent=(schedule.open?'TAF transmission window open · ':'Next routine transmission window · ')+localRange;
+        labelEl.title=utcRange;
+        document.getElementById('taf-cycle-validity').textContent=utcRange+' · Valid '+TitanPreview.label(schedule.validFrom,'UTC')+' – '+TitanPreview.label(schedule.validTo,'UTC');
+        cdEl.textContent = `${schedule.open?'closes in':'in'} ${String(hrs).padStart(2,'0')}:${String(mins).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;
         
         if(diff < 3600000) { // < 1 hour
             document.getElementById('shift-status-banner').style.background = 'rgba(245, 158, 11, 0.1)';

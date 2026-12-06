@@ -14,7 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p8-ergonomics"></script>
-    <script src="forecast-workflow.js?v=p4-lazy"></script>
+    <script src="forecast-workflow.js?v=p14-forecast-workflow"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
@@ -23,7 +23,7 @@
     <script src="research-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p12-flight-desk">
+    <link rel="stylesheet" href="style.css?v=p14-forecast-workflow">
 </head>
 <body>
 
@@ -40,8 +40,8 @@
  <li class="active" data-tab="tab-intel">Briefing &amp; Triage</li>
  <li data-tab="tab-observations">Station Observations</li>
  <li data-tab="tab-nowcast">Nowcast &amp; Remote Sensing</li>
- <li data-tab="tab-meteogram">Airport Forecast Guidance</li>
  <li data-tab="tab-spatial">Spatial &amp; Atmospheric Analysis</li>
+ <li data-tab="tab-meteogram">Airport Forecast Guidance</li>
  <li class="nav-group">Reference</li>
  <li data-tab="tab-climatology">Climatology &amp; Verification</li>
  <li class="nav-group">Utilities</li>
@@ -58,8 +58,8 @@
             <option value="tab-intel">Briefing &amp; Triage</option>
             <option value="tab-observations">Station Observations</option>
             <option value="tab-nowcast">Nowcast &amp; Remote Sensing</option>
-            <option value="tab-meteogram">Airport Forecast Guidance</option>
             <option value="tab-spatial">Spatial &amp; Atmospheric Analysis</option>
+            <option value="tab-meteogram">Airport Forecast Guidance</option>
             <option value="tab-climatology">Climatology &amp; Verification</option>
             <option value="tab-health">Research &amp; System Health</option>
         </select></label>
@@ -119,16 +119,22 @@
   <details class="brief-guidance-detail"><summary>Hourly guidance · six outputs</summary><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p><button type="button" data-open-tab="tab-meteogram">Full guidance</button></details></section>
  <section class="panel brief-panel brief-history" aria-label="Recent station evolution"><div class="brief-heading"><h3>Recent evolution</h3><button type="button" data-open-tab="tab-observations">All station tracks</button></div><p id="brief-history-status" class="section-note" role="status">Retrieving rolling AWOS history…</p><div id="brief-history-tracks" class="brief-trend-grid"></div></section>
 </div>
-            <div id="shift-status-banner" style="background: rgba(14, 165, 233, 0.1); border-left: 4px solid var(--cyan); padding: 12px 20px; margin-bottom: 20px; border-radius: 4px; display: flex; justify-content: space-between; align-items: center;">
-                <div style="font-weight: 600; color: var(--cyan);">Next configured TAF issuance: <span id="next-taf-issuance-label">...</span></div>
-                <div id="shift-countdown" style="font-family: var(--font-mono); font-weight: bold; font-size: 1.1em; color: var(--text-primary);">00:00:00</div>
+            <div id="shift-status-banner" class="taf-cycle-banner">
+                <div><strong id="next-taf-issuance-label">Checking TAF schedule…</strong><div class="section-note" id="taf-cycle-validity"></div></div>
+                <div id="shift-countdown">—</div>
+                <button id="open-taf-prep" type="button">Prepare TAF</button>
             </div>
             
             <div class="panel shift-workflow" id="shift-workflow">
- <div class="workflow-heading"><div><h3>Forecasting workflow</h3><p class="section-note">Review evidence in sequence. Completion is a manual checklist, not certification.</p></div><span id="workflow-count" role="status">0 / 5 reviewed</span></div>
+ <div class="workflow-heading"><div><h3>Forecasting workflow</h3><p class="section-note">Review in sequence. Revisit earlier evidence when conditions change.</p></div><span id="workflow-count" role="status">0 / 7 reviewed</span></div>
  <div id="workflow-steps" class="workflow-steps"></div>
- <details class="shift-notes"><summary>Shift analysis notes &amp; handover</summary><p class="section-note">Manual working notes only. No forecast generation, transmission, archive or upload. Draft is stored only in this browser tab for up to 12 hours from first edit. Export before handover; clear at shift change.</p>
- <div class="shift-note-grid"><label>Forecast period (WITA)<input id="shift-period" maxlength="100" placeholder="e.g. 14–20 WITA"></label><label>Current observations / source times<textarea id="shift-evidence" rows="3" maxlength="3000"></textarea></label><label>Atmospheric drivers / mechanisms<textarea id="shift-drivers" rows="3" maxlength="3000"></textarea></label><label>Model agreement / disagreement<textarea id="shift-models" rows="3" maxlength="3000"></textarea></label><label>Uncertainty / operational implications<textarea id="shift-uncertainty" rows="3" maxlength="3000"></textarea></label></div>
+ <details class="shift-notes"><summary>Shift analysis &amp; manual TAF preparation</summary><p class="section-note">Working draft only · saved in this browser tab for up to 12 hours from first edit. Export before handover; clear at shift change.</p>
+ <h4>Active forecast &amp; evidence</h4>
+ <div class="shift-note-grid"><label>Forecast validity (include dates and UTC/WITA)<input id="shift-period" maxlength="100" placeholder="Enter full validity period"></label><label>Active issued TAF, warnings and amendment assessment<textarea id="shift-active-taf" rows="3" maxlength="3000"></textarea></label><label>Current observations / source times<textarea id="shift-evidence" rows="3" maxlength="3000"></textarea></label><label>Nowcast · cell position, motion, development and next scan<textarea id="shift-nowcast" rows="3" maxlength="3000"></textarea></label><label>Atmospheric drivers / mechanisms<textarea id="shift-drivers" rows="3" maxlength="3000"></textarea></label><label>Model agreement / disagreement<textarea id="shift-models" rows="3" maxlength="3000"></textarea></label><label>Uncertainty / alternative evolution<textarea id="shift-uncertainty" rows="3" maxlength="3000"></textarea></label></div>
+ <section class="taf-prep-section" aria-labelledby="taf-prep-heading"><h4 id="taf-prep-heading">Airport forecast timeline</h4><p class="section-note">Start with prevailing conditions at validity onset. Enter significant changes in time order using UTC dates and times. Record expected improvement or recovery where relevant.</p>
+ <fieldset class="taf-change-row"><legend>Prevailing conditions at validity start</legend><div class="taf-change-grid"><label>Wind<input id="shift-base-wind" maxlength="3000"></label><label>Prevailing visibility<input id="shift-base-vis" maxlength="3000"></label><label>Weather<input id="shift-base-weather" maxlength="3000"></label><label>Cloud<input id="shift-base-cloud" maxlength="3000"></label><label class="taf-base-evidence">Evidence / reconsider if<textarea id="shift-base-evidence" rows="2" maxlength="3000"></textarea></label></div></fieldset>
+ <div id="shift-changes"></div><button type="button" id="shift-add-change">Add significant change</button></section>
+ <section class="taf-prep-section"><h4>Review, issue &amp; monitor</h4><div class="shift-note-grid"><label>QC / senior review and official issue reference<textarea id="shift-qc" rows="3" maxlength="3000" placeholder="Latest METAR, UTC validity, code check, reviewer and issue reference"></textarea></label><label>Monitoring and amendment watch<textarea id="shift-monitor" rows="3" maxlength="3000" placeholder="What to watch, when to review, next shift handover"></textarea></label></div><p class="section-note">Encode and transmit via the authorized BMKG process. <a href="https://web-aviation.bmkg.go.id/web/regulasi" target="_blank" rel="noopener noreferrer">BMKG TAF procedures</a> · automated TAF withheld.</p></section>
  <div class="observation-links"><button id="shift-export" type="button">Export notes (.txt)</button><button id="shift-reset" type="button">Clear review and notes</button></div><p id="shift-note-status" role="status" class="section-note"></p></details>
  </div>
             
@@ -858,7 +864,7 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p13-spatial-desk"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p14-forecast-workflow"></script>
 </body>
 </html>
 
