@@ -6,9 +6,19 @@ and the checksummed explicit-cycle provider Single Runs bundles. The first
 export was produced on 6 December 2026 from 80 verified bundles and 3,029
 original hourly timestamps (1 August to 5 December UTC). Of 2,142 planned
 model-cycle combinations with potential overlap, 2,075 were accepted and zero
-had conflicting hashes. Common paired valid-time coverage ends 27 November
-UTC. Earlier model bundles do exist; original hourly files for April–July
-were not present in the accessed AWOS inbox.
+had conflicting hashes. Common paired valid-time coverage ends 27 November UTC.
+
+The expanded snapshot on 6 December 2026 recovers 2,820 earlier hourly
+records from the exact verified September database retained during the storage
+cutover. Original text exports retain precedence. The checkpoint and original
+August file agree on every comparable field across 433 overlapping hours.
+The archived July hourly input has a source manifest. April–June normalized
+records lack the original text files in the accessed inbox, but their monthly
+rainfall availability and threshold counts agree with the independent August
+2 current-release rainfall audit. The resulting input contains 5,849 hourly
+timestamps over April–December, with 3,846 accepted of 4,248 planned
+model-cycle combinations in 147 verified bundles. Matched validity spans
+2 April–27 November UTC.
 
 ## Alignment and interpretation
 
@@ -46,14 +56,19 @@ Run from repository root:
 PYTHONPATH=. python -m src.retrospective_verification \
   --historical /path/to/verified-single-runs \
   --obs /path/to/original-hourly-awos \
+  --checkpoint /path/to/wawp_forecasts-45206519366-1.db.zst \
   --out docs/data/retrospective_verification.json
 ```
 
 Alternatively run the main-branch **WAWP Retrospective Verification** workflow
 to fetch the existing private inputs read-only and produce the aggregate-only
-artifact. Review the sample coverage and update all seven export files together
+artifact, including the rolling-origin calibration experiment. Review the
+sample coverage and update all seven dashboard export files together
 before releasing a new snapshot. Each of the six compressed per-parameter
 files carries the same export generation identifier as the metadata file.
 The dashboard rejects mismatched generations. No raw station files, forecast
-source payloads, private archive identifiers, calibration or TAF changes
+source payloads, operational calibration or TAF changes
 are included in the public export.
+
+The [rolling-origin calibration report](../audit/retrospective_calibration/REPORT.md)
+contains independent fit-versus-verification results and limitations.

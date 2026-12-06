@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from scripts.run_shadow_research import fetch, listing
-from src.shadow_research import read_obs
+from src.retrospective_observations import read_extended_obs
 
 
 def main():
@@ -23,7 +23,8 @@ def main():
     for name in listing("wawp:awos-inbox"):
         if re.fullmatch(r"000HLY\.\d{6}\.dat", name):
             fetch("wawp:awos-inbox", name, obs)
-    rows, _ = read_obs(obs)
+    checkpoint = fetch("wawp:checkpoints", "wawp_forecasts-45206519366-1.db.zst", args.work)
+    rows, _ = read_extended_obs(obs, checkpoint)
     if not rows:
         raise ValueError("Original hourly AWOS archive is empty")
     first = (min(rows) - timedelta(hours=96)).date()
@@ -37,7 +38,12 @@ def main():
             fetch("wawp:historical-single-runs", name, historical)
     subprocess.run([sys.executable, "-m", "src.retrospective_verification",
                     "--historical", str(historical), "--obs", str(obs),
+                    "--checkpoint", str(checkpoint),
                     "--out", str(args.out / "retrospective_verification.json")], check=True)
+    subprocess.run([sys.executable, "-m", "src.retrospective_calibration",
+                    "--historical", str(historical), "--obs", str(obs),
+                    "--checkpoint", str(checkpoint),
+                    "--out", str(args.out / "calibration-results.json")], check=True)
 
 
 if __name__ == "__main__":
