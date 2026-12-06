@@ -399,10 +399,12 @@ async function loadReferenceWorkspace(id){
 
   }else if(id==='tab-climatology'){
    if(values[0]){
-    setupSeasonalClimatology(values[0]);
-    const detail=document.getElementById('clim-all-period');
-    if(detail?.open)setupDiurnalClimatology(values[0]);
-    else detail?.addEventListener('toggle',function openClimatology(){if(detail.open){detail.removeEventListener('toggle',openClimatology);setupDiurnalClimatology(values[0]);}});
+    renderClimatologyView=setupDiurnalClimatology(values[0]);
+    renderClimatologyView?.(document.getElementById('clim-view-select').value);
+   }else{
+    document.getElementById('clim-season-summary').textContent='Historical coverage unavailable.';
+    document.getElementById('climatology-text').textContent='Historical briefing unavailable.';
+    document.querySelectorAll('#tab-climatology .clim-chart-scroll>div,#chart-wind-rose').forEach(el=>el.textContent='Archive data unavailable.');
    }
   }else if(id==='tab-verify'){
    setupRetrospectiveVerification(values[1]);
@@ -630,10 +632,12 @@ function switchTab(tabId) {
     const nextPane=document.getElementById(tabId),navItem=document.querySelector(`.nav-links li[data-tab="${tabId}"]`);
     if(!nextPane||!navItem)return;
     const changed=!nextPane.classList.contains('active');
+    if(changed&&tabId!=='tab-climatology'&&document.getElementById('tab-climatology').classList.contains('active'))renderClimatologyView?.(null);
     document.body.classList.toggle('spatial-active', tabId === 'tab-spatial');
     document.body.classList.toggle('nowcast-active', tabId === 'tab-nowcast');
     document.body.classList.toggle('observations-active',tabId==='tab-observations'||tabId==='tab-nowcast');
     document.body.classList.toggle('regional-active',tabId==='tab-regional');
+    document.body.classList.toggle('climatology-active',tabId==='tab-climatology');
     document.querySelectorAll('.tab-pane').forEach(el => el.classList.remove('active'));
     document.querySelectorAll('.nav-links li').forEach(el => el.classList.remove('active'));
     
@@ -642,6 +646,7 @@ function switchTab(tabId) {
     document.querySelectorAll('.nav-links li[data-tab]').forEach(el=>el.setAttribute('aria-current',el.getAttribute('data-tab')===tabId?'page':'false'));
     updateWorkspaceNavigation(tabId);
     loadReferenceWorkspace(tabId);
+    if(changed&&tabId==='tab-climatology')renderClimatologyView?.(document.getElementById('clim-view-select').value);
     if(typeof loadWorkflowReadiness==='function'&&['tab-health','tab-verify'].includes(tabId))loadWorkflowReadiness();
     if(window.location.hash !== '#'+tabId) window.history.replaceState(null,'','#'+tabId);
     requestAnimationFrame(()=>{if(typeof resizeVisiblePointCharts==='function')resizeVisiblePointCharts();updateTerminalCrosshairs();});
@@ -708,6 +713,7 @@ document.addEventListener('DOMContentLoaded', () => {
         li.addEventListener('keydown', e => { if(e.key === 'Enter' || e.key === ' ') { e.preventDefault(); activate(); } });
     });
     document.querySelectorAll('[data-open-tab]').forEach(btn=>btn.addEventListener('click',()=>switchTab(btn.getAttribute('data-open-tab'))));
+    setupClimatologyNavigation();
     const initialTab = window.location.hash.slice(1);
     if (/^tab-[a-z]+$/.test(initialTab) && document.getElementById(initialTab) && document.querySelector('.nav-links li[data-tab="'+initialTab+'"]')) switchTab(initialTab);
     
@@ -1154,6 +1160,24 @@ function setupClimatology(clim, valid_start_str) {
     }
 }
 
+let renderClimatologyView=null;
+function setupClimatologyNavigation(){
+    const root=document.getElementById('tab-climatology'),select=document.getElementById('clim-view-select');
+    const buttons=[...root.querySelectorAll('[data-clim-target]')],panels=[...root.querySelectorAll('[data-clim-view]')];
+    function activate(view){
+        if(!panels.some(p=>p.dataset.climView===view))return;
+        renderClimatologyView?.(null);
+        select.value=view;
+        for(const panel of panels)panel.hidden=panel.dataset.climView!==view;
+        for(const button of buttons)button.setAttribute('aria-pressed',String(button.dataset.climTarget===view));
+        renderClimatologyView?.(view);
+        document.querySelector('.content').scrollTop=0;
+        window.scrollTo(0,0);
+    }
+    select.addEventListener('change',()=>activate(select.value));
+    for(const button of buttons)button.addEventListener('click',()=>activate(button.dataset.climTarget));
+}
+
 function setupDiurnalClimatology(clim) {
     if(!clim || !clim.metadata) return;
 
@@ -1235,12 +1259,9 @@ function setupDiurnalClimatology(clim) {
         grid: { borderColor: 'rgba(148,163,184,0.15)' }
     };
 
-    const renderChart = (selector, options) => {
-        const el = document.querySelector(selector);
-        if (!el) return;
-        el.innerHTML = '';
-        new ApexCharts(el, options).render();
-    };
+    // Store the existing chart specifications; only mount a chart in a visible view.
+    const chartOptions=new Map();
+    const renderChart = (selector, options) => chartOptions.set(selector,options);
 
     renderChart('#clim-temp-rh-chart', {
         ...baseAxis,
@@ -1292,8 +1313,6 @@ function setupDiurnalClimatology(clim) {
         yaxis:[{seriesName:'Proxy Score',title:{text:'Proxy score (unitless)'}},{seriesName:'High-Risk Frequency %',opposite:true,min:0,max:100,title:{text:'Frequency (%)'}}]
     });
 
-    renderDirectionTable(clim);
-
     const rainMatrix = clim.monthly_hourly_matrices?.rain_1h?.matrix;
     if (rainMatrix) {
         const monthLabels = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -1327,6 +1346,22 @@ function setupDiurnalClimatology(clim) {
             theme: { mode: 'dark' }
         });
     }
+    const selectors={temperature:'#clim-temp-rh-chart',rain:'#clim-rain-chart',wind:'#clim-wind-chart',fog:'#clim-fog-chart',heatmap:'#clim-rain-heatmap'};
+    let dispose=null;
+    return view=>{
+        if(dispose){dispose();dispose=null;}
+        if(view==='seasonal'){dispose=setupSeasonalClimatology(clim);return;}
+        if(view==='direction'){renderDirectionTable(clim);return;}
+        const selector=selectors[view],el=selector&&document.querySelector(selector);
+        if(!el)return;
+        el.replaceChildren();
+        const options=chartOptions.get(selector);
+        if(!options||typeof ApexCharts==='undefined'){el.textContent='Archive chart unavailable.';return;}
+        const chart=new ApexCharts(el,{...options,chart:{...options.chart,height:Math.max(250,Math.min(view==='heatmap'?420:400,innerHeight-270)),redrawOnParentResize:true},xaxis:{...options.xaxis,...(view!=='heatmap'?{tickAmount:6}:{}),title:{text:'Local hour (WITA)'}}});
+        let active=true;
+        dispose=()=>{active=false;chart.destroy();el.replaceChildren();};
+        chart.render().catch(err=>{if(active){el.textContent='Archive chart unavailable.';console.error(err);}});
+    };
 }
 
 function setupHealthFreshness(freshnessRows) {

@@ -80,7 +80,10 @@ async function fixture(browser,width,height,expiryMs=H){
  assert.match(read.label,/WITA time axis/);assert(read.ticks.length>=2);assert(read.hours.every(x=>x.endsWith(':00')));assert(read.hours.length<=8);
  await p.locator('[data-workspace-view="tab-matrix"]').click();
  await p.evaluate(()=>{document.querySelector('.content').scrollTop=1000;window.scrollTo(0,1000);});
- await selectSection(p,'tab-spatial');await p.locator('#spatial-analysis-link').click();
+ await selectSection(p,'tab-spatial');
+ const actions=await p.locator('.spatial-actions').evaluate(el=>{const [a,b]=el.children;const ar=a.getBoundingClientRect(),br=b.getBoundingClientRect();return{gap:br.left-ar.right,delta:Math.abs(ar.height-br.height),top:Math.abs(ar.top-br.top),right:br.right};});
+ assert(actions.gap>=0&&actions.gap<=12&&actions.delta<=1&&actions.top<=1&&actions.right<=width+1,JSON.stringify(actions));
+ await p.locator('#spatial-analysis-link').click();
  assert.equal(chartRequests.length,0);
  const scroll=await p.evaluate(()=>({content:document.querySelector('.content').scrollTop,window:scrollY}));assert(scroll.content<=1&&scroll.window<=1,JSON.stringify(scroll));
  const enso=p.locator('[data-analysis-source="enso"]'),iod=p.locator('[data-analysis-source="iod"]');
@@ -98,6 +101,46 @@ async function fixture(browser,width,height,expiryMs=H){
  assert.deepEqual(errors,[]);await p.close();
  console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));
 }
-(async()=>{fs.mkdirSync('titan-review-screenshots',{recursive:true});const b=await chromium.launch({headless:true,...(process.env.TITAN_CHROMIUM_PATH?{executablePath:process.env.TITAN_CHROMIUM_PATH}:{})});try{for(const [w,h] of [[360,640],[390,844],[1366,768],[844,390]])await fixture(b,w,h);await fixture(b,1366,768,5000);console.log('TITAN_EXPIRY_WITHOUT_RELOAD_PASS');}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+async function climateFixture(browser,width,height){
+ const p=await browser.newPage({viewport:{width,height}}),errors=[];let archiveRequests=0;
+ p.on('pageerror',err=>errors.push(err.message));
+ const hours=Array.from({length:24},(_,i)=>i),vals=hours.map(i=>i%7+1),stats=Object.fromEntries(hours.map(i=>[i,{mean:25+i%4}]));
+ const rain={frequency_pct:vals,intensity_mmh:vals.map(x=>x/2)},gust={frequency_pct:vals,intensity_kt:vals.map(x=>x+15)};
+ const climate={metadata:{total_observations:1234,data_period:{start:'2021-01-01',end:'2022-12-31'}},climatology:Object.fromEntries(['temperature','dewpoint','humidity','wind_speed'].map(k=>[k,{stats}])),rain_diurnal_cycle:rain,gust_diurnal_cycle:gust,fog_low_cloud_proxy:{hourly:hours.map(i=>({mean_score:i/24,high_risk_frequency_pct:i}))},seasonal_profiles:{wet:{n:600,hourly:{rain,gust}},dry:{n:634,hourly:{rain,gust}}},operational_briefing:{convective_window_label:'13–16 WITA',bullets:['Synthetic archive briefing']},sea_breeze_regime:{daytime_mean_dir:120,nighttime_mean_dir:280},extreme_event_summary:{percentiles:{temperature_c:{p95:32},wind_gust_kt:{p95:22},rain_wet_hour_mm:{p95:12}},events:{rain_ge_10mm_pct:1,gust_event_pct:2},dominant_wind:{sector:'E',frequency_pct:20}},wind_rose:{sectors:['N','E','S','W'],all:Array.from({length:4},()=>({freq_pct:25,mean_speed_kt:5,gust_event_pct:2}))},monthly_hourly_matrices:{rain_1h:{matrix:Array.from({length:12},()=>vals.map((x,i)=>i===2?null:x/10))}}};
+ await p.route('**/*',r=>{const u=new URL(r.request().url());
+  if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return r.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
+  if(u.origin!==base)return r.abort();
+  if(u.pathname.endsWith('/diurnal_climatology.json')){archiveRequests++;return r.fulfill({json:climate});}
+  if(u.pathname.startsWith('/data/'))return r.fulfill({status:404,body:'Unavailable fixture'});
+  return r.continue();
+ });
+ await p.goto(base+'/#tab-climatology');
+ const chartIds={seasonal:'clim-season-rain',temperature:'clim-temp-rh-chart',rain:'clim-rain-chart',wind:'clim-wind-chart',fog:'clim-fog-chart',heatmap:'clim-rain-heatmap'};
+ const open=async view=>{
+  if(width<=900)await p.locator('#clim-view-select').selectOption(view);else await p.locator('[data-clim-target="'+view+'"]').click();
+  assert.equal(await p.locator('[data-clim-view]:visible').count(),1);
+  assert(await p.locator('[data-clim-view="'+view+'"]').isVisible());
+  assert.equal(await p.locator('#clim-view-select').inputValue(),view);
+  assert.equal(await p.locator('[data-clim-target="'+view+'"]').getAttribute('aria-pressed'),'true');
+  if(chartIds[view])await p.locator('#'+chartIds[view]+' .apexcharts-svg').first().waitFor({state:'visible'});
+  assert.equal(await p.locator('#tab-climatology .apexcharts-canvas').count(),chartIds[view]?1:0,'Only the chosen chart should be mounted');
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ };
+ await p.locator('#clim-season-rain .apexcharts-svg').first().waitFor();
+ await p.locator('#clim-season-select').selectOption('dry');
+ await p.waitForFunction(()=>document.getElementById('clim-season-summary').textContent.includes('634'));
+ await open('overview');assert.equal(await p.locator('#clim-total-obs').textContent(),'1,234');
+ await p.locator('.clim-briefing summary').click();assert.match(await p.locator('#climatology-text').textContent(),/Synthetic archive briefing/);
+ await open('extremes');assert.match(await p.locator('#clim-p95-gust').textContent(),/22.0 kt/);
+ for(const view of ['temperature','rain','wind','fog','direction','heatmap'])await open(view);
+ assert((await p.locator('#clim-rain-heatmap .apexcharts-heatmap-rect').count())>=276);
+ await p.screenshot({path:'titan-review-screenshots/climatology-heatmap-'+width+'.png'});
+ await open('seasonal');assert.equal(await p.locator('#clim-season-select').inputValue(),'dry');
+ await open('rain');await p.screenshot({path:'titan-review-screenshots/climatology-chart-'+width+'.png'});
+ await selectSection(p,'tab-observations');assert.equal(await p.locator('#tab-climatology .apexcharts-canvas').count(),0);
+ await selectSection(p,'tab-climatology');await p.locator('#clim-rain-chart .apexcharts-svg').first().waitFor();
+ assert.equal(archiveRequests,1);assert.deepEqual(errors,[]);await p.close();console.log('TITAN_CLIMATOLOGY_WORKSPACE_PASS',width,height);
+}
+(async()=>{fs.mkdirSync('titan-review-screenshots',{recursive:true});const b=await chromium.launch({headless:true,...(process.env.TITAN_CHROMIUM_PATH?{executablePath:process.env.TITAN_CHROMIUM_PATH}:{})});try{for(const [w,h] of [[360,640],[390,844],[1366,768],[844,390]])await fixture(b,w,h);for(const [w,h] of [[360,640],[390,844],[1366,768]])await climateFixture(b,w,h);await fixture(b,1366,768,5000);console.log('TITAN_EXPIRY_WITHOUT_RELOAD_PASS');}finally{await b.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
 
 
