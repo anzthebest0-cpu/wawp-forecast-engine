@@ -27,6 +27,7 @@ jobs:
           node --check docs/terminal-charts.js
           node --check docs/brief-comparison.js
           node tests/test_brief_comparison.js
+          node --check scripts/test_titan_unified_workflow.cjs
           node --check scripts/test_titan_task_shell.cjs
           node --check scripts/test_titan_remote_observations.cjs
           node --check scripts/test_titan_point_content.cjs
