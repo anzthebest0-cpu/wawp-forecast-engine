@@ -20,7 +20,7 @@ function renderHistoricalScorecard(metrics){
         for(const [model,m] of Object.entries(metrics?.[parameter]?.overall||{}).sort(([a],[b])=>a.localeCompare(b))){
             if(!m)continue;const row=body.insertRow();count++;
             append(row,'th',parameter+' ('+unit+')');append(row,'td',model);
-            ['MAE','RMSE','Bias','HSS','CSI'].forEach(k=>append(row,'td',TitanResearch.metricText(m[k])));
+            ['MAE','RMSE','Bias','HSS','CSI'].forEach(k=>append(row,'td',parameter!=='Rainfall'&&['HSS','CSI'].includes(k)?'—':TitanResearch.metricText(m[k])));
             append(row,'td','Not exported');
         }
     }
@@ -36,3 +36,4 @@ function renderDirectionTable(clim){
     const body=table.createTBody();sectors.forEach((sector,i)=>{const r=body.insertRow(),d=rows[i]||{};cell(r,'th',sector);['freq_pct','mean_speed_kt','gust_event_pct'].forEach(k=>cell(r,'td',TitanResearch.numeric(d[k])===null?'—':d[k].toFixed(2)));});
     root.append(table);
 }
+

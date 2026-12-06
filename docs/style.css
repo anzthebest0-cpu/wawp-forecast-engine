@@ -959,6 +959,19 @@ tbody tr:hover td {
 .weighter-grid > :nth-child(n) { animation-delay: calc(n * 0.05s); }
 
 /* ── REDUCED MOTION ───────────────────────────────────────── */
+.retro-controls { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:10px; margin:12px 0; }
+.retro-control { display:flex; flex-direction:column; gap:5px; min-width:0; color:var(--text-secondary); font-size:.85rem; }
+.retro-control select { width:100%; min-width:0; min-height:44px; font-size:.94rem; }
+.retro-status-row { display:grid; grid-template-columns: minmax(82px, .18fr) minmax(0,1fr); gap:8px; padding:8px 0; border-bottom:1px solid var(--border-glass); }
+.retro-tooltip { padding:7px 10px; }
+#retrospective-verification details { margin:9px 0; }
+#retrospective-verification .preview-scroll, #current-model-health { max-width:100%; overflow-x:auto; }
+#retrospective-verification h3 { margin-top:18px; }
+@media (max-width: 600px) {
+  .retro-controls { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .retro-controls label:last-child { grid-column:1/-1; }
+  .retro-status-row { grid-template-columns:minmax(0,1fr); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -1711,5 +1724,6 @@ body:not(.point-active) .preview-controls{display:none;}
     scroll-behavior: auto !important;
   }
 }
+
 
 

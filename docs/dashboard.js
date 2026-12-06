@@ -199,6 +199,7 @@ function displayNumber(value, decimals = 1, suffix = '') {
 }
 
 function updatePullStatus(timestamp, manifest, status) {
+    renderCurrentModelHealth(manifest,status);
     const statusEl = document.getElementById('pull-status');
     if (!statusEl) return;
     statusEl.textContent=status;
@@ -284,7 +285,7 @@ const referenceGroups={
  'tab-health':['db_health.json','operational_residuals.json'],
  'tab-weighter':['latest_weights.json','weight_history.jsonl'],
  'tab-climatology':['diurnal_climatology.json'],
- 'tab-verify':['latest_performance.json'],
+ 'tab-verify':['latest_performance.json','retrospective_verification.json'],
  'tab-persistency':['persistency.json']
 };
 async function loadReferenceWorkspace(id){
@@ -306,13 +307,14 @@ async function loadReferenceWorkspace(id){
             const obsFreshnessElem = document.getElementById('db-obs-freshness');
             const verificationElem = document.getElementById('db-verification-status');
             
-            if (fcElem) fcElem.innerText = Number(healthData.current_forecast_records ?? healthData.forecast_records ?? 0).toLocaleString();
-            if (histFcElem) histFcElem.innerText = Number(healthData.historical_forecast_records ?? healthData.openmeteo_records ?? 0).toLocaleString();
-            if (obsElem) obsElem.innerText = Number(healthData.observation_records || 0).toLocaleString();
-            if (obs1mElem) obs1mElem.innerText = Number(healthData.observation_1min_records || 0).toLocaleString();
-            if (qmRuntimeElem) qmRuntimeElem.innerText = Number(healthData.runtime_qm_cdfs_enabled ?? healthData.qm_cdfs_enabled ?? 0).toLocaleString();
-            if (sizeElem) sizeElem.innerText = healthData.size_mb + ' MB';
-            if (syncElem) syncElem.innerText = (healthData.latest_data_pull_utc || healthData.last_sync_utc || healthData.latest_model_run_init_utc) + ' UTC';
+            const archiveCount=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString():'Unavailable';
+            if (fcElem) fcElem.innerText = archiveCount(healthData.current_forecast_records ?? healthData.forecast_records);
+            if (histFcElem) histFcElem.innerText = archiveCount(healthData.historical_forecast_records ?? healthData.openmeteo_records);
+            if (obsElem) obsElem.innerText = archiveCount(healthData.observation_records);
+            if (obs1mElem) obs1mElem.innerText = archiveCount(healthData.observation_1min_records);
+            if (qmRuntimeElem) qmRuntimeElem.innerText = archiveCount(healthData.runtime_qm_cdfs_enabled ?? healthData.qm_cdfs_enabled);
+            if (sizeElem) sizeElem.innerText = healthData.size_mb==null?'Unavailable':healthData.size_mb + ' MB';
+            if (syncElem) syncElem.innerText = healthData.latest_data_pull_utc || healthData.last_sync_utc || healthData.latest_model_run_init_utc || 'Unavailable';
             const observationFreshness = healthData.observation_freshness || {};
             const hourlyObservation = observationFreshness.hourly || {};
             if (obsFreshnessElem) {
@@ -320,7 +322,7 @@ async function loadReferenceWorkspace(id){
                 const parsed = stamp ? Date.parse(stamp.replace(' ', 'T') + (stamp.endsWith('Z') || stamp.includes('+') ? '' : 'Z')) : NaN;
                 const age = (Date.now() - parsed) / 36e5;
                 obsFreshnessElem.innerText = Number.isFinite(age) && age >= 0
-                    ? `Last archived hourly observation (${age.toFixed(1)} h ago)` : 'Unknown';
+                    ? TitanPreview.label(parsed,'WITA') : 'Unknown';
                 obsFreshnessElem.style.color = 'var(--amber)';
             }
             if (verificationElem) {
@@ -396,9 +398,19 @@ async function loadReferenceWorkspace(id){
         }
 
   }else if(id==='tab-climatology'){
-   if(values[0])setupDiurnalClimatology(values[0]);
+   if(values[0]){
+    setupSeasonalClimatology(values[0]);
+    const detail=document.getElementById('clim-all-period');
+    if(detail?.open)setupDiurnalClimatology(values[0]);
+    else detail?.addEventListener('toggle',function openClimatology(){if(detail.open){detail.removeEventListener('toggle',openClimatology);setupDiurnalClimatology(values[0]);}});
+   }
   }else if(id==='tab-verify'){
-   if(values[0])setupVerification(values[0]);
+   setupRetrospectiveVerification(values[1]);
+   if(values[0]){
+    const legacy=document.getElementById('legacy-verification');
+    if(legacy?.open)setupVerification(values[0]);
+    else legacy?.addEventListener('toggle',function openLegacy(){if(legacy.open){legacy.removeEventListener('toggle',openLegacy);setupVerification(values[0]);}});
+   }
   }else if(id==='tab-persistency'){
    setupPersistency(Array.isArray(values[0])?values[0]:[]);
   }
@@ -1175,7 +1187,10 @@ function setupDiurnalClimatology(clim) {
     const convEl = document.getElementById('clim-convective-window');
     if (convEl) convEl.innerText = clim.operational_briefing?.convective_window_label || '--';
     const seaEl = document.getElementById('clim-seabreeze');
-    if (seaEl) seaEl.innerText = clim.sea_breeze_regime?.confidence || '--';
+    if (seaEl) {
+        const w=clim.sea_breeze_regime;
+        seaEl.innerText=Number.isFinite(w?.daytime_mean_dir)&&Number.isFinite(w?.nighttime_mean_dir)?`${Math.round(w.daytime_mean_dir)}° day / ${Math.round(w.nighttime_mean_dir)}° night`:'Unavailable';
+    }
 
     const tempMin = Math.min(...tempMean.filter(v => v !== null));
     const tempMax = Math.max(...tempMean.filter(v => v !== null));
@@ -1248,7 +1263,7 @@ function setupDiurnalClimatology(clim) {
         chart: { ...baseAxis.chart, height: 320 },
         stroke: { width: [0, 3], curve: 'smooth' },
         colors: ['#0ea5e9', '#f59e0b'],
-        yaxis: [{seriesName:'Rain Frequency %',min:0,max:100,title:{text:'Frequency (%)'}},{seriesName:'Wet-Hour Intensity mm',opposite:true,min:0,title:{text:'Intensity (mm)'}}]
+        yaxis: [{seriesName:'Rain Frequency %',min:0,title:{text:'Frequency (%)'}},{seriesName:'Wet-Hour Intensity mm',opposite:true,min:0,title:{text:'Intensity (mm)'}}]
     });
 
     renderChart('#clim-wind-chart', {
@@ -1261,7 +1276,7 @@ function setupDiurnalClimatology(clim) {
         chart: { ...baseAxis.chart, height: 320 },
         stroke: { width: [3, 0, 3], curve: 'smooth' },
         colors: ['#10b981', '#f59e0b', '#ef4444'],
-        yaxis: [{seriesName:'Wind Speed kt',min:0,title:{text:'Wind (kt)'}},{seriesName:'Gust Event %',opposite:true,min:0,max:100,title:{text:'Frequency (%)'}},{seriesName:'Wind Speed kt',show:false,min:0}]
+        yaxis: [{seriesName:'Wind Speed kt',min:0,title:{text:'Wind (kt)'}},{seriesName:'Gust Event %',opposite:true,min:0,title:{text:'Frequency (%)'}},{seriesName:'Wind Speed kt',show:false,min:0}]
     });
 
     renderChart('#clim-fog-chart', {
@@ -1329,6 +1344,9 @@ function setupHealthFreshness(freshnessRows) {
     const tbody = document.querySelector('#health-freshness-table tbody');
     if (!tbody) return;
     tbody.innerHTML = '';
+    if (!freshnessRows?.length) {
+        const row=tbody.insertRow(),cell=row.insertCell();cell.colSpan=10;cell.textContent='No historical model freshness rows available. Current model collections are listed above.';
+    }
     (freshnessRows || []).forEach(row => {
         const age = liveAgeHours(row);
         const cadence = Number(row.provider_update_frequency_hours || 6);
@@ -1558,5 +1576,6 @@ function setupIndividualModels(modelsData, timeLabels) {
 document.addEventListener('DOMContentLoaded', () => {
     try { localStorage.removeItem('gh_wawp_pat'); } catch (_) {}
 });
+
 
 

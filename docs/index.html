@@ -14,16 +14,17 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p8-ergonomics"></script>
-    <script src="forecast-workflow.js?v=p14b-forecast-workflow"></script>
+    <script src="forecast-workflow.js?v=p15-verification"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
     <script src="awos-history-ui.js?v=p11-mobile"></script>
     <script src="remote-observations.js?v=6-nowcast-workspace"></script>
-    <script src="research-ui.js?v=1"></script>
+    <script src="research-ui.js?v=2"></script>
+    <script src="retrospective-ui.js?v=1"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p14b-forecast-workflow">
+    <link rel="stylesheet" href="style.css?v=p15-verification">
 </head>
 <body>
 
@@ -390,6 +391,14 @@
                 <h2>Historical Diurnal Climatology</h2><p class="section-note">Archive-derived descriptive statistics, not a current forecast or a 30-year climate normal. Hours are WITA; sample coverage varies. Fog/low-cloud indicators are proxies, not verified visibility observations.</p>
             </div>
 
+            <div class="panel">
+                <h3>Seasonal rainfall pattern</h3>
+                <label class="retro-control">Season <select id="clim-season-select"><option value="wet">Wet months (Nov–Apr)</option><option value="dry">Dry months (May–Oct)</option><option value="all">All months</option></select></label>
+                <p id="clim-season-summary" class="section-note" role="status">Loading historical coverage…</p>
+                <div id="clim-season-rain"></div>
+                <p class="section-note">Fixed month groupings used by the archive. The plots describe observed rain frequency by local hour; a peak is a historical recurrence statistic.</p>
+            </div>
+            <details class="panel" id="clim-all-period"><summary>All-month climatology, extremes and detailed charts</summary>
             <div class="intel-grid" style="margin-bottom: 20px;">
                 <div class="panel">
                     <h3>Observation Archive</h3>
@@ -407,7 +416,7 @@
                             <div class="param-value" id="clim-convective-window">--</div>
                         </div>
                         <div class="param-card">
-                            <div class="param-label">Sea Breeze</div>
+                            <div class="param-label">Day–night wind reversal</div>
                             <div class="param-value" id="clim-seabreeze">--</div>
                         </div>
                     </div>
@@ -421,7 +430,7 @@
                             <div class="param-value" id="clim-wet-freq">--</div>
                         </div>
                         <div class="clim-quicklook-card">
-                            <div class="param-label">Peak Rain Hour</div>
+                            <div class="param-label">Highest rain frequency (hour)</div>
                             <div class="param-value" id="clim-peak-rain">--</div>
                         </div>
                         <div class="clim-quicklook-card">
@@ -433,7 +442,7 @@
                             <div class="param-value" id="clim-peak-gust">--</div>
                         </div>
                         <div class="clim-quicklook-card">
-                            <div class="param-label">Fog Proxy Peak</div>
+                            <div class="param-label">Peak fog proxy score (hour)</div>
                             <div class="param-value" id="clim-fog-peak">--</div>
                         </div>
                     </div>
@@ -506,10 +515,19 @@
                     <div id="clim-rain-heatmap"></div>
                 </div>
             </div>
+            </details>
         </section>
 
         <!-- Tab 7: System Health (Added) -->
-        <section id="tab-health" class="tab-pane"><details class="panel"><summary>Withheld experimental forecast panels — non-operational</summary>            <div class="intel-grid">
+        <section id="tab-health" class="tab-pane">
+            <div class="panel"><h3>Current station and point guidance</h3>
+                <div class="retro-status-row"><strong>AWOS</strong><div id="health-awos-current" role="status">Awaiting station status.</div></div>
+                <div class="retro-status-row"><strong>Point models</strong><div id="current-model-health" class="preview-scroll" role="status">Awaiting current preview manifest.</div></div>
+                <p class="section-note">AWOS source and retrieval times are live browser evidence. Model collection time is distinct from actual provider initialization.</p>
+            </div>
+            <div class="panel"><h3>Spatial engine &amp; archive status</h3><p class="section-note">Publication-time workflow evidence. Images and private numerical data have independent durability checks.</p><div id="workflow-health" role="status">Status not yet loaded.</div></div>
+            <div class="panel"><h3>Prospective verification readiness</h3><p class="section-note">Counts-only evidence from the latest captured shadow research run. No model is promoted and automated TAF remains withheld.</p><div id="prospective-readiness" role="status">Status not yet loaded.</div><div class="observation-links"><a href="https://github.com/anzthebest0-cpu/wawp-forecast-engine/actions/workflows/wawp_shadow_research.yml" target="_blank" rel="noopener noreferrer">Research runs</a></div></div>
+            <details class="panel"><summary>Withheld experimental forecast panels — non-operational</summary>            <div class="intel-grid">
                 <!-- TAF Editor Panel -->
                 <div class="panel taf-panel">
                     <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-4);">
@@ -569,19 +587,20 @@
                 <pre class="taf-content" id="shadow-taf-text" style="margin-top:14px; min-height:0;"></pre>
             </div>
 
-</details><div class="panel"><h3>Spatial engine &amp; archive status</h3><p class="section-note">Build-time workflow evidence, not a live guarantee. Images and private numerical data have independent durability checks.</p><div id="workflow-health" role="status">Status not yet loaded.</div></div>
-            <h2>System Health & Verification Data</h2>
+</details>
+            <details class="panel"><summary>Historical database and calibration evidence</summary>
+            <h2>Archived database snapshot</h2>
             <div class="intel-grid">
                 
                 <!-- DB Health Widget -->
                 <div class="panel">
-                    <h3>Database Status</h3>
+                    <h3>Archive snapshot counters</h3>
                     <p style="color: var(--text-secondary); margin-top: 5px; font-size: 0.9em; line-height: 1.4;">
-                        Current forecast rows are the latest operational model batch. Archive counters describe the preserved historical Open-Meteo and AWOS record used for verification, weighting, climatology, and QM prior training.
+                        Counters refer to a historical database export, including its latest model batch at the time. See current source status above.
                     </p>
                     <div style="display: flex; flex-direction: column; gap: 15px; margin-top: 20px;">
                         <div class="param-card">
-                            <div class="param-label">Current Forecast Rows</div>
+                            <div class="param-label">Forecast rows at snapshot</div>
                             <div class="param-value" id="db-forecast-count">Loading...</div>
                         </div>
                         <div class="param-card">
@@ -597,7 +616,7 @@
                             <div class="param-value" id="db-obs-1min-count">Loading...</div>
                         </div>
                         <div class="param-card">
-                            <div class="param-label">Hourly AWOS Freshness</div>
+                            <div class="param-label">Latest archived hourly AWOS</div>
                             <div class="param-value" id="db-obs-freshness">Loading...</div>
                         </div>
                         <div class="param-card">
@@ -605,7 +624,7 @@
                             <div class="param-value" id="db-verification-status">Loading...</div>
                         </div>
                         <div class="param-card">
-                            <div class="param-label">Runtime QM CDFs</div>
+                            <div class="param-label">QM CDFs at snapshot</div>
                             <div class="param-value" id="db-runtime-qm-count">Loading...</div>
                         </div>
                         <div class="param-card">
@@ -626,7 +645,7 @@
             </div>
 
             <div class="panel" style="margin-top: 20px;">
-                <h3>Model Freshness</h3>
+                <h3>Archived model freshness report</h3>
                 <div class="table-container">
                     <table id="health-freshness-table">
                         <thead>
@@ -649,7 +668,7 @@
             </div>
 
             <div class="panel" style="margin-top: 20px;">
-                <h3>Selection & Observation Quality</h3>
+                <h3>Archived selection & observation quality</h3>
                 <div class="param-grid">
                     <div class="param-card">
                         <div class="param-label">Forecast Selection</div>
@@ -750,17 +769,36 @@
                     </table>
                 </div>
             </div>
+            </details>
         </section>
 
-        <!-- Tab 9: Live Verification -->
+        <!-- Tab 9: Model verification -->
         <section id="tab-verify" class="tab-pane">
-            <div class="panel"><h3>Prospective verification readiness</h3><p class="section-note">Counts-only evidence from the latest captured shadow research run. No model is promoted and automated TAF remains withheld.</p><div id="prospective-readiness" role="status">Status not yet loaded.</div><div class="observation-links"><a href="https://github.com/anzthebest0-cpu/wawp-forecast-engine/actions/workflows/wawp_shadow_research.yml" target="_blank" rel="noopener noreferrer">Research runs</a></div></div><h2>Historical verification — frozen research</h2><p class="section-note">Archived scores are not current operational skill. The legacy export omits paired sample counts, confidence intervals and exact per-model coverage; comparisons may use different samples. No model promotion or ranking is inferred.</p>
+            <div class="panel" id="retrospective-verification">
+                <h2>Archived-cycle model verification</h2>
+                <p class="section-note" id="retro-status" role="status">Loading validated paired archive coverage…</p>
+                <div class="retro-controls">
+                    <label class="retro-control">Parameter<select id="retro-param"><option value="temperature_2m">Temperature</option><option value="dew_point_2m">Dewpoint</option><option value="pressure_msl">MSL pressure</option><option value="wind_speed_10m">Wind speed</option><option value="wind_direction_10m">Wind direction</option><option value="precipitation">Hourly precipitation</option></select></label>
+                    <label class="retro-control">Common cohort<select id="retro-cohort"><option value="core">Seven core models</option><option value="all">All nine models</option></select></label>
+                    <label class="retro-control">Season<select id="retro-season"><option value="all">All months</option><option value="wet">Wet months (Nov–Apr)</option><option value="dry">Dry months (May–Oct)</option></select></label>
+                    <label class="retro-control">Lead from initialization<select id="retro-lead"><option>12–24 h</option><option>25–48 h</option><option>49–72 h</option><option>73–96 h</option></select></label>
+                    <label class="retro-control">Model for bias plot<select id="retro-model"></select></label>
+                </div>
+                <p class="section-note" id="retro-result" role="status">Awaiting paired archive diagnostics.</p>
+                <p class="section-note" id="retro-rain-note" hidden></p>
+                <h3 id="retro-chart-title">Diurnal bias</h3>
+                <div id="retro-hour-chart"></div>
+                <details><summary>Hourly values and sample counts</summary><div id="retro-hour-table" class="preview-scroll"></div></details>
+                <h3>Lead-time accuracy</h3><div id="retro-lead-table" class="preview-scroll"></div>
+                <details><summary>Compare models on the same samples</summary><div id="retro-comparison" class="preview-scroll"></div><p class="section-note">MAE differences compare against GFS on identical pairs. Weekly-block intervals require at least eight represented weeks and are exploratory, without multiplicity adjustment.</p></details>
+                <details><summary>Available paired coverage by model</summary><div id="retro-coverage" class="preview-scroll"></div><p class="section-note">Coverage across all seasons and displayed lead bands before common-cohort filtering.</p></details>
+                <p class="section-note">Provider archives establish initialization-relative lead time. Historical dissemination time is unknown. These retrospective results are research evidence and do not establish prospective skill or verify issued TAFs.</p>
+            </div>
+            <details class="panel" id="legacy-verification"><summary>Frozen legacy verification reference</summary>
+            <p class="section-note">Legacy scores omit paired sample counts, uncertainty and exact per-model coverage. Legacy diurnal, lead-time and significance values remain withheld.</p>
             <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-glass); padding-bottom: 10px; margin-bottom: 20px;">
                 <div style="display: flex; gap: 15px;">
                     <button class="verify-subtab active" data-sub="verify-skill">Skill Analysis</button>
-                    <button class="verify-subtab" data-sub="verify-leadtime">Lead-Time Accuracy</button>
-                    <button class="verify-subtab" data-sub="verify-significancy">Statistical Significance</button>
-                    <button class="verify-subtab" data-sub="verify-diurnal">Diurnal Bias (legacy)</button>
                 </div>
                 
                 <div style="display: flex; gap: 10px; align-items: center;">
@@ -842,11 +880,12 @@
                     </div>
                 </div>
             </div>
+            </details>
         </section>
 
         <!-- Tab 10: Persistency -->
         <section id="tab-persistency" class="tab-pane">
-            <h2>Historical observations — available archive</h2><p id="archive-coverage" class="section-note" role="status">Open this workspace to check the actual archive coverage.</p><p class="section-note">Archived observations, not a live sensor feed. Check archive coverage before use.</p>
+            <h2>Archived observation excerpt</h2><p id="archive-coverage" class="section-note" role="status">Open this workspace to check the actual archive coverage.</p><p class="section-note">A limited archived excerpt. Coverage applies only within the displayed span.</p>
             <div class="panel chart-panel" style="margin-bottom: 20px;">
                 <h3>Temperature & Dewpoint</h3>
                 <div id="persistency-temp-chart">Loading...</div>
@@ -864,8 +903,9 @@
         
     </main>
 
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p11-mobile"></script><script src="dashboard.js?v=p14b-forecast-workflow"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p15-verification"></script><script src="dashboard.js?v=p15-verification"></script>
 </body>
 </html>
+
 
 

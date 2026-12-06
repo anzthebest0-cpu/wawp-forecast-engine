@@ -9,7 +9,7 @@ def api(path):
 def compact(r):
     return {k:r.get(k) for k in ("id","status","conclusion","event","updated_at")} if r else None
 def main(out):
-    d={"schema":1,"as_of_utc":datetime.now(timezone.utc).isoformat(),"runs":dict.fromkeys(("rolling","scheduled","archive","restore","publication","shadow","point_refresh")),"shadow":None}
+    d={"schema":1,"as_of_utc":datetime.now(timezone.utc).isoformat(),"runs":dict.fromkeys(("rolling","rolling_success","scheduled","archive","restore","publication","shadow","point_refresh")),"shadow":None}
     try:
         rows=api("actions/runs?branch=main&per_page=100")["workflow_runs"]
         def select(name,event=None,success=False):
@@ -19,6 +19,7 @@ def main(out):
             if k=="publication" and row and row["id"]==int(os.environ["GITHUB_RUN_ID"]):row=next((r for r in rows if r["name"]==name and r["id"]!=int(os.environ["GITHUB_RUN_ID"])),None)
             d["runs"][k]=compact(row)
         d["runs"]["scheduled"]=compact(select("TITAN rolling spatial research refresh","schedule"))
+        d["runs"]["rolling_success"]=compact(select("TITAN rolling spatial research refresh",success=True))
         s=select("WAWP Prospective Shadow Research",success=True)
         if s:
             name=f"shadow-research-status-{s['id']}-{s['run_attempt']}"
@@ -45,3 +46,4 @@ def main(out):
     out=Path(out);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(d,sort_keys=True,allow_nan=False))
     print("TITAN_WORKFLOW_READINESS_WRITTEN",flush=True)
 if __name__=="__main__":main(sys.argv[1])
+
