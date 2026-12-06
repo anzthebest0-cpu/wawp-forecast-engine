@@ -979,6 +979,64 @@ tbody tr:hover td {
   }
 }
 
+/* Group actions and keep the climatology catalog separate from the selected view. */
+.spatial-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-left:auto;flex-wrap:wrap;min-width:0;}
+.spatial-active .spatial-actions #spatial-analysis-link,.spatial-active .spatial-actions #spatial-fullscreen{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;min-height:36px;padding:6px 10px;font-size:.8rem;border-radius:7px;line-height:1.25;white-space:nowrap;}
+.clim-workspace{display:grid;grid-template-columns:minmax(175px,205px) minmax(0,1fr);gap:10px;align-items:start;min-width:0;}
+.clim-workspace .panel{margin:0;padding:12px;min-width:0;}
+.clim-navigation{position:sticky;top:8px;z-index:2;background:var(--col-surface-1);}
+.clim-nav-buttons{display:grid;gap:4px;}
+.clim-nav-label{font-size:.7rem;font-weight:600;color:var(--text-muted);line-height:1.3;margin:6px 0 2px;}
+.clim-nav-buttons button,.clim-mobile-picker select{font:inherit;background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border-glass);border-radius:5px;min-height:36px;padding:6px 8px;cursor:pointer;text-align:left;font-size:.82rem;}
+.clim-nav-buttons button[aria-pressed=true]{border-color:var(--cyan);color:var(--cyan);background:var(--cyan-glow);}
+.clim-nav-buttons button:focus-visible,.clim-mobile-picker select:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+.clim-mobile-picker{display:none;}
+.clim-stage{min-width:0;}
+.clim-view[hidden]{display:none!important;}
+.clim-view h3{margin:0 0 8px;}
+.clim-view-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;}
+.clim-view-heading h3{margin:0;}
+.clim-view-heading .retro-control{flex-direction:row;align-items:center;gap:8px;}
+.clim-chart-scroll,.clim-direction-scroll{max-width:100%;overflow-x:auto;min-width:0;}
+.clim-chart-scroll>div{min-width:0;width:100%;}
+.clim-heatmap-scroll>div{min-width:620px;}
+.clim-direction-scroll table{min-width:390px;}
+.clim-workspace .param-grid,.clim-workspace .clim-quicklook,.clim-workspace .clim-extreme-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 0;}
+.clim-workspace .param-grid{grid-template-columns:repeat(2,minmax(0,1fr));}
+.clim-workspace .param-card,.clim-workspace .clim-quicklook-card{border:1px solid var(--border-glass);background:var(--col-surface-2);border-radius:6px;min-height:0;padding:9px;}
+.clim-workspace .param-label{font-size:.72rem;letter-spacing:0;text-transform:none;line-height:1.3;}
+.clim-workspace .param-value{font-size:1rem;line-height:1.3;overflow-wrap:anywhere;}
+.clim-briefing{border-top:1px solid var(--border-glass);margin-top:12px;padding-top:8px;}
+.clim-briefing summary{cursor:pointer;font-weight:600;min-height:36px;padding:7px 0;}
+.clim-briefing .taf-content{padding:6px 0;}
+#tab-climatology>.header-bar{gap:4px;margin-bottom:8px;}
+#tab-climatology>.header-bar h2,#tab-climatology>.header-bar p{margin:0;}
+#tab-climatology>.header-bar p{font-size:.78rem;line-height:1.4;}
+#tab-climatology .clim-view .section-note{margin:6px 0;}
+@media(max-width:900px){
+ .spatial-toolbar{gap:5px;}.spatial-actions{gap:6px;}
+ .spatial-active .spatial-actions #spatial-analysis-link,.spatial-active .spatial-actions #spatial-fullscreen{min-height:38px;font-size:.76rem;}
+ .clim-workspace{display:flex;flex-direction:column;gap:6px;}
+ .clim-stage,.clim-navigation{width:100%;}
+ .clim-navigation{top:0;padding:6px!important;}
+ .clim-nav-buttons{display:none;}
+ .clim-mobile-picker{display:flex;align-items:center;gap:8px;font-size:.8rem;color:var(--text-secondary);}
+ .clim-mobile-picker select{flex:1;min-width:0;min-height:44px;}
+ .clim-workspace .panel{padding:8px;}
+ .clim-workspace .clim-quicklook,.clim-workspace .clim-extreme-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+ .clim-workspace .param-card,.clim-workspace .clim-quicklook-card{padding:7px;}
+ .clim-view-heading .retro-control{width:100%;}
+ .clim-view-heading .retro-control select{flex:1;}
+ html:has(body.climatology-active),body.climatology-active{height:100dvh;min-height:0;overflow:hidden;}
+ .climatology-active .sidebar{flex:0 0 auto;position:static;height:auto;min-height:0;}
+ .climatology-active .collection-details{display:none;}
+ .climatology-active .content{height:auto;flex:1 1 0;min-height:0;overflow-y:auto;}
+ .climatology-active .aerodrome-strip{padding:4px 7px;gap:3px 7px;margin-bottom:4px;font-size:.7rem;}
+ .climatology-active .aero-clock{display:none;}
+ .climatology-active #preview-safety-banner{padding:5px 8px!important;margin-bottom:6px!important;font-size:.74rem;line-height:1.35;}
+}
+@media(max-width:600px){.spatial-actions{flex-basis:100%;justify-content:flex-start;margin-left:0;}.spatial-actions>*{flex:1 1 auto;}}
+
 /* ── MOBILE RESPONSIVENESS (Portrait & Horizontal) ────────── */
 @media (max-width: 900px) {
   html, body {

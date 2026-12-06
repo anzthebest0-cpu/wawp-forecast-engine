@@ -21,10 +21,10 @@
     <script src="awos-history-ui.js?v=p11-mobile"></script>
     <script src="remote-observations.js?v=7-map-desk"></script>
     <script src="research-ui.js?v=2"></script>
-    <script src="retrospective-ui.js?v=2"></script>
+    <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p16-nowcast-desk">
+    <link rel="stylesheet" href="style.css?v=p17-climate-desk">
 </head>
 <body>
 
@@ -373,7 +373,7 @@
 <section id="tab-spatial" class="tab-pane" aria-labelledby="spatial-heading">
             <div class="spatial-toolbar">
                 <div class="spatial-title"><h2 id="spatial-heading">Spatial Forecast</h2><span>Kolaka · Sulawesi · Regional</span></div>
-                <button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a>
+                <div class="spatial-actions" role="group" aria-label="Spatial forecast actions"><button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a></div>
             </div>
             <iframe id="spatial-viewer" data-src="./titan/?embedded=1&amp;ui=spatial-desk-v4" title="TITAN spatial forecast maps" class="spatial-viewer"></iframe>
         </section>
@@ -398,20 +398,37 @@
         <!-- Tab 6: Climatology Engine -->
         <section id="tab-climatology" class="tab-pane">
             <div class="header-bar">
-                <h2>Historical Diurnal Climatology</h2><p class="section-note">Archive-derived descriptive statistics, not a current forecast or a 30-year climate normal. Hours are WITA; sample coverage varies. Fog/low-cloud indicators are proxies, not verified visibility observations.</p>
+                <h2>Historical Diurnal Climatology</h2><p class="section-note">Archive statistics · WITA · variable coverage. Not a current forecast or 30-year climate normal. Fog/low-cloud proxies are not verified visibility observations.</p>
             </div>
 
-            <div class="panel">
-                <h3>Seasonal rainfall pattern</h3>
+            <div class="clim-workspace">
+            <aside class="panel clim-navigation" aria-label="Climatology views">
+                <div class="clim-nav-buttons" role="group" aria-label="Select climatology view">
+                    <span class="clim-nav-label">Historical summary</span>
+                    <button type="button" data-clim-target="seasonal" aria-pressed="true">Seasonal rainfall</button>
+                    <button type="button" data-clim-target="overview" aria-pressed="false">All-month overview</button>
+                    <button type="button" data-clim-target="extremes" aria-pressed="false">Extremes &amp; percentiles</button>
+                    <span class="clim-nav-label">All-month detailed charts</span>
+                    <button type="button" data-clim-target="temperature" aria-pressed="false">Temperature &amp; humidity</button>
+                    <button type="button" data-clim-target="rain" aria-pressed="false">Rain diurnal cycle</button>
+                    <button type="button" data-clim-target="wind" aria-pressed="false">Wind &amp; gust</button>
+                    <button type="button" data-clim-target="fog" aria-pressed="false">Fog / low cloud proxy</button>
+                    <button type="button" data-clim-target="direction" aria-pressed="false">Wind direction</button>
+                    <button type="button" data-clim-target="heatmap" aria-pressed="false">Monthly-hourly rain</button>
+                </div>
+                <label class="clim-mobile-picker" for="clim-view-select">View <select id="clim-view-select"><optgroup label="Historical summary"><option value="seasonal">Seasonal rainfall</option><option value="overview">All-month overview</option><option value="extremes">Extremes &amp; percentiles</option></optgroup><optgroup label="All-month detailed charts"><option value="temperature">Temperature &amp; humidity</option><option value="rain">Rain diurnal cycle</option><option value="wind">Wind &amp; gust</option><option value="fog">Fog / low cloud proxy</option><option value="direction">Wind direction</option><option value="heatmap">Monthly-hourly rain</option></optgroup></select></label>
+            </aside>
+            <div class="clim-stage">
+            <section class="panel clim-view" data-clim-view="seasonal" aria-labelledby="clim-season-heading">
+                <div class="clim-view-heading"><h3 id="clim-season-heading">Seasonal rainfall pattern</h3>
                 <label class="retro-control">Season <select id="clim-season-select"><option value="wet">Wet months (Nov–Apr)</option><option value="dry">Dry months (May–Oct)</option><option value="all">All months</option></select></label>
+                </div>
                 <p id="clim-season-summary" class="section-note" role="status">Loading historical coverage…</p>
-                <div id="clim-season-rain"></div>
+                <div class="clim-chart-scroll"><div id="clim-season-rain"></div></div>
                 <p class="section-note">Fixed month groupings used by the archive. The plots describe observed rain frequency by local hour; a peak is a historical recurrence statistic.</p>
-            </div>
-            <details class="panel" id="clim-all-period"><summary>All-month climatology, extremes and detailed charts</summary>
-            <div class="intel-grid" style="margin-bottom: 20px;">
-                <div class="panel">
-                    <h3>Observation Archive</h3>
+            </section>
+            <section class="panel clim-view" data-clim-view="overview" hidden aria-labelledby="clim-overview-heading">
+                    <h3 id="clim-overview-heading">All-month observation archive</h3>
                     <div class="param-grid">
                         <div class="param-card">
                             <div class="param-label">Hourly Records</div>
@@ -456,18 +473,16 @@
                             <div class="param-value" id="clim-fog-peak">--</div>
                         </div>
                     </div>
-                </div>
-
-                <div class="panel taf-panel">
-                    <h3>Historical climatology briefing</h3>
+                <details class="clim-briefing">
+                    <summary>Historical climatology briefing</summary>
                     <div class="taf-content" id="climatology-text">Loading climatology...</div>
-                </div>
-            </div>
+                </details>
+            </section>
 
-            <div class="panel clim-extreme-panel">
+            <section class="panel clim-extreme-panel clim-view" data-clim-view="extremes" hidden aria-labelledby="clim-extreme-heading">
                 <div class="windy-panel-header">
                     <div>
-                        <h3>Percentiles & Extreme Events</h3>
+                    <h3 id="clim-extreme-heading">All-month percentiles &amp; extreme events</h3>
                         <div class="windy-panel-subtitle">Historical thresholds and rare-event frequency from the observation archive.</div>
                     </div>
                 </div>
@@ -497,35 +512,34 @@
                         <div class="param-value" id="clim-dominant-wind">--</div>
                     </div>
                 </div>
-            </div>
+            </section>
 
-            <div class="climatology-chart-grid">
-                <div class="panel chart-panel">
-                    <h3>Temperature / Dewpoint / Humidity</h3>
-                    <div id="clim-temp-rh-chart"></div>
-                </div>
-                <div class="panel chart-panel">
-                    <h3>Rain Diurnal Cycle</h3>
-                    <div id="clim-rain-chart"></div>
-                </div>
-                <div class="panel chart-panel">
-                    <h3>Wind / Gust Diurnal Cycle</h3>
-                    <div id="clim-wind-chart"></div>
-                </div>
-                <div class="panel chart-panel">
-                    <h3>Fog / Low Cloud Proxy</h3>
-                    <div id="clim-fog-chart"></div>
-                </div>
-                <div class="panel chart-panel">
-                    <h3>Wind direction distribution</h3><p class="section-note">All-condition archive frequencies by sector. No speed-class or calm-frequency reconstruction is made from these aggregates.</p>
-                    <div id="chart-wind-rose"></div>
-                </div>
-                <div class="panel chart-panel">
+                <section class="panel clim-view" data-clim-view="temperature" hidden>
+                    <h3>All-month temperature / dewpoint / humidity</h3>
+                    <div class="clim-chart-scroll"><div id="clim-temp-rh-chart"></div></div>
+                </section>
+                <section class="panel clim-view" data-clim-view="rain" hidden>
+                    <h3>All-month rain diurnal cycle</h3>
+                    <div class="clim-chart-scroll"><div id="clim-rain-chart"></div></div>
+                </section>
+                <section class="panel clim-view" data-clim-view="wind" hidden>
+                    <h3>All-month wind / gust diurnal cycle</h3>
+                    <div class="clim-chart-scroll"><div id="clim-wind-chart"></div></div>
+                </section>
+                <section class="panel clim-view" data-clim-view="fog" hidden>
+                    <h3>All-month fog / low cloud proxy</h3>
+                    <div class="clim-chart-scroll"><div id="clim-fog-chart"></div></div>
+                </section>
+                <section class="panel clim-view" data-clim-view="direction" hidden>
+                    <h3>All-month wind direction distribution</h3><p class="section-note">All-condition archive frequencies by sector. No speed-class or calm-frequency reconstruction is made from these aggregates.</p>
+                    <div id="chart-wind-rose" class="clim-direction-scroll"></div>
+                </section>
+                <section class="panel clim-view" data-clim-view="heatmap" hidden>
                     <h3>Monthly-Hourly Mean Rain</h3><p class="section-note">Mean hourly accumulation, mm; color bins describe means, not heavy-rain event categories. Missing is unavailable, not zero.</p>
-                    <div id="clim-rain-heatmap"></div>
-                </div>
+                    <div class="clim-chart-scroll clim-heatmap-scroll"><div id="clim-rain-heatmap"></div></div>
+                </section>
             </div>
-            </details>
+            </div>
         </section>
 
         <!-- Tab 7: System Health (Added) -->
@@ -914,7 +928,7 @@
     </main>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p16-nowcast-desk"></script><script src="dashboard.js?v=p16-nowcast-desk"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p16-nowcast-desk"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 

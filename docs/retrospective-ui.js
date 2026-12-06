@@ -102,7 +102,7 @@ function setupSeasonalClimatology(clim){
  const select=document.getElementById('clim-season-select'),summary=document.getElementById('clim-season-summary'),root=document.getElementById('clim-season-rain');
  if(!select||!summary||!root)return;
  const month=Number(new Intl.DateTimeFormat('en',{month:'numeric',timeZone:'Asia/Makassar'}).format(new Date()));
- select.value=month>=11||month<=4?'wet':'dry';
+ if(!select.dataset.initialized){select.value=month>=11||month<=4?'wet':'dry';select.dataset.initialized='true';}
  let chart=null;
  function render(){
   const seasonal=clim.seasonal_profiles?.[select.value],rain=seasonal?.hourly?.rain||clim.rain_diurnal_cycle;
@@ -114,9 +114,11 @@ function setupSeasonalClimatology(clim){
   if(chart)chart.destroy();root.replaceChildren();
   if(!freq.length||typeof ApexCharts==='undefined'){root.textContent='Seasonal plot unavailable.';return;}
   chart=new ApexCharts(root,{chart:{type:'bar',height:250,toolbar:{show:false},background:'transparent',animations:{enabled:false}},series:[{name:'Rain frequency (%)',data:freq.map(v=>typeof v==='number'?Number(v.toFixed(2)):null)}],colors:['#247ba0'],xaxis:{categories:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')),tickAmount:6,title:{text:'WITA'}},yaxis:{min:0,title:{text:'Rain frequency (%)'}},dataLabels:{enabled:false}});
-  chart.render();
+  const current=chart;
+  chart.render().catch(err=>{if(chart===current){root.textContent='Seasonal plot unavailable.';console.error(err);}});
  }
  select.onchange=render;render();
+ return ()=>{select.onchange=null;if(chart){const current=chart;chart=null;current.destroy();}root.replaceChildren();};
 }
 
 function renderCurrentModelHealth(manifest,status){
