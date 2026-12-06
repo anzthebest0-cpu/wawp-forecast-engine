@@ -60,6 +60,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check docs/research-ui.js
+          node --check docs/retrospective-ui.js
           node --check docs/observation-ui.js
           node --check docs/analysis-workspace.js
           node --check docs/preview-ui.js
@@ -114,6 +115,7 @@ jobs:
           trap 'kill "$server" || true' EXIT
           for attempt in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/ >/dev/null && break; sleep 1; done
           node tests/test_dashboard_browser.cjs
+          node scripts/test_titan_retrospective.cjs
       - name: Build and test standalone interactive design preview
         run: |
           node tests/build_dashboard_preview.cjs
@@ -145,3 +147,4 @@ jobs:
           path: browser-audit/
           if-no-files-found: warn
           retention-days: 7
+

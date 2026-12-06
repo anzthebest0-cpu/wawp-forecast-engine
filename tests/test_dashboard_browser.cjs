@@ -151,15 +151,14 @@ async function fixture(browser,mode,viewport){
   await open('tab-intel');
   await page.screenshot({path:'browser-audit/'+mode+'-overview-'+viewport.width+'.png',fullPage:false});
   await open('tab-verify');
+  await loc('#legacy-verification summary').click();
   await loc('#historical-scorecard table').waitFor();
   assert.equal(requested.filter(x=>x==='latest_performance.json').length,1);
   assert(requested.includes('workflow-readiness.json'));
   assert.match(await loc('#historical-scorecard').textContent(),/Not exported/);
-  await loc('[data-sub="verify-leadtime"]').click();
-  assert.match(await loc('#verify-leadtime-chart').textContent(),/No validated lead-time/);
-  assert.equal(await loc('#verify-leadtime-chart .apexcharts-svg').count(),0);
-  await loc('[data-sub="verify-significancy"]').click();
-  assert.match(await loc('#verify-significancy-content').textContent(),/Direction of improvement is not established/);
+  assert.equal(await loc('[data-sub="verify-leadtime"]:visible').count(),0);
+  assert.equal(await loc('[data-sub="verify-significancy"]:visible').count(),0);
+  assert.match(await loc('#legacy-verification').textContent(),/Legacy diurnal, lead-time and significance values remain withheld/);
   for(const id of ['tab-weighter','tab-models','tab-climatology','tab-persistency','tab-health']){await open(id);if(id==='tab-models'&&mode==='fresh')assert.deepEqual(await loc('#model-select option').evaluateAll(els=>els.map(e=>e.value)),['ECMWF_HRES','GFS_GLOBAL']);}
   await open('tab-persistency');
   await page.waitForFunction(()=>document.querySelector('#archive-coverage').textContent.includes('2 distinct archived hourly timestamps'));
@@ -185,4 +184,5 @@ async function fixture(browser,mode,viewport){
   await page.close();
 }
 (async()=>{fs.mkdirSync('browser-audit',{recursive:true});const browser=await chromium.launch({headless:true});try{await fixture(browser,'fresh',{width:1440,height:900});await fixture(browser,'expired',{width:390,height:844});await fixture(browser,'mismatch',{width:1280,height:800});console.log('PASS: isolated Chromium dashboard fixture scenarios');}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+
 

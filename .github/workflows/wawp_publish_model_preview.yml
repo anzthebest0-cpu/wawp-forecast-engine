@@ -128,6 +128,7 @@ jobs:
           timeout 300s node scripts/test_titan_main_dashboard.cjs
           timeout 180s node scripts/test_titan_remote_observations.cjs
           timeout 180s node scripts/test_titan_unified_workflow.cjs
+          timeout 120s node scripts/test_titan_retrospective.cjs
           timeout 240s node scripts/test_titan_task_shell.cjs
           timeout 180s node scripts/test_titan_point_content.cjs
           # Populated point tests now include synchronized cursor and model trace controls.
@@ -205,3 +206,4 @@ jobs:
             -f state="$state" -f context='wawp/model-preview-pages' \
             -f description="Package $PACKAGE_RESULT; deploy $DEPLOY_RESULT" \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+

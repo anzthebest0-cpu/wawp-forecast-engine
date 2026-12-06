@@ -5,7 +5,7 @@ const WORKSPACE_GROUPS=[
  {primary:'tab-nowcast',views:[['tab-nowcast','Nowcast & remote sensing']]},
  {primary:'tab-meteogram',views:[['tab-meteogram','Meteogram'],['tab-spread','Model disagreement'],['tab-matrix','Hourly matrix'],['tab-models','Individual model']]},
  {primary:'tab-spatial',views:[['tab-spatial','Spatial forecast'],['tab-regional','Atmospheric analysis']]},
- {primary:'tab-climatology',views:[['tab-climatology','Climatology'],['tab-verify','Historical verification'],['tab-persistency','Observation archive']]},
+ {primary:'tab-climatology',views:[['tab-climatology','Climatology'],['tab-verify','Model verification'],['tab-persistency','Observation excerpt']]},
  {primary:'tab-health',views:[['tab-health','System health'],['tab-weighter','Archived weights']]}
 ];
 function updateWorkspaceNavigation(tabId){
@@ -116,5 +116,6 @@ function setIndividualAvailability(available){
   const note=pane.querySelector('.point-empty');if(note){note.hidden=available;note.textContent=available?'':'Matching individual-model payload unavailable. No model ranges or individual values are displayed.';}
  }
 }
+
 
 
