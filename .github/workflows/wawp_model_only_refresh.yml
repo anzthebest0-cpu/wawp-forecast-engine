@@ -230,6 +230,19 @@ jobs:
       - name: Flag retention failure without suppressing safe preview
         if: steps.retention.outcome == 'failure'
         run: echo '::warning::Checkpoint retention requires review. The verified current checkpoint remains valid; the backlog limit prevents unbounded growth.'
+      - name: Record counts-only checkpoint health
+        if: always()
+        continue-on-error: true
+        run: python scripts/titan_refresh_health.py record artifacts/model-refresh artifacts/model-health/refresh-health.json
+      - name: Upload attempt-specific checkpoint health
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: model-refresh-health-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/model-health/refresh-health.json
+          retention-days: 30
+          if-no-files-found: warn
       - name: Independently gate and package model-only Pages
         run: |
           set -euo pipefail
@@ -246,7 +259,7 @@ jobs:
       - name: Capture public workflow and counts-only verification readiness
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python scripts/titan_workflow_readiness.py "$RUNNER_TEMP/wawp-model-refresh/model-pages/data/workflow-readiness.json"
+        run: python scripts/titan_workflow_readiness.py "$RUNNER_TEMP/wawp-model-refresh/model-pages/data/workflow-readiness.json" artifacts/model-health/refresh-health.json
       - name: Verify populated or explicitly unavailable point guidance before deployment
         run: |
           set -euo pipefail

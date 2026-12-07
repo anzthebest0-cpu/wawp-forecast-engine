@@ -85,7 +85,15 @@ function setupForecastWorkflow(){
    run(health,'Point-model refresh',data.runs.point_refresh);run(health,'Latest spatial attempt',data.runs.rolling);
    if(data.runs.rolling_success?.id!==data.runs.rolling?.id)run(health,'Last successful spatial workflow',data.runs.rolling_success);
    if(data.runs.scheduled?.id!==data.runs.rolling?.id)run(health,'Latest scheduled spatial attempt',data.runs.scheduled);
-   run(health,'Numerical archive',data.runs.archive);run(health,'Numerical restore proof',data.runs.restore);
+   if(data.runs.r2_trial)run(health,'R2 archive / restore trial',data.runs.r2_trial);
+   else{run(health,'Legacy numerical archive',data.runs.archive);run(health,'Legacy numerical restore proof',data.runs.restore);}
+   const checkpoint=data.refresh_health;
+   if(checkpoint&&Number.isSafeInteger(checkpoint.run)){
+    const phase=p=>({passed:'Passed',failed:'Requires review',not_required:'No new checkpoint',unknown:'Unknown'})[p?.status]||'Unknown';
+    const active=checkpoint.retention?.status==='not_required'?checkpoint.preflight?.active_managed:checkpoint.retention?.active_managed;
+    stats(health,[['Retention preflight',phase(checkpoint.preflight)],['Post-collection retention',phase(checkpoint.retention)],['Verified active checkpoints',active]]);
+    health.append(text('p','Checkpoint evidence: run '+checkpoint.run+' · '+checkpoint.as_of_utc+' · preflight counts reflect inventory before collection; unknown does not mean healthy.','section-note'));
+   }else health.append(text('p','Checkpoint health not yet recorded; a successful refresh is not proof of successful retention.','section-note'));
    const history=document.createElement('details');history.append(text('summary','Publication and research run history'));run(history,'Previous public deployment',data.runs.publication);run(history,'Prospective shadow research',data.runs.shadow);health.append(history);
    health.append(text('p','A successful workflow is not necessarily an advancing forecast or complete numerical archive. Inspect linked reports. Permanent Drive recovery and restore require separate proof.','section-note'));
    const s=data.shadow;if(!s){research.append(text('p','Counts-only artifact unavailable. Current skill cannot be established.','section-note'));return;}
@@ -96,6 +104,12 @@ function setupForecastWorkflow(){
    const support=(v,n)=>Number.isSafeInteger(v)?v+' / '+n:'Unavailable';
    stats(research,[['All-fits active evaluation days',support(s.integrated?.distinct_all_fits_active_days,30)],['All-fits active wet valid times',support(s.integrated?.distinct_all_fits_active_wet_times,20)],['AWOS freshness gate',s.awos_freshness_gate_passed?'Passed':'Not passed']]);
    const detail=document.createElement('details');detail.append(text('summary','Research sample and candidate counts'));
+   const m=s.matching;
+   if(m){
+    stats(research,[['Matched elapsed rows',support(m.matched,m.elapsed)],['Elapsed rows awaiting AWOS',m.awaiting_awos]]);
+    stats(detail,[['Future forecast rows',m.future_valid],['Before archive start',m.before_awos_archive],['Missing archive hour or rain window',m.missing_awos_hour],['Invalid or unavailable observation',m.invalid_or_unavailable_observation],['No elapsed AWOS archive',m.no_awos_archive]]);
+    detail.append(text('p','Counts are forecast rows, not unique observation hours. A six-hour rainfall window must contain all six interval-ending hourly observations. Awaiting AWOS is not a forecast error.','section-note'));
+   }else detail.append(text('p','This research artifact predates the matching-reason breakdown. Rerun research to distinguish archive latency from internal missing data.','section-note'));
    stats(detail,[['Source models',s.source_models],['Raw rows (current cycle)',s.raw_rows],['Candidate rows (current cycle)',s.candidate_rows],['Pending / unobserved rows',s.pending_or_unobserved_rows],['Scored groups',s.scored_groups],['Verified integrated vectors',s.integrated?.verified_vectors]]);research.append(detail);
    research.append(text('p','Review minima: 30 distinct verified days and 20 wet valid times with all three fits active. '+(s.integrated?.review_minimum_sample_met?'Sample minimum reported met; independent skill review still required.':'Sample minimum not established. No promotion.'),'section-note'));
   }catch(_){for(const e of [health,research])if(e)e.textContent='Workflow status unavailable. Check GitHub Actions directly; no readiness inferred.';}
@@ -104,4 +118,5 @@ function setupForecastWorkflow(){
  loadWorkflowReadiness=()=>{if(readinessRequested)return;readinessRequested=true;return status();};
  if(['tab-health','tab-verify'].some(id=>el(id)?.classList.contains('active')))loadWorkflowReadiness();
 }
+
 

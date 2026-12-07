@@ -436,3 +436,44 @@ def test_temperature_regime_preserves_missing_core_and_final_issue_gates():
     assert not s.build_forecast(INIT,issued,'a'*64,current,hist,stale,{}, {})['temperature_regime_attribution']['vectors']
     current.pop((s.CORE[0],INIT))
     assert not s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{}, {})['temperature_regime_attribution']['vectors']
+
+
+def test_matching_classifies_elapsed_future_and_archive_gaps():
+    now=INIT+timedelta(hours=12)
+    obs={INIT+timedelta(hours=h):obs_at(INIT) for h in (0,1,3,4,5,6,7,8)}
+    # A future record must never extend the usable archive window.
+    obs[now+timedelta(hours=1)]=obs_at(INIT)
+    bounds=s.observation_window(obs,now)
+    def reason(h, usable=True, rain=False):
+        return s.match_reason(obs,now,bounds,INIT+timedelta(hours=h),rain_window=rain,usable=usable)
+    assert reason(13)=='future_valid'
+    assert reason(9)=='awaiting_awos'
+    assert reason(-1)=='before_awos_archive'
+    assert reason(2)=='missing_awos_hour'
+    assert reason(6,rain=True)=='missing_awos_hour'
+    assert reason(8,rain=True)=='matched'
+    assert reason(3,usable=False)=='invalid_or_unavailable_observation'
+    assert reason(3,rain=True)=='before_awos_archive'
+    assert s.match_reason({},now,(None,None),INIT)=='no_awos_archive'
+
+
+def test_matching_counts_reconcile_without_changing_scores():
+    obs,hist,current=fixture();issued=INIT+timedelta(hours=8,minutes=20)
+    f=s.build_forecast(INIT,issued,'a'*64,current,hist,obs,{},{})
+    now=INIT+timedelta(hours=48)
+    for h in range(9,25):obs[INIT+timedelta(hours=h)]=obs_at(INIT)
+    # A missing interior hour and an invalid parameter are not archive latency.
+    del obs[INIT+timedelta(hours=17)]
+    obs[INIT+timedelta(hours=24)]={**obs_at(INIT),'temperature_2m':None}
+    report=s.verify_forecasts([f],obs,now,{})
+    for result,pending_key in ((report,'pending_or_unobserved_rows'),(report['integrated'],'pending_or_unobserved_vectors')):
+        m=result['matching']
+        assert m['total']==sum(m[k] for k in s.MATCHING_REASONS)
+        assert m['elapsed']==m['total']-m['future_valid']
+        assert result[pending_key]==m['total']-m['matched']
+        assert m['awaiting_awos']>0 and m['missing_awos_hour']>0
+        assert m['invalid_or_unavailable_observation']>0 and m['future_valid']>0
+    assert report['matching']['total']==len(f['rows'])
+    assert report['matching']['matched']==sum(x['n'] for x in report['scores'])
+    assert report['integrated']['matching']['matched']==report['integrated']['verified_vectors']
+

@@ -8,6 +8,29 @@ from src.storage_incremental_archive import rclone_copy
 from src.storage_snapshot import file_digest
 
 PREFIX="wawp:checkpoints/rolling"
+THROTTLING_REASONS={"rateLimitExceeded","userRateLimitExceeded"}
+DRIVE_REASONS=THROTTLING_REASONS|{"dailyLimitExceeded","quotaExceeded","storageQuotaExceeded","insufficientPermissions","insufficientFilePermissions","appNotAuthorizedToFile","domainPolicy","downloadRestrictedForRevision","cannotDownloadFile","forbidden","notFound","authError","backendError"}
+RETRY_STATUS={408,429,500,502,503,504}
+
+def drive_error_reason(response):
+    """Read a bounded error body; expose only an allowlisted reason, never text/IDs."""
+    try:
+        body=bytearray()
+        for chunk in response.iter_content(4096):
+            body.extend(chunk)
+            if len(body)>16384:return "unknown"
+        errors=json.loads(body)["error"]["errors"]
+        reasons={e["reason"] for e in errors}
+        if reasons and reasons<=THROTTLING_REASONS:return sorted(reasons)[0]
+        if len(reasons)==1 and reasons<=DRIVE_REASONS:return next(iter(reasons))
+    except (ValueError,KeyError,TypeError,requests.RequestException):pass
+    return "unknown"
+
+class DriveReadbackError(ValueError):
+    def __init__(self,diagnostic):
+        self.diagnostic=diagnostic
+        super().__init__("Drive ID readback failed: "+json.dumps(diagnostic,sort_keys=True))
+
 def need(ok,msg):
     if not ok:raise ValueError(msg)
 def config():
@@ -43,12 +66,15 @@ class RollingTransport:
         fid=info["id"];need(re.fullmatch(r"[A-Za-z0-9_-]+",fid),"Invalid Drive object ID")
         return "https://www.googleapis.com/drive/v3/files/"+quote(fid,safe="")
     def _get(self,info,params,dest=None):
-        last="unknown"
-        for delay in (0,4,12,25):
+        operation="media" if dest is not None else "metadata"
+        started=time.monotonic()
+        refreshed=False
+        for attempt,delay in enumerate((0,4,12,25),1):
             if delay:time.sleep(delay)
             if dest is not None and dest.exists():dest.unlink()
+            status=None;reason="transport_error";retry=True
             try:
-                with requests.get(self._url(info),params=params,headers=self._headers(),stream=dest is not None,timeout=(20,60),allow_redirects=False) as resp:
+                with requests.get(self._url(info),params=params,headers=self._headers(),stream=True,timeout=(20,60),allow_redirects=False) as resp:
                     if resp.status_code==200:
                         if dest is None:return resp.json()
                         count=0
@@ -56,11 +82,17 @@ class RollingTransport:
                             for chunk in resp.iter_content(1024*1024):
                                 count+=len(chunk);need(count<=info["size"],"Oversized Drive payload");f.write(chunk)
                         need(count==info["size"],"Drive size mismatch");return
-                    last=str(resp.status_code)
-                    if resp.status_code==401:self.inventory()
-                    elif resp.status_code not in (403,404,408,429,500,502,503,504):break
-            except requests.RequestException as e:last=type(e).__name__
-        raise ValueError("Drive ID readback failed: "+last)
+                    status=resp.status_code
+                    reason=drive_error_reason(resp)
+                    retry=status in RETRY_STATUS or (status==403 and reason in THROTTLING_REASONS)
+                    if status==401 and not refreshed:
+                        # Existing rclone inventory refresh may renew the OAuth token.
+                        self.inventory();refreshed=True;retry=True
+            except requests.RequestException:
+                pass
+            diagnostic={"operation":operation,"http_status":status,"reason":reason,"attempt":attempt,"elapsed_seconds":round(time.monotonic()-started,1),"retrying":retry and attempt<4}
+            print("DRIVE_READBACK_DIAGNOSTIC "+json.dumps(diagnostic,sort_keys=True),flush=True)
+            if not diagnostic["retrying"]:raise DriveReadbackError(diagnostic)
     def metadata(self,name,info,*,trashed=False):
         if self.kind=="local":
             if trashed:
