@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from scripts.verify_preview_append import verify
-from src.rolling_checkpoint_transport import RollingTransport, need
+from src.rolling_checkpoint_transport import DriveReadbackError, RollingTransport, need
 import requests
 from src.storage_snapshot import file_digest, manifest_path, restore, select_asset, verify_asset
 
@@ -123,15 +123,19 @@ def retire(repo,release_id,checkpoint,latest_db,report_path):
             rec={"version":1,"data":assets[name],"manifest":assets[name+".json"]}
             registration(name,rec)
             inv=t.inventory()
+            report["active_managed"]=sum(name_allowed(n) for n in inv)
+            report["stage"]="latest_readback"
             with tempfile.TemporaryDirectory(dir=work) as sub:
                 p=Path(sub);a=verify_pair(p,name,rec,t,inv)
                 latest=restore(a,p/"latest.db")
                 need(latest["database_sha256"]==file_digest(latest_db),"Latest Drive database differs from verified release")
             # Existing registration is read/compared, not replaced.
+            report["stage"]="registration"
             reg=name+".registered.json"
             inv[reg]=t.put_json(reg,rec,work)
             assert_state(repo,release_id,t,name,inv,assets)
             records={};pending={}
+            report["stage"]="inventory_reconciliation"
             for f in sorted(inv):
                 if not f.endswith(".registered.json"):continue
                 n=f.removesuffix(".registered.json")
@@ -153,6 +157,7 @@ def retire(repo,release_id,checkpoint,latest_db,report_path):
             # Verify retained rollback copies before any retirement. Latest was checked above.
             if candidates:
                 for n in sorted(keep-{name}):
+                    report["stage"]="rollback_readback"
                     old=records[n]
                     need(all(assets.get(old[k]["name"])==old[k] for k in ("data","manifest")),"Retained release identity mismatch")
                     with tempfile.TemporaryDirectory(dir=work) as sub:
@@ -193,6 +198,7 @@ def retire(repo,release_id,checkpoint,latest_db,report_path):
                 if n in inv:
                     assert_state(repo,release_id,t,name,inv,assets)
                     t.trash(n,intent["drive_data"]);inv.pop(n)
+                    report["active_managed"]=sum(name_allowed(v) for v in inv)
                     assert_state(repo,release_id,t,name,inv,assets)
                 else:t.metadata(n,intent["drive_data"],trashed=True)
                 inv[n+".retired.json"]=t.put_json(n+".retired.json",receipt(intent),work)
@@ -201,9 +207,14 @@ def retire(repo,release_id,checkpoint,latest_db,report_path):
             report["active_managed"]=sum(name_allowed(n) for n in inv)
             report["stage"]="complete"
     except (ValueError,KeyError,OSError,subprocess.CalledProcessError,subprocess.TimeoutExpired,sqlite3.Error,requests.RequestException) as exc:
-        report["skipped"].append({"stage":report["stage"],"reason":type(exc).__name__})
+        failure={"stage":report["stage"],"reason":type(exc).__name__}
+        if isinstance(exc,DriveReadbackError):failure["drive_readback"]=exc.diagnostic
+        report["skipped"].append(failure)
+        # Audit only: a partial inventory count is a snapshot, not proof of retirement.
+        report["active_managed_verified"]=False
         raise ValueError("Checkpoint retirement requires review; pending work must reconcile before acquisition") from exc
     finally:
+        if report["stage"]=="complete":report["active_managed_verified"]=True
         report_path.write_text(json.dumps(report,indent=2)+"\n")
         print(json.dumps(report,indent=2))
 

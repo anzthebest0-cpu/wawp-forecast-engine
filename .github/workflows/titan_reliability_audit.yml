@@ -3,12 +3,57 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/titan_reliability_audit.yml', 'scripts/titan_reliability_audit.py']
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/titan_reliability_audit.yml'
+      - '.github/workflows/wawp_model_only_refresh.yml'
+      - 'scripts/titan_refresh_health.py'
+      - 'scripts/titan_workflow_readiness.py'
+      - 'src/rolling_checkpoint_transport.py'
+      - 'src/checkpoint_retention.py'
+      - 'tests/test_drive_readback_diagnostics.py'
+      - 'tests/test_titan_refresh_health.py'
+      - 'tests/test_checkpoint_retention.py'
+      - 'services/forecast-watchdog/**'
   workflow_dispatch:
+  schedule:
+    - cron: '43 * * * *'
 permissions:
   contents: read
   actions: read
 jobs:
+  fixture-tests:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate transport and monitoring with local fixtures only
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y rclone zstd
+          python -m pip install pytest requests numpy pandas PyYAML -c requirements-preview-constraints.txt
+          PYTHONPATH=. python -m pytest -q tests/test_checkpoint_retention.py tests/test_drive_readback_diagnostics.py tests/test_titan_refresh_health.py
+          node --test services/forecast-watchdog/test.mjs
+          node --check docs/forecast-workflow.js
+          python - <<'PY'
+          import pathlib, subprocess, yaml
+          for name in ('titan_reliability_audit.yml','wawp_model_only_refresh.yml'):
+              config=yaml.safe_load((pathlib.Path('.github/workflows')/name).read_text())
+              for job in config['jobs'].values():
+                  for step in job.get('steps', []):
+                      if 'run' in step:
+                          subprocess.run(['bash','-n'],input=step['run'],text=True,check=True)
+          PY
   audit:
+    if: github.event_name != 'schedule' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -28,7 +73,7 @@ jobs:
           path: artifacts/titan-reliability-audit.json
           retention-days: 7
   status:
-    if: always()
+    if: always() && github.event_name != 'schedule' && github.ref == 'refs/heads/main'
     needs: audit
     runs-on: ubuntu-latest
     permissions:
@@ -45,3 +90,25 @@ jobs:
             -f state="$state" -f context='titan/reliability-audit' \
             -f description='Audit execution only; inspect individual findings' \
             -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+  monitor:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Inspect latest public point freshness and completed refresh health
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/titan_refresh_health.py monitor artifacts/titan-refresh-monitor.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: titan-refresh-monitor-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/titan-refresh-monitor.json
+          retention-days: 7
+          if-no-files-found: warn

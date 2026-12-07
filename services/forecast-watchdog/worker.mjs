@@ -1,5 +1,12 @@
 import {tick,reserveDecision} from './core.mjs';
 
+// Log severity only; never change dispatch eligibility, quotas, or source checks.
+export function severity(outcome){
+ if(['check_failed','no_token','workflow_inactive','dispatch_uncertain','dispatch_rejected'].includes(outcome.status)||['expired','unavailable'].includes(outcome.reason))return 'error';
+ if(outcome.reason==='approaching_expiry'&&outcome.minutes_remaining<=60)return 'warn';
+ return 'log';
+}
+
 // Private Durable Object, one instance, storage only for bounded dispatch timestamps.
 export class DispatchGuard {
  constructor(ctx,env){this.ctx=ctx;this.env=env;}
@@ -22,6 +29,6 @@ export default {
   const r=await stub.fetch('https://watchdog.internal/tick',{method:'POST'});
   if(!r.ok)throw Error('watchdog_guard_unavailable');
   const outcome=await r.json();
-  console.log(JSON.stringify({event:'titan_forecast_watchdog',...outcome}));
+  console[severity(outcome)](JSON.stringify({event:'titan_forecast_watchdog',...outcome}));
  }
 };

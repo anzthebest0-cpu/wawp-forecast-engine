@@ -40,3 +40,15 @@ Review 24–48 hours of freshness, refresh frequency, overlap and failures. If r
 
 ## Limits
 The fallback does not solve provider failures, Google Drive rate limits, archive verification failures, or GitHub Actions capacity limits. It never extends stale data or publishes without the existing gate. There is no live Cloudflare deployment or credential in this repository; the operator must deploy and activate it. Tests use synthetic manifests and mocked API calls, not live credentials. Keep the token private. Check GitHub and Cloudflare account quotas and token expiry.
+### Observability
+
+Scheduled watchdog outcomes retain their existing `titan_forecast_watchdog`
+JSON shape. After deploying the updated Worker, expired/unavailable guidance,
+failed checks, missing token, inactive workflow and rejected/uncertain dispatch
+appear at error severity. Approaching expiry at 60 minutes or less appears as
+a warning. Busy or cooldown decisions still follow the existing dispatch rules;
+severity does not authorize extra dispatches. Filter Cloudflare Observability
+for `titan_forecast_watchdog` and inspect the `status` and `reason` fields.
+Logs are not an external notification channel. A source-code merge does not
+install this Worker version; use the existing authorized deployment procedure.
+

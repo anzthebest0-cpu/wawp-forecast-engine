@@ -9,7 +9,7 @@ NOW=datetime.now(timezone.utc)
 ORIGIN="https://anzthebest0-cpu.github.io"
 SITE=ORIGIN+"/wawp-forecast-engine/data/"
 AWOS="https://wawp-forecast-engine.anzthebest0.workers.dev"
-NAMES={"WAWP Model-Only Refresh","WAWP Publish Verified Model Preview","TITAN rolling spatial research refresh","TITAN private numerical archive","TITAN numerical restore proof","WAWP Prospective Shadow Research"}
+NAMES={"WAWP Model-Only Refresh","WAWP Publish Verified Model Preview","TITAN rolling spatial research refresh","TITAN R2 regional archive trial","WAWP Prospective Shadow Research"}
 def utc(s):
     try:
         d=datetime.fromisoformat(s.replace("Z","+00:00"))

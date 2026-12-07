@@ -1,7 +1,8 @@
 # Scheduled model-only collection and bounded checkpoint generations
 
-The new scheduled workflow runs four times per day at 00:30, 06:30,
-12:30 and 18:30 UTC (02:30, 08:30, 14:30 and 20:30 WITA). A collection
+The scheduled model-only workflow is configured eight times per day, at minute
+17 of 00, 03, 06, 09, 12, 15, 18 and 21 UTC (08:17, 11:17, 14:17,
+17:17, 20:17, 23:17, 02:17 and 05:17 WITA). A collection
 may start late on GitHub Actions; it does not change the six-hour absolute
 expiry policy. During gaps or provider outages the dashboard may be
 unavailable, rather than showing an expired forecast. Manual refresh and
@@ -50,8 +51,8 @@ At the initial 74 MB checkpoint size the active managed generations occupy
 roughly 222 MB per backend, plus pinned pre-policy assets. The full database
 can still grow as forecast history grows; this avoids multiplying identical
 historical data in every checkpoint without deleting scientific history.
-At four ~74 MB checkpoints/day, a 30-day Trash window can temporarily hold
-roughly 8.9 GB of superseded payloads before Google removes them. Do not
+At eight new ~80 MB checkpoints/day, a 30-day Trash window could temporarily hold
+roughly 19.2 GB of superseded payloads (theoretical estimate, not measured use). Do not
 empty all Trash; review targeted managed files and quota as needed.
 Native-archive partitioning and longer-term quota tuning remain separate work.
 
@@ -61,3 +62,25 @@ Following the approved one-time retirement in run 45736679913, the candidate imp
 The new rolling checkpoint publication uses the same ID-based readback for the payload and manifest, with the manifest uploaded only after the payload matches. Other archival transports are unchanged.
 
 An interrupted upload can leave a payload without its manifest or immutable registration. Inventory reads now retry transient subprocess timeouts up to three attempts; persistent failures and unregistered names still block acquisition. Review the failed-run logs, exact rolling object identity, registered generations and GitHub release pair before moving an incomplete payload to a separate `checkpoints/recovery-quarantine/` folder. Preserve its exact bytes and archived source responses; do not fabricate a manifest or delete the unknown payload. Rerun only after confirming the verified rolling inventory is complete.
+
+## Reliability monitoring
+
+Drive ID readback logs `DRIVE_READBACK_DIAGNOSTIC` with operation (metadata/media),
+HTTP status, allowlisted reason, attempt and elapsed time. A 403 retries only
+when the response identifies rate limiting explicitly. Unknown or permission
+403 responses stop and require review; never broaden permissions automatically.
+HTTP 429 and transient service errors retain bounded read retries. No raw
+response bodies, object IDs or credentials are included in these diagnostics.
+Retirement reports distinguish latest, registration, inventory and rollback
+readback failures. The preflight remains fail-closed and post-collection failure
+never invalidates an independently verified checkpoint or weakens retention guards.
+
+An attempt-specific counts-only health artifact and job summary distinguish
+passed, failed, unknown and no-new-checkpoint retention. The hourly read-only
+TITAN reliability audit monitor (minute 43 UTC) checks the deployed manifest's
+absolute expiry and latest completed refresh/retention evidence. It warns within
+120 minutes of expiry and marks expired/unavailable/invalid guidance, explicit
+refresh failures and failed retention as errors. No artifact means unknown, not
+proof of health. GitHub scheduling can itself be late; the separate Cloudflare
+watchdog remains the independent fallback. GitHub error notifications depend on
+the operator's notification settings. No external alert channel is configured.

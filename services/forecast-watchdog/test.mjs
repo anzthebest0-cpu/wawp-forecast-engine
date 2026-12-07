@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {inspectManifest,reserveDecision,tick,LEAD,COOLDOWN,MAX_ATTEMPTS,WORKFLOW} from './core.mjs';
-import worker,{DispatchGuard} from './worker.mjs';
+import worker,{DispatchGuard,severity} from './worker.mjs';
 const now=Date.parse('2026-11-28T00:00:00Z'),hour=3600000;
 const iso=n=>new Date(n).toISOString();
 const manifest=(remaining=hour)=>({contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-5*hour),expires_at_utc:iso(now+remaining),row_count:10,models:{IFS:{expires_at_utc:iso(now+remaining)}},taf_status:'withheld_pending_independent_validation'});
@@ -106,4 +106,14 @@ test('redirects are rejected without following or forwarding credentials',async(
   const f=fixture(opts);const r=await f.run();assert.equal(r.status,'check_failed');assert.match(r.reason,/_redirect$/);assert.equal(f.posts(),0);
  }
  const f=fixture({post:307});assert.equal((await f.run()).status,'dispatch_rejected');assert.equal(f.posts(),1);
+});
+
+test('severity makes expiry and failed checks visible without changing dispatch decisions',()=>{
+ assert.equal(severity({status:'fresh',reason:'fresh'}),'log');
+ assert.equal(severity({status:'busy',reason:'approaching_expiry',minutes_remaining:61}),'log');
+ assert.equal(severity({status:'busy',reason:'approaching_expiry',minutes_remaining:60}),'warn');
+ assert.equal(severity({status:'busy',reason:'expired'}),'error');
+ assert.equal(severity({status:'dispatched',reason:'unavailable'}),'error');
+ assert.equal(severity({status:'check_failed'}),'error');
+ assert.equal(severity({status:'no_token'}),'error');
 });
