@@ -1629,6 +1629,53 @@ body:not(.point-active) .preview-controls{display:none;}
 :root.light-mode{--amber:#92400e;--amber-dim:#78350f;--green:#166534;--green-dim:#166534;--crimson:#be123c;}
 .apexcharts-legend-text{color:var(--text-secondary)!important;}
 .apexcharts-xaxis-title-text,.apexcharts-yaxis-title-text{fill:var(--text-secondary)!important;}
+
+/* Atmospheric diagnostics: compact catalog, one selected stage, two-chart comparison. */
+#tab-regional .header-bar{margin-bottom:6px;}
+#analysis-workspace [hidden]{display:none!important;}
+#analysis-workspace{min-width:0;}
+#analysis-workspace .analysis-desk-controls{position:sticky;top:0;z-index:4;padding:8px 10px;margin:0;display:grid;gap:5px;background:var(--col-surface-1);}
+#analysis-scales{margin:0;gap:5px;}
+.analysis-mobile-scale{display:none;}
+.analysis-picker-row{display:flex;align-items:center;gap:8px;min-width:0;}
+.analysis-picker-row label,.analysis-mobile-scale{min-width:0;color:var(--text-secondary);font-size:.8rem;align-items:center;gap:8px;}
+.analysis-picker-row label{display:flex;flex:1;}
+.analysis-picker-row select,.analysis-mobile-scale select,#analysis-clear{font:inherit;color:var(--text-primary);background:var(--bg-tertiary);border:1px solid var(--border-glass);border-radius:5px;padding:5px 8px;min-width:0;min-height:36px;}
+.analysis-picker-row select,.analysis-mobile-scale select{flex:1;max-width:100%;}
+#analysis-clear{cursor:pointer;font-size:.78rem;flex:none;}
+#analysis-question,#analysis-open-status{font-size:.75rem;line-height:1.4;margin:0;overflow-wrap:anywhere;}
+#analysis-question{font-weight:600;color:var(--text-primary);}
+#analysis-workspace .analysis-grid{display:flex;flex-direction:column;gap:6px;margin:6px 0 0;min-width:0;}
+#analysis-workspace .analysis-card{width:100%;padding:10px;gap:5px;}
+#analysis-workspace .analysis-comparison{padding:7px;width:100%;}
+#analysis-workspace .analysis-comparison-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));}
+#analysis-workspace .analysis-comparison-grid .diagnostic-card{grid-column:auto;}
+.analysis-guidance summary{cursor:pointer;color:var(--text-secondary);font-size:.76rem;line-height:1.45;}
+.analysis-guidance p{padding:5px 0;}
+#analysis-workspace .analysis-viewer{margin-top:3px;padding-top:6px;}
+#analysis-workspace .analysis-chart-media{margin-top:4px;display:flex;justify-content:center;align-items:center;}
+#analysis-workspace .analysis-chart-media img{max-width:100%;max-height:clamp(180px,calc(100dvh - 345px),560px);width:auto;height:auto;object-fit:contain;}
+#analysis-workspace .analysis-native-frame{height:clamp(300px,calc(100dvh - 325px),720px);}
+#aviation-product-sources>.section-note{margin:6px 0;font-size:.76rem;}
+@media(max-width:900px){
+ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;overflow:hidden;}
+ .regional-active .sidebar{flex:0 0 auto;position:static;height:auto;min-height:0;}
+ .regional-active .collection-details{display:none;}
+ .regional-active .content{height:auto;flex:1 1 0;min-height:0;overflow-y:auto;padding:6px 8px;}
+ .regional-active .aerodrome-strip{padding:4px 7px;gap:3px 7px;margin-bottom:4px;font-size:.7rem;}
+ .regional-active .aero-clock{display:none;}
+ .regional-active #preview-safety-banner{padding:5px 8px!important;margin-bottom:6px!important;font-size:.74rem;line-height:1.35;}
+ #analysis-scales{display:none;}
+ .analysis-mobile-scale{display:flex;}
+ .analysis-picker-row{gap:4px;}
+ .analysis-picker-row select,.analysis-mobile-scale select,#analysis-clear{min-height:44px;}
+ #analysis-workspace .analysis-desk-controls{padding:6px;gap:4px;}
+ #analysis-workspace .analysis-comparison-grid{grid-template-columns:minmax(0,1fr);}
+ #analysis-workspace .analysis-comparison-grid article:not(.analysis-selected){display:none!important;}
+ #analysis-workspace .analysis-chart-media img{max-height:clamp(175px,calc(100dvh - 425px),520px);}
+ #analysis-workspace .analysis-native-frame{height:clamp(310px,calc(100dvh - 400px),560px);}
+ #analysis-workspace .analysis-card{padding:7px;}
+}
 .apexcharts-gridline{stroke:var(--col-border);}
 :root.light-mode .section-note,:root.light-mode .observation-note{color:#475569;}
 .reference-unavailable{padding:8px 10px;border:1px solid var(--border-glass);border-radius:5px;}

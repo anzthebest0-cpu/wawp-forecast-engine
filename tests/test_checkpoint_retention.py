@@ -127,6 +127,44 @@ def test_unregistered_managed_payload_blocks_retirement(tmp_path,monkeypatch):
     with pytest.raises(ValueError,match='requires review'):
         retention.retire('repo',1,newest,db,tmp_path/'report.json')
     assert not deleted
+    assert json.loads((tmp_path/'report.json').read_text())['unregistered_active']==['wawp_forecasts-999-1.db.zst']
+
+def test_inventory_retries_only_transient_timeout(monkeypatch):
+    from src import rolling_checkpoint_transport as transport
+    import subprocess
+    monkeypatch.setattr(transport,'config',lambda:{'type':'local'})
+    monkeypatch.setattr(transport.time,'sleep',lambda _:None)
+    calls=[]
+    def read(command,**kwargs):
+        calls.append(command)
+        if len(calls)<3:raise subprocess.TimeoutExpired(command,120)
+        return '[{"Name":"sample","Size":1}]'
+    monkeypatch.setattr(transport.subprocess,'check_output',read)
+    assert transport.RollingTransport().inventory()=={'sample':{'id':'sample','size':1}}
+    assert len(calls)==3
+
+def test_inventory_persistent_timeout_remains_failure(monkeypatch):
+    from src import rolling_checkpoint_transport as transport
+    import subprocess
+    monkeypatch.setattr(transport,'config',lambda:{'type':'local'})
+    monkeypatch.setattr(transport.time,'sleep',lambda _:None)
+    calls=[]
+    def read(command,**kwargs):
+        calls.append(command);raise subprocess.TimeoutExpired(command,120)
+    monkeypatch.setattr(transport.subprocess,'check_output',read)
+    with pytest.raises(subprocess.TimeoutExpired):transport.RollingTransport().inventory()
+    assert len(calls)==3
+
+def test_inventory_command_failure_not_retried(monkeypatch):
+    from src import rolling_checkpoint_transport as transport
+    import subprocess
+    monkeypatch.setattr(transport,'config',lambda:{'type':'local'})
+    calls=[]
+    def read(command,**kwargs):
+        calls.append(command);raise subprocess.CalledProcessError(1,command)
+    monkeypatch.setattr(transport.subprocess,'check_output',read)
+    with pytest.raises(subprocess.CalledProcessError):transport.RollingTransport().inventory()
+    assert len(calls)==1
 
 def test_download_counter_not_asset_identity():
     a={'id':1,'name':'x','size':1,'digest':'sha256:a','state':'uploaded','created_at':'t','download_count':1}

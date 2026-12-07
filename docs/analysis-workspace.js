@@ -239,6 +239,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Tita
 function setupAnalysisWorkspace(){
     const root=document.getElementById('analysis-workspace');if(!root)return;
     const filters=document.getElementById('analysis-scales'),cards=document.getElementById('analysis-cards'),question=document.getElementById('analysis-question');
+    const scaleSelect=document.getElementById('analysis-scale-select'),productSelect=document.getElementById('analysis-product-select'),clear=document.getElementById('analysis-clear'),openStatus=document.getElementById('analysis-open-status');
+    const aviationSection=document.getElementById('aviation-product-sources'),aviation=document.getElementById('aviation-chart-cards');
+    const groups=[...TitanAnalysis.scales,{id:'aviation',title:'Official aviation',question:'Check official BMKG aviation charts and warning validity.'}];
+    let activeGrid=cards,catalog=[],selectedKey='',activeScale='';
     const create=(tag,content,cls)=>{const el=document.createElement(tag);if(content)el.textContent=content;if(cls)el.className=cls;return el;};
     const button=(label,handler)=>{const b=create('button',label);b.type='button';b.addEventListener('click',handler);return b;};
     const link=(label,url)=>{const a=create('a',label);a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a;};
@@ -247,11 +251,38 @@ function setupAnalysisWorkspace(){
         for(const [value,text] of values){const o=create('option',text);o.value=value;s.append(o);}
         return s;
     };
+    function updateVisible(message=''){
+        const selected=catalog.find(card=>card.dataset.analysisKey===selectedKey);
+        const opened=catalog.filter(card=>card.classList.contains('is-expanded'));
+        for(const card of catalog){
+            const chosen=card===selected,expanded=card.classList.contains('is-expanded');
+            card.hidden=!chosen&&!expanded;card.classList.toggle('analysis-selected',chosen);
+        }
+        const comparison=activeGrid.querySelector(':scope > .analysis-comparison');
+        if(comparison)comparison.hidden=!selected?.classList.contains('is-expanded');
+        for(const option of productSelect.options){const card=catalog.find(c=>c.dataset.analysisKey===option.value);option.textContent=card.querySelector('h4').textContent+(card.classList.contains('is-expanded')?' (open)':'');}
+        productSelect.value=selectedKey;clear.hidden=!opened.length;
+        openStatus.textContent=message||(opened.length?`${opened.length} of 2 charts open · select an open product to review or hide. Verify printed valid times and legends.`:'Charts load only on request. Verify printed valid times and legends.');
+    }
+    function choose(key){
+        if(!catalog.some(card=>card.dataset.analysisKey===key))return;
+        selectedKey=key;updateVisible();
+    }
+    function closeAll(){
+        for(const card of catalog.filter(c=>c.classList.contains('is-expanded')))card.querySelector('.analysis-toggle').click();
+    }
+    function guidance(card,item,collapsible){
+        const note=create('p',item.prompt);
+        if(!collapsible){card.append(note);return;}
+        const detail=create('details',null,'analysis-guidance');detail.append(create('summary','Interpretation & limitations'),note);card.append(detail);
+    }
     function expandable(card,actions,panel,id,onShow,onHide){
         panel.id='analysis-content-'+id;panel.hidden=true;
         let placeholder=null,comparison=null;
         const toggle=button('Show chart',()=>{
-            const open=panel.hidden;panel.hidden=!open;card.classList.toggle('is-expanded',open);
+            const open=panel.hidden;
+            if(open&&catalog.filter(c=>c.classList.contains('is-expanded')).length>=2){updateVisible('Two charts are already open. Select an open product and hide it, or close all charts.');return;}
+            panel.hidden=!open;card.classList.toggle('is-expanded',open);
             toggle.textContent=open?'Hide chart':'Show chart';toggle.setAttribute('aria-expanded',String(open));
             if(open){
                 const grid=card.parentElement;
@@ -269,20 +300,22 @@ function setupAnalysisWorkspace(){
                 if(!comparison?.querySelector('.analysis-comparison-grid > article'))comparison?.remove();
                 comparison=null;
             }
-            toggle.focus({preventScroll:true});card.scrollIntoView({block:'nearest'});
+            updateVisible();
+            if(card.dataset.analysisKey===selectedKey)toggle.focus({preventScroll:true});
         });
         toggle.className='analysis-toggle';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',panel.id);
         actions.prepend(toggle);card.append(actions,panel);
     }
     function sourceCard(item){
         const card=create('article',null,'analysis-card');card.dataset.analysisSource=item.id;
-        card.append(create('h4',item.title),create('div',item.source+' · '+item.type,'analysis-meta'),create('p',item.prompt));
+        card.append(create('h4',item.title),create('div',item.source+' · '+item.type,'analysis-meta'));guidance(card,item,Boolean(item.image||item.kind));
         const actions=create('div',null,'analysis-actions');
         if(item.url)actions.append(link('Source ↗',item.url));
         if(item.secondary)actions.append(link(item.secondary.label,item.secondary.url));
-        if(['radar','ir','satellite','obs','awos'].includes(item.id))actions.append(button('Observation monitor',()=>switchTab('tab-observations')));
+        if(['radar','ir','satellite'].includes(item.id))actions.append(button('Nowcast & remote sensing',()=>switchTab('tab-nowcast')));
+        if(['obs','awos'].includes(item.id))actions.append(button('Station observations',()=>switchTab('tab-observations')));
         if(item.id==='clim')actions.append(button('Open climatology',()=>switchTab('tab-climatology')));
-        if(['lowlevel','instability','shear'].includes(item.id))actions.append(button('Official aviation products',()=>document.getElementById('aviation-product-sources').scrollIntoView({block:'center'})));
+        if(['lowlevel','instability','shear'].includes(item.id))actions.append(button('Official aviation products',()=>render('aviation')));
         if(!item.image&&!item.kind){card.append(actions);return card;}
         const panel=create('div',null,'analysis-viewer');
         const controls=create('div',null,'analysis-actions analysis-chart-controls');
@@ -333,7 +366,7 @@ function setupAnalysisWorkspace(){
     }
     function diagnosticCard(item,index){
         const card=create('article',null,'analysis-card diagnostic-card');card.dataset.analysisDiagnostic=item.scale+'-'+index;
-        card.append(create('h4',item.title),create('div','TITAN · model forecast diagnostic','analysis-meta'),create('p',item.prompt));
+        card.append(create('h4',item.title),create('div','TITAN · model forecast diagnostic','analysis-meta'));guidance(card,item,true);
         const actions=create('div',null,'analysis-actions');
         for(const product of item.products){const b=button(product.label,()=>openSpatialDiagnostic(product.id,item.domain));b.dataset.diagnostic=product.id;actions.append(b);}
         const panel=create('div',null,'analysis-viewer');const controls=create('div',null,'analysis-actions analysis-chart-controls');
@@ -351,14 +384,22 @@ function setupAnalysisWorkspace(){
         return card;
     }
     function render(scale){
-        const s=TitanAnalysis.scales.find(x=>x.id===scale);if(!s)return;
-        question.textContent=s.question;cards.replaceChildren();
+        const s=groups.find(x=>x.id===scale);if(!s||activeScale===scale)return;
+        closeAll();activeScale=scale;question.textContent=s.question;
+        const isAviation=scale==='aviation';cards.hidden=isAviation;aviationSection.hidden=!isAviation;
+        activeGrid=isAviation?aviation:cards;
+        if(!isAviation){
+            cards.replaceChildren();
+            TitanWorkflow.diagnostics.filter(x=>x.scale===scale).forEach((item,i)=>cards.append(diagnosticCard(item,i)));
+            TitanAnalysis.forScale(scale).forEach(item=>cards.append(sourceCard(item)));
+        }
         filters.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scale===scale?'true':'false'));
-        TitanWorkflow.diagnostics.filter(x=>x.scale===scale).forEach((item,i)=>cards.append(diagnosticCard(item,i)));
-        TitanAnalysis.forScale(scale).forEach(item=>cards.append(sourceCard(item)));
+        scaleSelect.value=scale;catalog=[...activeGrid.querySelectorAll(':scope > article')];productSelect.replaceChildren();
+        for(const card of catalog){card.dataset.analysisKey=card.dataset.analysisSource||card.dataset.analysisDiagnostic;const option=create('option',card.querySelector('h4').textContent);option.value=card.dataset.analysisKey;productSelect.append(option);}
+        selectedKey=catalog[0]?.dataset.analysisKey||'';updateVisible();
     }
-    TitanAnalysis.scales.forEach(s=>{const b=create('button',s.title);b.type='button';b.dataset.scale=s.id;b.addEventListener('click',()=>render(s.id));filters.append(b);});
-    const aviation=document.getElementById('aviation-chart-cards');
+    groups.forEach(s=>{const b=create('button',s.title);b.type='button';b.dataset.scale=s.id;b.addEventListener('click',()=>render(s.id));filters.append(b);const option=create('option',s.title);option.value=s.id;scaleSelect.append(option);});
+    scaleSelect.addEventListener('change',()=>render(scaleSelect.value));productSelect.addEventListener('change',()=>choose(productSelect.value));clear.addEventListener('click',()=>{closeAll();productSelect.focus({preventScroll:true});});
     TitanAnalysis.aviationSources.forEach(item=>aviation.append(sourceCard(item)));
     render('global');
 }
