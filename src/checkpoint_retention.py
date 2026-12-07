@@ -142,7 +142,10 @@ def retire(repo,release_id,checkpoint,latest_db,report_path):
                 old=t.read_json(f,inv[f],work);registration(n,old);records[n]=old
                 journal=n+".retiring.json"
                 if journal in inv:pending[n]=t.read_json(journal,inv[journal],work)
-            need(all(n in records for n in inv if name_allowed(n)),"Unregistered active managed checkpoint")
+            unknown=sorted(n for n in inv if name_allowed(n) and n not in records)
+            if unknown:
+                report["unregistered_active"]=unknown
+                raise ValueError("Unregistered active managed checkpoint: "+", ".join(unknown))
             need(all(f.removesuffix(".retiring.json") in records or f.removesuffix(".retiring.json")+".retired.json" in inv for f in inv if f.endswith(".retiring.json")),"Orphan retirement journal")
             candidates=eligible(records,name);keep=set(records)-set(candidates)
             need(set(pending)<=set(candidates),"Pending retirement is not eligible")

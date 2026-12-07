@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
-    <script src="analysis-workspace.js?v=p8-ergonomics"></script>
+    <script src="analysis-workspace.js?v=p18-analysis-desk"></script>
     <script src="forecast-workflow.js?v=p15-verification"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
@@ -24,7 +24,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p17-climate-desk">
+    <link rel="stylesheet" href="style.css?v=p18-analysis-desk">
 </head>
 <body>
 
@@ -382,16 +382,19 @@
                 <h2>Multi-scale Atmospheric Analysis</h2>
             </div>
             
-            <div id="analysis-workspace" class="panel">
-                <p class="section-note">Expand the charts you need and compare their valid times. Source charts and TITAN model diagnostics retain their own legends and timestamps.</p>
-                <div id="analysis-scales" class="analysis-actions" role="group" aria-label="Atmospheric scale"></div>
-                <h3 id="analysis-question"></h3>
+            <div id="analysis-workspace">
+                <div class="panel analysis-desk-controls">
+                    <div id="analysis-scales" class="analysis-actions" role="group" aria-label="Atmospheric scale"></div>
+                    <label class="analysis-mobile-scale">Scale <select id="analysis-scale-select" aria-label="Atmospheric scale"></select></label>
+                    <div class="analysis-picker-row"><label>Product <select id="analysis-product-select" aria-label="Atmospheric diagnostic product"></select></label><button type="button" id="analysis-clear" hidden>Close all charts</button></div>
+                    <p id="analysis-question" class="analysis-question"></p>
+                    <p id="analysis-open-status" class="section-note" role="status">Charts load only on request. Compare printed valid times and legends.</p>
+                </div>
                 <div id="analysis-cards" class="analysis-grid"></div>
-            </div>
-            <div class="panel" id="aviation-product-sources">
-                <h3>Official BMKG aviation products</h3>
-                <p class="section-note">Select a requested chart and verify its printed issue time, validity, coverage and flight levels.</p>
-                <div id="aviation-chart-cards" class="analysis-grid"></div>
+                <div id="aviation-product-sources" hidden>
+                    <p class="section-note">Verify printed issue time, validity, coverage and flight levels.</p>
+                    <div id="aviation-chart-cards" class="analysis-grid"></div>
+                </div>
             </div>
             </section>
 

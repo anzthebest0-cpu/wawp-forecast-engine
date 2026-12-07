@@ -18,7 +18,18 @@ class RollingTransport:
         self.kind=config()["type"]
         need(self.kind in ("drive","local"),"Unsupported rolling archive backend")
     def inventory(self):
-        rows=json.loads(subprocess.check_output(["rclone","lsjson",PREFIX,"--files-only","--no-modtime","--no-mimetype"],text=True,timeout=120))
+        # Inventory is a read-only operation. Retry transient timeouts, especially
+        # after payload upload but before manifest verification. Never retry a
+        # mutation, invalid inventory or a permission failure as though it passed.
+        command=["rclone","lsjson",PREFIX,"--files-only","--no-modtime","--no-mimetype"]
+        for delay in (0,5,15):
+            if delay:time.sleep(delay)
+            try:
+                raw=subprocess.check_output(command,text=True,timeout=120)
+                break
+            except subprocess.TimeoutExpired:
+                if delay==15:raise
+        rows=json.loads(raw)
         names=[x["Name"] for x in rows];need(len(names)==len(set(names)),"Duplicate rolling names")
         out={x["Name"]:{"id":x.get("ID") if self.kind=="drive" else x["Name"],"size":x["Size"]} for x in rows}
         need(all(isinstance(x["id"],str) and x["id"] for x in out.values()),"Missing rolling object ID")
