@@ -267,6 +267,17 @@ function setupAnalysisWorkspace(){
     function choose(key){
         if(!catalog.some(card=>card.dataset.analysisKey===key))return;
         selectedKey=key;updateVisible();
+        if(catalog.find(card=>card.dataset.analysisKey===key)?.classList.contains('is-expanded'))focusDesk();
+    }
+    function focusDesk(){
+        // Bring the product controls and chart into the viewport together;
+        // the global station/freshness header remains accessible above them.
+        requestAnimationFrame(()=>{
+            if(!document.getElementById('tab-regional').classList.contains('active'))return;
+            const surface=document.querySelector('.content');
+            const top=surface.scrollTop+root.getBoundingClientRect().top-surface.getBoundingClientRect().top-4;
+            if(top>surface.scrollTop)surface.scrollTop=top;
+        });
     }
     function closeAll(){
         for(const card of catalog.filter(c=>c.classList.contains('is-expanded')))card.querySelector('.analysis-toggle').click();
@@ -302,6 +313,7 @@ function setupAnalysisWorkspace(){
             }
             updateVisible();
             if(card.dataset.analysisKey===selectedKey)toggle.focus({preventScroll:true});
+            if(open)focusDesk();
         });
         toggle.className='analysis-toggle';toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',panel.id);
         actions.prepend(toggle);card.append(actions,panel);
@@ -333,7 +345,7 @@ function setupAnalysisWorkspace(){
         const full=link('Full-size image ↗','#');full.hidden=true;
         const refresh=button('Refresh',()=>load(true));
         if(mode)controls.append(mode);
-        controls.append(dateLabel,hourLabel,levelLabel,refresh,full);panel.append(controls,status,media);
+        controls.append(dateLabel,hourLabel,levelLabel,refresh,full);controls.hidden=true;actions.append(controls);panel.append(status,media);
         function controlVisibility(){
             const chart=mode?.value==='alternate'?item.alternate:item;
             dateLabel.hidden=!['sigwx-medium','sigwx-high','mjo-outlook'].includes(chart.kind);
@@ -352,6 +364,7 @@ function setupAnalysisWorkspace(){
                 if(attempt!==request||panel.hidden||!card.isConnected)return;
                 img.hidden=false;full.href=url.href;full.hidden=false;
                 status.textContent='Retrieved '+new Date().toISOString().slice(0,19)+' UTC (not chart validity). Check original printed times and legend.';
+                if(card.dataset.analysisKey===selectedKey)focusDesk();
             };
             img.onerror=()=>{
                 if(attempt!==request||panel.hidden||!card.isConnected)return;
@@ -361,7 +374,7 @@ function setupAnalysisWorkspace(){
         }
         for(const input of [mode,date,hour,level])if(input)input.addEventListener('change',()=>load());
         controlVisibility();
-        expandable(card,actions,panel,item.id,()=>load(),()=>{++request;media.replaceChildren();full.hidden=true;status.textContent='Chart hidden.';});
+        expandable(card,actions,panel,item.id,()=>{controls.hidden=false;load();},()=>{++request;controls.hidden=true;media.replaceChildren();full.hidden=true;status.textContent='Chart hidden.';});
         return card;
     }
     function diagnosticCard(item,index){

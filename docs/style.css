@@ -1653,6 +1653,10 @@ body:not(.point-active) .preview-controls{display:none;}
 .analysis-guidance summary{cursor:pointer;color:var(--text-secondary);font-size:.76rem;line-height:1.45;}
 .analysis-guidance p{padding:5px 0;}
 #analysis-workspace .analysis-viewer{margin-top:3px;padding-top:6px;}
+#analysis-workspace .analysis-actions{gap:5px;}
+#analysis-workspace .analysis-actions .analysis-chart-controls{margin:0;gap:5px;}
+#analysis-workspace .analysis-comparison>h3{font-size:.83rem;margin:0 0 5px;}
+#analysis-workspace .analysis-chart-status{font-size:.72rem;line-height:1.35;margin:0;}
 #analysis-workspace .analysis-chart-media{margin-top:4px;display:flex;justify-content:center;align-items:center;}
 #analysis-workspace .analysis-chart-media img{max-width:100%;max-height:clamp(180px,calc(100dvh - 345px),560px);width:auto;height:auto;object-fit:contain;}
 #analysis-workspace .analysis-native-frame{height:clamp(300px,calc(100dvh - 325px),720px);}

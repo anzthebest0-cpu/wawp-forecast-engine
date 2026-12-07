@@ -96,6 +96,7 @@ async function fixture(browser,width,height,expiryMs=H){
  if(width===1366){assert(Math.abs(geom[0].y-geom[1].y)<2&&geom[0].w>=460&&geom[1].x>geom[0].x,JSON.stringify(geom));}
  if(width<=900){assert.equal(await p.locator('.analysis-comparison-grid article:visible').count(),1);assert(await iod.locator('img').isVisible());assert(!(await enso.locator('img').isVisible()));}
  assert.match(await enso.locator('.analysis-chart-status').textContent(),/not chart validity/);
+ if(height>=640)await p.waitForFunction(()=>{const box=document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight+2;},{},{timeout:5000});
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/refinement-comparison-'+width+'.png'});
  await product('mjo');await p.locator('[data-analysis-source="mjo"] .analysis-toggle').click();assert.match(await p.locator('#analysis-open-status').textContent(),/Two charts are already open/);assert.equal(chartRequests.length,2);
