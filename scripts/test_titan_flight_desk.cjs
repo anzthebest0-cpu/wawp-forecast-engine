@@ -100,7 +100,7 @@ async function render(browser, theme, width, height) {
       const status=await page.locator('#remote-status').boundingBox();
       assert(status.y>=0&&status.y+status.height<=height,JSON.stringify(status));
     }
-    const choose=id=>width===390?page.locator('#mobile-section-select').selectOption(id):page.locator('.nav-links [data-tab="'+id+'"]').click();
+    const choose=async id=>{const primary=id==='tab-observations'?'tab-intel':id;if(width===390)await page.locator('#mobile-section-select').selectOption(primary);else await page.locator('.nav-links [data-tab="'+primary+'"]').click();if(id==='tab-observations')await page.locator('#brief-station-details').click();};
     await choose('tab-observations');
     await page.waitForFunction(()=>document.querySelectorAll('#awos-history-tracks .awos-history-track').length===6);
     if(width===390){

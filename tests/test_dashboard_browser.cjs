@@ -53,9 +53,10 @@ async function fixture(browser,mode,viewport){
   assert(requested.includes('taf_guidance.json')&&requested.includes('individual_models.json'));assert(requested.every(x=>['individual_models.json','taf_guidance.json'].includes(x)),'Initial point rendering must not fetch reference exports');
   if(mode==='fresh'){assert.equal(await loc('#tab-spread').getAttribute('data-point-state'),'pending');assert.equal(await loc('#data-table tbody tr').count(),12,'Point mean must be available while member response is deliberately blocked');releaseMembers();console.log('TITAN_INDEPENDENT_MEAN_PASS');}
   const open=async id=>{
-    const parent=({'tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
+    const parent=({'tab-observations':'tab-intel','tab-spread':'tab-meteogram','tab-matrix':'tab-meteogram','tab-models':'tab-meteogram','tab-regional':'tab-spatial','tab-verify':'tab-climatology','tab-persistency':'tab-climatology','tab-weighter':'tab-health'})[id]||id;
     await selectSection(page,parent);
     if(id==='tab-regional')await loc('#spatial-analysis-link').click();
+    else if(id==='tab-observations')await loc('#brief-station-details').click();
     else if(parent!==id)await loc('[data-workspace-view="'+id+'"]').click();
     await loc('#'+id).waitFor({state:'visible'});
   };
