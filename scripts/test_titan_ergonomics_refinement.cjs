@@ -91,6 +91,7 @@ async function fixture(browser,width,height,expiryMs=H){
  const product=id=>p.locator('#analysis-product-select').selectOption(id);
  assert.equal(await p.locator('#analysis-cards article:visible').count(),1);
  assert.equal(await p.locator('#analysis-scale-select option[value="local"]').count(),0);
+ if(width<=900){assert.equal(await p.locator('#aero-report').isVisible(),false);await p.locator('#analysis-station-toggle').click();assert(await p.locator('#aero-report').isVisible());await p.locator('#analysis-station-toggle').click();assert.equal(await p.locator('#aero-report').isVisible(),false);}
  await product('enso');assert.equal(chartRequests.length,0);await enso.locator('.analysis-toggle').click();await enso.locator('img').waitFor({state:'visible'});
  await product('iod');await iod.locator('.analysis-toggle').click();await iod.locator('img').waitFor({state:'visible'});
  assert.equal(await p.locator('.analysis-comparison-grid article').count(),2);assert.equal(chartRequests.length,2);
@@ -117,8 +118,8 @@ async function fixture(browser,width,height,expiryMs=H){
  assert.equal(await p.locator('#analysis-product-select option').count(),4);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
  assert.equal(chartRequests.length,2);assert.equal(await p.locator('#analysis-cards').isVisible(),false);
  assert.equal(aviationRequests.length,0);const sigwx=p.locator('[data-analysis-source="sigwx-medium"]');await sigwx.locator('.analysis-toggle').click();await sigwx.locator('img').waitFor({state:'visible'});assert.equal(aviationRequests.length,1);
- if(height>=640){const box=await sigwx.locator('img').boundingBox();assert(box&&box.height>=90&&box.y+box.height<=height+2,JSON.stringify(box));assert(await sigwx.evaluate(e=>e.scrollWidth<=e.clientWidth+2&&e.scrollHeight<=e.clientHeight+2));}
  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/analysis-aviation-'+width+'.png'});
+ if(height>=640){const box=await sigwx.locator('img').boundingBox();assert(box&&box.height>=90&&box.y+box.height<=height+2,JSON.stringify(box));assert(await sigwx.evaluate(e=>e.scrollWidth<=e.clientWidth+2&&e.scrollHeight<=e.clientHeight+2));}
  assert.deepEqual(errors,[]);await p.close();
  console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));
 }

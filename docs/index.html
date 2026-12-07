@@ -74,7 +74,8 @@
 
     <main class="content">
 <div class="aerodrome-strip" aria-label="WAWP source status">
- <div class="aero-report"><strong>WAWP</strong><span id="aero-metar">METAR: no local report</span></div>
+ <button type="button" id="analysis-station-toggle" aria-expanded="false" aria-controls="aero-report aero-awos">WAWP station status ▸</button>
+ <div class="aero-report" id="aero-report"><strong>WAWP</strong><span id="aero-metar">METAR: no local report</span></div>
  <div class="aero-awos" id="aero-awos">AWOS: not connected</div>
  <div class="aero-clock" id="aero-clock">UTC / WITA</div>
  <button type="button" id="global-handover">Handover</button>
@@ -393,7 +394,6 @@
                 </div>
                 <div id="analysis-cards" class="analysis-grid"></div>
                 <div id="aviation-product-sources" hidden>
-                    <p class="section-note">Verify printed issue time, validity, coverage and flight levels.</p>
                     <div id="aviation-chart-cards" class="analysis-grid"></div>
                 </div>
             </div>

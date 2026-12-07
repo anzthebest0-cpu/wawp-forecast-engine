@@ -130,8 +130,10 @@ function setupAnalysisWorkspace(){
     const filters=document.getElementById('analysis-scales'),cards=document.getElementById('analysis-cards'),question=document.getElementById('analysis-question');
     const scaleSelect=document.getElementById('analysis-scale-select'),productSelect=document.getElementById('analysis-product-select'),clear=document.getElementById('analysis-clear'),openStatus=document.getElementById('analysis-open-status');
     const aviationSection=document.getElementById('aviation-product-sources'),aviation=document.getElementById('aviation-chart-cards');
-    const groups=[...TitanAnalysis.scales,{id:'aviation',title:'Official aviation',question:'Check official BMKG aviation charts and warning validity.'}];
+    const groups=[...TitanAnalysis.scales,{id:'aviation',title:'Official aviation',question:'Check official BMKG aviation charts; verify printed issue time, validity, coverage and flight levels.'}];
     let activeGrid=cards,catalog=[],selectedKey='',activeScale='';
+    const stationToggle=document.getElementById('analysis-station-toggle');
+    stationToggle.addEventListener('click',()=>{const open=stationToggle.getAttribute('aria-expanded')!=='true';stationToggle.setAttribute('aria-expanded',String(open));stationToggle.textContent='WAWP station status '+(open?'▾':'▸');stationToggle.closest('.aerodrome-strip').classList.toggle('analysis-station-open',open);});
     const imageViewer=document.getElementById('analysis-image-viewer'),viewerMedia=document.getElementById('analysis-viewer-media');
     let mountedImage=null,mountedParent=null,opener=null;
     function expandImage(img,card,status,trigger){
@@ -163,7 +165,7 @@ function setupAnalysisWorkspace(){
         if(comparison)comparison.hidden=!selected?.classList.contains('is-expanded');
         for(const option of productSelect.options){const card=catalog.find(c=>c.dataset.analysisKey===option.value);option.textContent=card.querySelector('h4').textContent+(card.classList.contains('is-expanded')?' (open)':'');}
         productSelect.value=selectedKey;clear.hidden=!opened.length;
-        openStatus.textContent=message||(opened.length?`${opened.length}/2 charts open · verify printed times.`:'On demand · verify printed times.');
+        openStatus.textContent=message||(opened.length?`${opened.length}/2 open · check times.`:'On demand · check times.');
     }
     function choose(key){
         if(!catalog.some(card=>card.dataset.analysisKey===key))return;
