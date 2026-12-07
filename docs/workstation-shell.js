@@ -1,7 +1,6 @@
 /* Navigation, local notes and read-only display of existing gated point rows. */
 const WORKSPACE_GROUPS=[
- {primary:'tab-intel',views:[['tab-intel','Briefing']]},
- {primary:'tab-observations',views:[['tab-observations','Station observations']]},
+ {primary:'tab-intel',views:[['tab-intel','Briefing'],['tab-observations','Detailed observations']]},
  {primary:'tab-nowcast',views:[['tab-nowcast','Nowcast & remote sensing']]},
  {primary:'tab-meteogram',views:[['tab-meteogram','Meteogram'],['tab-spread','Model disagreement'],['tab-matrix','Hourly matrix'],['tab-models','Individual model']]},
  {primary:'tab-spatial',views:[['tab-spatial','Spatial forecast'],['tab-regional','Atmospheric analysis']]},
@@ -18,7 +17,7 @@ function updateWorkspaceNavigation(tabId){
  const mobile=document.getElementById('mobile-section-select');if(mobile)mobile.value=group.primary;
  const primary=document.querySelector('.nav-links li[data-tab="'+group.primary+'"]');
  if(primary){primary.classList.add('active');primary.setAttribute('aria-current','page');}
- sub.replaceChildren();sub.hidden=group.views.length<2||tabId==='tab-spatial';
+ sub.replaceChildren();sub.hidden=group.views.length<2||tabId==='tab-spatial'||tabId==='tab-intel';
  if(!sub.hidden)for(const [id,label] of group.views){const b=document.createElement('button');b.type='button';b.dataset.workspaceView=id;b.textContent=label;b.setAttribute('aria-pressed',String(id===tabId));b.onclick=()=>switchTab(id);sub.append(b);}
 }
 function renderBriefHourly(rows,manifest){

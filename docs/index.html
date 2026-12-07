@@ -39,7 +39,6 @@
         <ul class="nav-links" aria-label="Workstation sections">
  <li class="nav-group">Operations</li>
  <li class="active" data-tab="tab-intel">Briefing &amp; Triage</li>
- <li data-tab="tab-observations">Station Observations</li>
  <li data-tab="tab-nowcast">Nowcast &amp; Remote Sensing</li>
  <li data-tab="tab-spatial">Spatial &amp; Atmospheric Analysis</li>
  <li data-tab="tab-meteogram">Airport Forecast Guidance</li>
@@ -47,6 +46,7 @@
  <li data-tab="tab-climatology">Climatology &amp; Verification</li>
  <li class="nav-group">Utilities</li>
  <li data-tab="tab-health">Research &amp; System Health</li>
+ <li data-tab="tab-observations" class="legacy-route" hidden>Detailed station observations</li>
  <li data-tab="tab-spread" class="legacy-route" hidden>Model Disagreement</li>
  <li data-tab="tab-matrix" class="legacy-route" hidden>Hourly Matrix</li>
  <li data-tab="tab-models" class="legacy-route" hidden>Individual Models</li>
@@ -57,7 +57,6 @@
  </ul>
         <label class="mobile-section" for="mobile-section-select"><span>Workspace</span><select id="mobile-section-select">
             <option value="tab-intel">Briefing &amp; Triage</option>
-            <option value="tab-observations">Station Observations</option>
             <option value="tab-nowcast">Nowcast &amp; Remote Sensing</option>
             <option value="tab-spatial">Spatial &amp; Atmospheric Analysis</option>
             <option value="tab-meteogram">Airport Forecast Guidance</option>
@@ -101,7 +100,7 @@
             
 <div class="brief-grid">
  <section class="panel brief-panel brief-station" aria-label="Current station observations">
-  <h3>Station now</h3>
+  <div class="brief-heading"><h3>Station now</h3><button type="button" id="brief-station-details" data-open-tab="tab-observations">Detailed observations</button></div>
   <div class="brief-source-group"><p id="brief-awos-time" class="section-note">Sensor observation time: —</p><div class="brief-values"><div><span>AWOS wind · 2 min</span><strong id="brief-wind">—</strong></div><div><span>T / Td</span><strong id="brief-tt">—</strong></div><div><span>Current-hour rain</span><strong id="brief-rain">—</strong></div><div><span>Altimeter</span><strong id="brief-altimeter">—</strong></div></div></div>
   <div class="brief-source-group"><p id="brief-report-time" class="section-note">Report observation time: —</p><div class="brief-values"><div><span>Visibility · report</span><strong id="brief-vis">—</strong></div><div><span>Weather · report</span><strong id="brief-weather">—</strong></div><div><span>Sky · report</span><strong id="brief-sky">—</strong></div><div><span>Report QNH</span><strong id="brief-qnh">—</strong></div></div></div>
   <p id="brief-source-status" class="section-note" role="status">AWOS not connected · no local METAR report</p>
@@ -934,7 +933,7 @@
     <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p16-nowcast-desk"></script><script src="dashboard.js?v=p17-climate-desk"></script>
+    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 

@@ -6,7 +6,7 @@ const fs=require('node:fs');
 const base='http://127.0.0.1:8765';
 const H=3600000,bom=/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/;
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="#fff"/><text x="40" y="40">SYNTHETIC LAYOUT FIXTURE</text></svg>';
-const selectSection=async(p,id)=>await p.locator('#mobile-section-select').isVisible()?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click();
+const selectSection=async(p,id)=>{const primary=id==='tab-observations'?'tab-intel':id;if(await p.locator('#mobile-section-select').isVisible())await p.locator('#mobile-section-select').selectOption(primary);else await p.locator('.nav-links [data-tab="'+primary+'"]').click();if(id==='tab-observations')await p.locator('#brief-station-details').click();};
 async function fixture(browser,width,height,expiryMs=H){
  const p=await browser.newPage({viewport:{width,height}}),errors=[],requests=[],chartRequests=[],remoteRequests=[],aviationRequests=[];
  p.on('pageerror',e=>errors.push(e.message));
