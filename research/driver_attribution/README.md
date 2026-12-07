@@ -27,3 +27,40 @@ Percentile intervals jointly resample whole years, with 15- and 30-day circular-
 ## Operational evidence still needed
 
 Use separate lightning, aerodrome TS, TSRA, VCTS and gauge rainfall targets, each with a documented reporting window. Pair the archived TITAN baseline with predictors demonstrably available at issue time. Compare the hybrid with both the issued baseline and a baseline-only recalibration fitted on the same folds. Reserve prospective cases after protocol freeze for the promotion decision.
+
+## WAWP rainfall pilot (7 December 2026)
+
+See [rainfall pilot report](RAIN_PILOT_REPORT.md) and [aggregate evidence](rain_replay_result.json).
+
+Provide the exact archived Single Runs bundles under `inputs/historical/`, original
+monthly AWOS text files under `inputs/obs/`, and verified September recovery
+checkpoint `wawp_forecasts-45206519366-1.db.zst` as `inputs/checkpoint.db.zst`.
+The existing retrospective observation loader verifies the checkpoint SHA-256
+and its overlap with original observations. Existing archive validation verifies
+all bundle members before selecting the seven-model common cohort.
+
+From the repository root:
+
+```bash
+PYTHONPATH=. python research/driver_attribution/05_wawp_rain_profiles.py /path/to/inputs
+PYTHONPATH=. python research/driver_attribution/06_wawp_rain_replay.py /path/to/inputs --output /path/to/result.json
+PYTHONPATH=.:research/driver_attribution python -m unittest discover -s research/driver_attribution -p 'test_wawp_rain_replay.py'
+```
+
+The downloader uses one official provider request per eligible IFS 0.25° cycle,
+records retrieval and initialization separately, validates grid and valid time,
+checks archived hourly rain equivalence and retains accepted raw payload hashes.
+Following an HTTP 429, wait for the provider's applicable reset before a fresh
+collection attempt. Explicitly use `--retry-transport` to retry failed transport
+and rate-limited cycles after that reset. Validation rejection is terminal for
+the tested identity. Review any changed response contract before revising it.
+The replay can run without downloads to evaluate the archived surface fields.
+
+The research model uses Python 3.12, scikit-learn 1.8.0 and NumPy. The target
+is the existing 1.5 mm/h threshold at valid-hour interval end. Both competing
+classifiers fit regularized logistic regression on the exact same training
+cases with fold-specific standardization. Weekly chronological fits use only
+observations valid at least an hour before that week's first initialization.
+The primary profile model adds K-index, column water vapour, mean 700/500 hPa
+RH and the 925 hPa eastward wind component. Eastward wind is an explicitly
+approximate onshore proxy, pending coastline-normal validation.

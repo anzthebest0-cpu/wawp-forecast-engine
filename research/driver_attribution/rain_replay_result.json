@@ -1,0 +1,1064 @@
+{
+  "baseline_overlap": {
+    "pairs": 5683,
+    "wet_pairs": 50,
+    "days": 234,
+    "wet_days": 33
+  },
+  "driver_overlap": {
+    "pairs": 0,
+    "wet_pairs": 0,
+    "days": 0,
+    "wet_days": 0
+  },
+  "fits": [
+    {
+      "first_init_utc": "2026-05-15T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1058,
+        "wet_pairs": 19,
+        "days": 44,
+        "wet_days": 16
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-05-22T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1240,
+        "wet_pairs": 30,
+        "days": 51,
+        "wet_days": 20
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-05-29T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1420,
+        "wet_pairs": 34,
+        "days": 58,
+        "wet_days": 23
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-06-05T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1528,
+        "wet_pairs": 35,
+        "days": 63,
+        "wet_days": 24
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-06-12T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1644,
+        "wet_pairs": 37,
+        "days": 68,
+        "wet_days": 25
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-06-19T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1825,
+        "wet_pairs": 39,
+        "days": 76,
+        "wet_days": 26
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-06-26T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 1994,
+        "wet_pairs": 39,
+        "days": 83,
+        "wet_days": 26
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-07-03T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 2149,
+        "wet_pairs": 40,
+        "days": 90,
+        "wet_days": 27
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-07-10T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 2318,
+        "wet_pairs": 40,
+        "days": 97,
+        "wet_days": 27
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-07-17T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 2496,
+        "wet_pairs": 40,
+        "days": 104,
+        "wet_days": 27
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-07-24T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 2678,
+        "wet_pairs": 42,
+        "days": 111,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-07-31T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 2859,
+        "wet_pairs": 42,
+        "days": 118,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-08-07T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 3033,
+        "wet_pairs": 42,
+        "days": 125,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-08-14T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 3211,
+        "wet_pairs": 42,
+        "days": 132,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-08-21T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 3370,
+        "wet_pairs": 42,
+        "days": 139,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-08-28T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 3535,
+        "wet_pairs": 42,
+        "days": 146,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-09-04T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 3697,
+        "wet_pairs": 42,
+        "days": 153,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-09-11T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 3872,
+        "wet_pairs": 42,
+        "days": 160,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-09-18T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 4023,
+        "wet_pairs": 42,
+        "days": 167,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-09-25T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 4188,
+        "wet_pairs": 42,
+        "days": 174,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-10-02T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 4351,
+        "wet_pairs": 42,
+        "days": 180,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-10-09T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 4515,
+        "wet_pairs": 42,
+        "days": 188,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-10-16T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 4695,
+        "wet_pairs": 42,
+        "days": 195,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-10-23T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 4850,
+        "wet_pairs": 42,
+        "days": 202,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-10-30T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 5032,
+        "wet_pairs": 42,
+        "days": 209,
+        "wet_days": 28
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-11-06T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 5214,
+        "wet_pairs": 46,
+        "days": 216,
+        "wet_days": 30
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-11-13T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 5396,
+        "wet_pairs": 49,
+        "days": 223,
+        "wet_days": 32
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    },
+    {
+      "first_init_utc": "2026-11-20T00:00:00+00:00",
+      "baseline_training": {
+        "pairs": 5578,
+        "wet_pairs": 50,
+        "days": 230,
+        "wet_days": 33
+      },
+      "matched_training": {
+        "pairs": 0,
+        "wet_pairs": 0,
+        "days": 0,
+        "wet_days": 0
+      }
+    }
+  ],
+  "matched": {
+    "pairs": 0,
+    "wet_pairs": 0,
+    "days": 0,
+    "wet_days": 0
+  },
+  "full_service_replay": {
+    "pairs": 4611,
+    "wet_pairs": 29,
+    "days": 191,
+    "wet_days": 16,
+    "unique_valid_hours": 4261,
+    "unique_wet_hours": 27,
+    "first_valid_utc": "2026-05-15T12:00:00+00:00",
+    "last_valid_utc": "2026-11-24T00:00:00+00:00",
+    "scores": {
+      "baseline_fallback": {
+        "brier": 0.006183883264369526,
+        "log_loss": 0.029001981420762376,
+        "mean_probability": 0.008894053222972317,
+        "observed_frequency": 0.006289308176100629
+      },
+      "hybrid_or_baseline": {
+        "brier": 0.006183883264369526,
+        "log_loss": 0.029001981420762376,
+        "mean_probability": 0.008894053222972317,
+        "observed_frequency": 0.006289308176100629
+      }
+    },
+    "reliability": {
+      "baseline_fallback": [
+        {
+          "lower": 0.0,
+          "upper": 0.025,
+          "pairs": 4240,
+          "wet_pairs": 9,
+          "mean_probability": 0.0028722800679198595,
+          "observed_frequency": 0.0021226415094339622
+        },
+        {
+          "lower": 0.025,
+          "upper": 0.05,
+          "pairs": 175,
+          "wet_pairs": 5,
+          "mean_probability": 0.03494674640381145,
+          "observed_frequency": 0.02857142857142857
+        },
+        {
+          "lower": 0.05,
+          "upper": 0.1,
+          "pairs": 123,
+          "wet_pairs": 5,
+          "mean_probability": 0.07010933713671996,
+          "observed_frequency": 0.04065040650406504
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "pairs": 51,
+          "wet_pairs": 8,
+          "mean_probability": 0.13504116454833914,
+          "observed_frequency": 0.1568627450980392
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.4,
+          "pairs": 17,
+          "wet_pairs": 1,
+          "mean_probability": 0.2976703910801226,
+          "observed_frequency": 0.058823529411764705
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.6,
+          "pairs": 5,
+          "wet_pairs": 1,
+          "mean_probability": 0.4290773588668415,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.6,
+          "upper": 1.0,
+          "pairs": 0,
+          "wet_pairs": 0,
+          "mean_probability": null,
+          "observed_frequency": null
+        }
+      ],
+      "hybrid_or_baseline": [
+        {
+          "lower": 0.0,
+          "upper": 0.025,
+          "pairs": 4240,
+          "wet_pairs": 9,
+          "mean_probability": 0.0028722800679198595,
+          "observed_frequency": 0.0021226415094339622
+        },
+        {
+          "lower": 0.025,
+          "upper": 0.05,
+          "pairs": 175,
+          "wet_pairs": 5,
+          "mean_probability": 0.03494674640381145,
+          "observed_frequency": 0.02857142857142857
+        },
+        {
+          "lower": 0.05,
+          "upper": 0.1,
+          "pairs": 123,
+          "wet_pairs": 5,
+          "mean_probability": 0.07010933713671996,
+          "observed_frequency": 0.04065040650406504
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "pairs": 51,
+          "wet_pairs": 8,
+          "mean_probability": 0.13504116454833914,
+          "observed_frequency": 0.1568627450980392
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.4,
+          "pairs": 17,
+          "wet_pairs": 1,
+          "mean_probability": 0.2976703910801226,
+          "observed_frequency": 0.058823529411764705
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.6,
+          "pairs": 5,
+          "wet_pairs": 1,
+          "mean_probability": 0.4290773588668415,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.6,
+          "upper": 1.0,
+          "pairs": 0,
+          "wet_pairs": 0,
+          "mean_probability": null,
+          "observed_frequency": null
+        }
+      ]
+    },
+    "periods": {
+      "May-Jun": {
+        "pairs": 1025,
+        "wet_pairs": 19,
+        "days": 44,
+        "wet_days": 10,
+        "scores": {
+          "baseline_fallback": {
+            "brier": 0.017788248165095832,
+            "log_loss": 0.07595835254373427,
+            "mean_probability": 0.027842909215446292,
+            "observed_frequency": 0.018536585365853658
+          },
+          "hybrid_or_baseline": {
+            "brier": 0.017788248165095832,
+            "log_loss": 0.07595835254373427,
+            "mean_probability": 0.027842909215446292,
+            "observed_frequency": 0.018536585365853658
+          }
+        }
+      },
+      "Jul-Sep": {
+        "pairs": 2237,
+        "wet_pairs": 2,
+        "days": 92,
+        "wet_days": 1,
+        "scores": {
+          "baseline_fallback": {
+            "brier": 0.0009013594114758751,
+            "log_loss": 0.006497752373800555,
+            "mean_probability": 0.002104921887406375,
+            "observed_frequency": 0.000894054537326777
+          },
+          "hybrid_or_baseline": {
+            "brier": 0.0009013594114758751,
+            "log_loss": 0.006497752373800555,
+            "mean_probability": 0.002104921887406375,
+            "observed_frequency": 0.000894054537326777
+          }
+        }
+      },
+      "Oct-Nov": {
+        "pairs": 1349,
+        "wet_pairs": 8,
+        "days": 55,
+        "wet_days": 5,
+        "scores": {
+          "baseline_fallback": {
+            "brier": 0.006126456900899273,
+            "log_loss": 0.030641477326624075,
+            "mean_probability": 0.005754475317394248,
+            "observed_frequency": 0.005930318754633061
+          },
+          "hybrid_or_baseline": {
+            "brier": 0.006126456900899273,
+            "log_loss": 0.030641477326624075,
+            "mean_probability": 0.005754475317394248,
+            "observed_frequency": 0.005930318754633061
+          }
+        }
+      }
+    },
+    "hybrid_scored_pairs": 0,
+    "interpretation": "All cases use baseline fallback; no profile benefit is estimable."
+  },
+  "surface_only": {
+    "pairs": 4611,
+    "wet_pairs": 29,
+    "days": 191,
+    "wet_days": 16,
+    "unique_valid_hours": 4261,
+    "unique_wet_hours": 27,
+    "first_valid_utc": "2026-05-15T12:00:00+00:00",
+    "last_valid_utc": "2026-11-24T00:00:00+00:00",
+    "scores": {
+      "raw_family_vote": {
+        "brier": 0.007326983782741753,
+        "log_loss": 0.06222502138653644,
+        "mean_probability": 0.008656835104460348,
+        "observed_frequency": 0.006289308176100629
+      },
+      "calibrated_qpf": {
+        "brier": 0.006060742742655472,
+        "log_loss": 0.02942902123823807,
+        "mean_probability": 0.009604008049549532,
+        "observed_frequency": 0.006289308176100629
+      },
+      "qpf_plus_surface_environment": {
+        "brier": 0.006183883264369526,
+        "log_loss": 0.029001981420762376,
+        "mean_probability": 0.008894053222972317,
+        "observed_frequency": 0.006289308176100629
+      }
+    },
+    "reliability": {
+      "raw_family_vote": [
+        {
+          "lower": 0.0,
+          "upper": 0.025,
+          "pairs": 4409,
+          "wet_pairs": 16,
+          "mean_probability": 0.0,
+          "observed_frequency": 0.0036289408029031526
+        },
+        {
+          "lower": 0.025,
+          "upper": 0.05,
+          "pairs": 0,
+          "wet_pairs": 0,
+          "mean_probability": null,
+          "observed_frequency": null
+        },
+        {
+          "lower": 0.05,
+          "upper": 0.1,
+          "pairs": 30,
+          "wet_pairs": 2,
+          "mean_probability": 0.08333333333333336,
+          "observed_frequency": 0.06666666666666667
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "pairs": 122,
+          "wet_pairs": 6,
+          "mean_probability": 0.16666666666666666,
+          "observed_frequency": 0.04918032786885246
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.4,
+          "pairs": 42,
+          "wet_pairs": 5,
+          "mean_probability": 0.3134920634920635,
+          "observed_frequency": 0.11904761904761904
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.6,
+          "pairs": 7,
+          "wet_pairs": 0,
+          "mean_probability": 0.4523809523809524,
+          "observed_frequency": 0.0
+        },
+        {
+          "lower": 0.6,
+          "upper": 1.0,
+          "pairs": 1,
+          "wet_pairs": 0,
+          "mean_probability": 0.7499999999999999,
+          "observed_frequency": 0.0
+        }
+      ],
+      "calibrated_qpf": [
+        {
+          "lower": 0.0,
+          "upper": 0.025,
+          "pairs": 4190,
+          "wet_pairs": 8,
+          "mean_probability": 0.0032596764758193817,
+          "observed_frequency": 0.0019093078758949881
+        },
+        {
+          "lower": 0.025,
+          "upper": 0.05,
+          "pairs": 222,
+          "wet_pairs": 5,
+          "mean_probability": 0.03607677994567731,
+          "observed_frequency": 0.02252252252252252
+        },
+        {
+          "lower": 0.05,
+          "upper": 0.1,
+          "pairs": 115,
+          "wet_pairs": 4,
+          "mean_probability": 0.07194192786374452,
+          "observed_frequency": 0.034782608695652174
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "pairs": 65,
+          "wet_pairs": 10,
+          "mean_probability": 0.14481163638558459,
+          "observed_frequency": 0.15384615384615385
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.4,
+          "pairs": 19,
+          "wet_pairs": 2,
+          "mean_probability": 0.259521761339774,
+          "observed_frequency": 0.10526315789473684
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.6,
+          "pairs": 0,
+          "wet_pairs": 0,
+          "mean_probability": null,
+          "observed_frequency": null
+        },
+        {
+          "lower": 0.6,
+          "upper": 1.0,
+          "pairs": 0,
+          "wet_pairs": 0,
+          "mean_probability": null,
+          "observed_frequency": null
+        }
+      ],
+      "qpf_plus_surface_environment": [
+        {
+          "lower": 0.0,
+          "upper": 0.025,
+          "pairs": 4240,
+          "wet_pairs": 9,
+          "mean_probability": 0.0028722800679198595,
+          "observed_frequency": 0.0021226415094339622
+        },
+        {
+          "lower": 0.025,
+          "upper": 0.05,
+          "pairs": 175,
+          "wet_pairs": 5,
+          "mean_probability": 0.03494674640381145,
+          "observed_frequency": 0.02857142857142857
+        },
+        {
+          "lower": 0.05,
+          "upper": 0.1,
+          "pairs": 123,
+          "wet_pairs": 5,
+          "mean_probability": 0.07010933713671996,
+          "observed_frequency": 0.04065040650406504
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "pairs": 51,
+          "wet_pairs": 8,
+          "mean_probability": 0.13504116454833914,
+          "observed_frequency": 0.1568627450980392
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.4,
+          "pairs": 17,
+          "wet_pairs": 1,
+          "mean_probability": 0.2976703910801226,
+          "observed_frequency": 0.058823529411764705
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.6,
+          "pairs": 5,
+          "wet_pairs": 1,
+          "mean_probability": 0.4290773588668415,
+          "observed_frequency": 0.2
+        },
+        {
+          "lower": 0.6,
+          "upper": 1.0,
+          "pairs": 0,
+          "wet_pairs": 0,
+          "mean_probability": null,
+          "observed_frequency": null
+        }
+      ]
+    },
+    "paired_bss_7d": {
+      "bss": -0.02031772786648056,
+      "block_days": 7,
+      "nonempty_blocks": 28,
+      "ci95": [
+        -0.06745295912956431,
+        0.006115170550323494
+      ]
+    },
+    "paired_bss_14d": {
+      "bss": -0.02031772786648056,
+      "block_days": 14,
+      "nonempty_blocks": 14,
+      "ci95": [
+        -0.09292904241320304,
+        -0.00076351945588759
+      ]
+    },
+    "paired_bss_30d": {
+      "bss": -0.02031772786648056,
+      "block_days": 30,
+      "nonempty_blocks": 7,
+      "ci95": null
+    },
+    "periods": {
+      "May-Jun": {
+        "pairs": 1025,
+        "wet_pairs": 19,
+        "days": 44,
+        "wet_days": 10,
+        "scores": {
+          "raw_family_vote": {
+            "brier": 0.02138211382113821,
+            "log_loss": 0.18858555556168732,
+            "mean_probability": 0.025040650406504064,
+            "observed_frequency": 0.018536585365853658
+          },
+          "calibrated_qpf": {
+            "brier": 0.01743541706325471,
+            "log_loss": 0.077346005836942,
+            "mean_probability": 0.030817514980775083,
+            "observed_frequency": 0.018536585365853658
+          },
+          "qpf_plus_surface_environment": {
+            "brier": 0.017788248165095832,
+            "log_loss": 0.07595835254373427,
+            "mean_probability": 0.027842909215446292,
+            "observed_frequency": 0.018536585365853658
+          }
+        }
+      },
+      "Jul-Sep": {
+        "pairs": 2237,
+        "wet_pairs": 2,
+        "days": 92,
+        "wet_days": 1,
+        "scores": {
+          "raw_family_vote": {
+            "brier": 0.0009219937416182387,
+            "log_loss": 0.012554719538498921,
+            "mean_probability": 0.00018626136194307852,
+            "observed_frequency": 0.000894054537326777
+          },
+          "calibrated_qpf": {
+            "brier": 0.0009057802299226766,
+            "log_loss": 0.006897928023049828,
+            "mean_probability": 0.0025392193798709855,
+            "observed_frequency": 0.000894054537326777
+          },
+          "qpf_plus_surface_environment": {
+            "brier": 0.0009013594114758751,
+            "log_loss": 0.006497752373800555,
+            "mean_probability": 0.002104921887406375,
+            "observed_frequency": 0.000894054537326777
+          }
+        }
+      },
+      "Oct-Nov": {
+        "pairs": 1349,
+        "wet_pairs": 8,
+        "days": 55,
+        "wet_days": 5,
+        "scores": {
+          "raw_family_vote": {
+            "brier": 0.0072687587513384395,
+            "log_loss": 0.048580038217174104,
+            "mean_probability": 0.010254509513219667,
+            "observed_frequency": 0.005930318754633061
+          },
+          "calibrated_qpf": {
+            "brier": 0.005966309801490938,
+            "log_loss": 0.030383169725046493,
+            "mean_probability": 0.005200811347966666,
+            "observed_frequency": 0.005930318754633061
+          },
+          "qpf_plus_surface_environment": {
+            "brier": 0.006126456900899273,
+            "log_loss": 0.030641477326624075,
+            "mean_probability": 0.005754475317394248,
+            "observed_frequency": 0.005930318754633061
+          }
+        }
+      }
+    }
+  },
+  "driver_availability_by_feature": {
+    "k_index_c": {
+      "pairs": 0,
+      "wet_pairs": 0,
+      "days": 0,
+      "wet_days": 0
+    },
+    "pwat_mm": {
+      "pairs": 0,
+      "wet_pairs": 0,
+      "days": 0,
+      "wet_days": 0
+    },
+    "rh700_500_mean_pct": {
+      "pairs": 0,
+      "wet_pairs": 0,
+      "days": 0,
+      "wet_days": 0
+    },
+    "eastward_wind_925_m_s": {
+      "pairs": 0,
+      "wet_pairs": 0,
+      "days": 0,
+      "wet_days": 0
+    }
+  },
+  "contract": "wawp-regional-rain-replay-v1",
+  "threshold_mm_h": 1.5,
+  "initialization_leads": [
+    12,
+    24
+  ],
+  "source_audit": {
+    "observation_provenance": {
+      "original_hourly_records": 3029,
+      "recovered_checkpoint_hourly_records": 2820,
+      "checkpoint_overlap_hours": 433,
+      "overlap_equal_values_by_parameter": {
+        "temperature_2m": 429,
+        "dew_point_2m": 432,
+        "pressure_msl": 433,
+        "wind_speed_10m": 432,
+        "wind_direction_10m": 432,
+        "precipitation": 433
+      },
+      "checkpoint_sha256": "96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa",
+      "checkpoint_source": "verified September 2026 database, preserved by storage-only cutover"
+    },
+    "observation_hours": 5849,
+    "bundles": 147,
+    "planned_model_cycles": 4248,
+    "accepted_model_cycles": 3846,
+    "conflicting_model_cycles": 0,
+    "eligible_core_cycles": 450,
+    "source_manifest_sha256": "e5aed83fba15e1d2fc819023077e9e6d88f91cf3fa8c17815ec13bc5764409c6",
+    "source_manifest_files": 152,
+    "profile_cycles": {
+      "validation_rejected": 5,
+      "rate_limited": 3,
+      "not_collected": 442
+    },
+    "profile_failure_reasons": {
+      "archived hourly precipitation cross-check failed": 5,
+      "rate_limited": 3
+    }
+  },
+  "baseline_columns": [
+    "family_mean_log_rain",
+    "family_wet_vote_01",
+    "family_wet_vote_15",
+    "family_rain_spread",
+    "ifs025_log_rain",
+    "hour_sin",
+    "hour_cos",
+    "year_sin",
+    "year_cos",
+    "lead_hours",
+    "ifs025_cape_log",
+    "ifs025_surface_rh",
+    "ifs025_eastward_wind_10m"
+  ],
+  "regional_columns": [
+    "k_index_c",
+    "pwat_mm",
+    "rh700_500_mean_pct",
+    "eastward_wind_925_m_s"
+  ],
+  "qpf_columns": [
+    "family_mean_log_rain",
+    "family_wet_vote_01",
+    "family_wet_vote_15",
+    "family_rain_spread",
+    "ifs025_log_rain",
+    "hour_sin",
+    "hour_cos",
+    "year_sin",
+    "year_cos",
+    "lead_hours"
+  ],
+  "surface_columns": [
+    "ifs025_cape_log",
+    "ifs025_surface_rh",
+    "ifs025_eastward_wind_10m"
+  ],
+  "regularization_C": 0.1,
+  "interpretation": "Exploratory provider-cycle replay. Original issued TITAN probabilities and actual historical receipt not certified."
+}
