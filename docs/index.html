@@ -13,7 +13,7 @@
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
-    <script src="analysis-workspace.js?v=p18-analysis-fit"></script>
+    <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
     <script src="forecast-workflow.js?v=p15-verification"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
@@ -24,7 +24,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p18-analysis-fit">
+    <link rel="stylesheet" href="style.css?v=p19-analysis-canvas">
 </head>
 <body>
 
@@ -74,7 +74,8 @@
 
     <main class="content">
 <div class="aerodrome-strip" aria-label="WAWP source status">
- <div class="aero-report"><strong>WAWP</strong><span id="aero-metar">METAR: no local report</span></div>
+ <button type="button" id="analysis-station-toggle" aria-expanded="false" aria-controls="aero-report aero-awos">WAWP station status ▸</button>
+ <div class="aero-report" id="aero-report"><strong>WAWP</strong><span id="aero-metar">METAR: no local report</span></div>
  <div class="aero-awos" id="aero-awos">AWOS: not connected</div>
  <div class="aero-clock" id="aero-clock">UTC / WITA</div>
  <button type="button" id="global-handover">Handover</button>
@@ -336,7 +337,7 @@
 
  <div class="observation-links"><button id="obs-clear" type="button">Clear local observations</button></div>
  <p class="section-note">Station and report times are checked, not full code validity or authenticity. Supplemental guidance; reports withheld after 60 minutes. A new AWOS snapshot can replace manual input.</p>
-                <div class="observation-links"><a href="http://wawp.awosnet.com/" target="_blank" rel="noopener noreferrer">Open AWOSnet</a><a href="https://www.bmkg.go.id/cuaca/bandara/WAWP" target="_blank" rel="noopener noreferrer">BMKG WAWP weather</a><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG METAR mirror</a><button type="button" data-open-tab="tab-persistency">Observation archive</button></div>
+                <div class="observation-links"><a href="http://wawp.awosnet.com/" target="_blank" rel="noopener noreferrer">Open AWOSnet</a><a href="https://www.bmkg.go.id/cuaca/bandara/WAWP" target="_blank" rel="noopener noreferrer">BMKG WAWP weather</a><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG METAR mirror</a><a href="https://web-aviation.bmkg.go.id/web/observation.php" target="_blank" rel="noopener noreferrer">Official aviation observations</a><button type="button" data-open-tab="tab-persistency">Observation archive</button></div>
 </details>
                 <p class="observation-note">AWOSnet is retrieved through the configured HTTPS relay. The upstream source uses unauthenticated HTTP. Automatic retrieval runs every 60 seconds while the browser tab is visible; values older than 5 minutes or failed retrievals are withheld. Source clock and redistribution are gated by the relay operator. The legacy AWOS screen labels wind magnetic; the XML bearing reference has not been independently reconciled. No observation archive is created.</p>
             </div>
@@ -377,22 +378,22 @@
             </div>
             <iframe id="spatial-viewer" data-src="./titan/?embedded=1&amp;ui=spatial-desk-v4" title="TITAN spatial forecast maps" class="spatial-viewer"></iframe>
         </section>
-        <section id="tab-regional" class="tab-pane">
+        <section id="tab-regional" class="tab-pane" aria-labelledby="analysis-heading">
             <div class="header-bar">
-                <h2>Multi-scale Atmospheric Analysis</h2>
+                <h2 id="analysis-heading">Atmospheric diagnostics</h2>
             </div>
             
             <div id="analysis-workspace">
                 <div class="panel analysis-desk-controls">
-                    <div id="analysis-scales" class="analysis-actions" role="group" aria-label="Atmospheric scale"></div>
-                    <label class="analysis-mobile-scale">Scale <select id="analysis-scale-select" aria-label="Atmospheric scale"></select></label>
-                    <div class="analysis-picker-row"><label>Product <select id="analysis-product-select" aria-label="Atmospheric diagnostic product"></select></label><button type="button" id="analysis-clear" hidden>Close all charts</button></div>
-                    <p id="analysis-question" class="analysis-question"></p>
-                    <p id="analysis-open-status" class="section-note" role="status">Charts load only on request. Compare printed valid times and legends.</p>
+                    <div class="analysis-controls-row">
+                        <div id="analysis-scales" class="analysis-actions" role="group" aria-label="Atmospheric scale"></div>
+                        <label class="analysis-mobile-scale"><span class="analysis-field-label">Scale</span><select id="analysis-scale-select" aria-label="Atmospheric scale"></select></label>
+                        <div class="analysis-picker-row"><label><span class="analysis-field-label">Product</span><select id="analysis-product-select" aria-label="Atmospheric diagnostic product"></select></label></div>
+                    </div>
+                    <div class="analysis-context-row"><p id="analysis-open-status" class="section-note" role="status">Charts load on request. Verify printed times.</p><details class="analysis-context-guide"><summary>Analysis guide</summary><p id="analysis-question" class="analysis-question"></p><p class="section-note">Compare original valid times, coverage and legends; retrieval time is not chart validity.</p></details><button type="button" id="analysis-clear" hidden>Close all</button></div>
                 </div>
                 <div id="analysis-cards" class="analysis-grid"></div>
                 <div id="aviation-product-sources" hidden>
-                    <p class="section-note">Verify printed issue time, validity, coverage and flight levels.</p>
                     <div id="aviation-chart-cards" class="analysis-grid"></div>
                 </div>
             </div>
@@ -929,6 +930,8 @@
         </section>
         
     </main>
+
+    <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
     <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p16-nowcast-desk"></script><script src="dashboard.js?v=p17-climate-desk"></script>

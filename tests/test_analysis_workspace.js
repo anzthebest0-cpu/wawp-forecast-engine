@@ -2,23 +2,26 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const a=require('../docs/analysis-workspace.js');
-assert.deepEqual(a.scales.map(s=>s.id),['global','synoptic','meso','local']);
+assert.deepEqual(a.scales.map(s=>s.id),['global','synoptic','meso']);
 assert.equal(new Set(a.sources.map(x=>x.id)).size,a.sources.length);
-assert.equal(a.sources.length,21);
-for(const s of a.scales)assert.ok(a.forScale(s.id).length>=4);
+assert.equal(a.sources.length,10);
+assert.equal(a.forScale('global').length,9);assert.equal(a.forScale('synoptic').length,1);
+assert.equal(a.forScale('meso').length,0);assert.equal(a.forScale('local').length,0);
+assert.equal(a.sources.filter(x=>x.url==='https://www.windy.com/menu').length,1);
 for(const x of a.sources){
   assert.ok(x.source&&x.prompt&&x.type);
   if(x.url)assert.ok(new URL(x.url).protocol==='https:'||x.id==='awos');
   if(x.image){assert.equal(new URL(x.image).protocol,'https:');assert.ok(x.url);}
 }
-assert.equal(a.sources.find(x=>x.id==='awos').image,null);
-assert.equal(a.sources.find(x=>x.id==='radar').image,null);
+for(const id of ['awos','radar','obs','ir','satellite','clim'])assert.ok(!a.sources.some(x=>x.id===id));
 const html=fs.readFileSync('docs/index.html','utf8');
 for(const id of ['analysis-workspace','analysis-scales','analysis-cards','aviation-product-sources','aviation-chart-cards'])assert.equal((html.match(new RegExp('id="'+id+'"','g'))||[]).length,1);
 assert.ok(html.includes('analysis-workspace.js'));
 assert.ok(html.includes('Automated TAF withheld'));
 assert.ok(a.aviationSources.some(x=>x.url.endsWith('sigwx_medium_level.php')));
 assert.ok(a.aviationSources.some(x=>x.url.endsWith('sigwx_high_level.php')));
+assert.ok(!a.aviationSources.some(x=>x.id==='sigmet'));assert.ok(html.includes('BMKG SIGMET'));
+assert.ok(html.includes('Official aviation observations'));
 assert.ok(!html.includes('rason_wind_streamlines'));
 for(const id of ['enso','iod','sst','mjo','waves','kelvin','regional-olr'])assert.ok(a.sources.find(x=>x.id===id).image);
 const aviation=id=>a.aviationSources.find(x=>x.id===id);

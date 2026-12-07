@@ -8,13 +8,14 @@ const H=3600000,bom=/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/;
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="#fff"/><text x="40" y="40">SYNTHETIC LAYOUT FIXTURE</text></svg>';
 const selectSection=async(p,id)=>await p.locator('#mobile-section-select').isVisible()?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click();
 async function fixture(browser,width,height,expiryMs=H){
- const p=await browser.newPage({viewport:{width,height}}),errors=[],requests=[],chartRequests=[],remoteRequests=[];
+ const p=await browser.newPage({viewport:{width,height}}),errors=[],requests=[],chartRequests=[],remoteRequests=[],aviationRequests=[];
  p.on('pageerror',e=>errors.push(e.message));
  const now=Date.now(),iso=t=>new Date(t).toISOString(),hour=Math.floor(now/H)*H;
  const m={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+expiryMs),models:{GFS_GLOBAL:{}}};
  const rows=Array.from({length:96},(_,i)=>({Datetime:iso(hour+i*H+8*H).slice(0,19).replace('T',' '),Temperature:27,Dewpoint:24,Wind:5,Gust:8,Rain:i%4,Pressure:1011,'Wind Dir.':90,'Low Clouds':40,'Mid Clouds':30,'High Clouds':20,Model_Count:1}));
  await p.route('**/*',r=>{const u=new URL(r.request().url());
   if(bom.test(u.pathname)){chartRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
+  if(u.hostname==='web-aviation.bmkg.go.id'&&/\/storage\/photos\/2\/sigwx_\d{12}\.png$/.test(u.pathname)){aviationRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
   if(u.pathname==='/IMAGE/HIMA/H08_EH_Indonesia.png'){remoteRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
   if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({contentType:'application/javascript',body:'/* Detailed Apex charts are not exercised here. */'});
   if(u.origin!==base)return r.abort();
@@ -89,6 +90,8 @@ async function fixture(browser,width,height,expiryMs=H){
  const enso=p.locator('[data-analysis-source="enso"]'),iod=p.locator('[data-analysis-source="iod"]');
  const product=id=>p.locator('#analysis-product-select').selectOption(id);
  assert.equal(await p.locator('#analysis-cards article:visible').count(),1);
+ assert.equal(await p.locator('#analysis-scale-select option[value="local"]').count(),0);
+ if(width<=900){assert.equal(await p.locator('#aero-report').isVisible(),false);await p.locator('#analysis-station-toggle').click();assert(await p.locator('#aero-report').isVisible());await p.locator('#analysis-station-toggle').click();assert.equal(await p.locator('#aero-report').isVisible(),false);}
  await product('enso');assert.equal(chartRequests.length,0);await enso.locator('.analysis-toggle').click();await enso.locator('img').waitFor({state:'visible'});
  await product('iod');await iod.locator('.analysis-toggle').click();await iod.locator('img').waitFor({state:'visible'});
  assert.equal(await p.locator('.analysis-comparison-grid article').count(),2);assert.equal(chartRequests.length,2);
@@ -97,19 +100,26 @@ async function fixture(browser,width,height,expiryMs=H){
  if(width<=900){assert.equal(await p.locator('.analysis-comparison-grid article:visible').count(),1);assert(await iod.locator('img').isVisible());assert(!(await enso.locator('img').isVisible()));}
  assert.match(await enso.locator('.analysis-chart-status').textContent(),/not chart validity/);
  if(height>=640){
-  try{await p.waitForFunction(()=>{const box=document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight+2;},{},{timeout:5000});}
+  try{await p.waitForFunction(()=>{const box=document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect(),content=document.querySelector('.content'),card=document.querySelector('[data-analysis-source="iod"]');return box.top>=0&&box.bottom<=innerHeight+2&&box.height>=90&&content.scrollTop<=1&&content.scrollHeight-content.clientHeight<=2&&card.scrollHeight-card.clientHeight<=2;},{},{timeout:5000});}
   catch(e){console.error('ANALYSIS_VIEWPORT',await p.evaluate(()=>({image:document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect().toJSON(),content:document.querySelector('.content').getBoundingClientRect().toJSON(),scroll:document.querySelector('.content').scrollTop,scrollH:document.querySelector('.content').scrollHeight,controls:document.querySelector('.analysis-desk-controls').getBoundingClientRect().toJSON()})));await p.screenshot({path:'titan-review-screenshots/analysis-fit-failure-'+width+'.png'});throw e;}
  }
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/refinement-comparison-'+width+'.png'});
+ await iod.getByRole('button',{name:'Expand diagnostic image'}).click();await p.locator('#analysis-image-viewer').waitFor({state:'visible'});
+ assert.equal(await p.locator('#analysis-viewer-media img').count(),1);assert.equal(chartRequests.length,2);
+ const expanded=await p.locator('#analysis-viewer-media img').boundingBox();assert(expanded&&expanded.height>0&&expanded.y+expanded.height<=height+1);
+ await p.locator('#analysis-viewer-close').click();await iod.locator('img').waitFor({state:'visible'});assert.equal(chartRequests.length,2);
  await product('mjo');await p.locator('[data-analysis-source="mjo"] .analysis-toggle').click();assert.match(await p.locator('#analysis-open-status').textContent(),/Two charts are already open/);assert.equal(chartRequests.length,2);
  await product('enso');assert(await enso.locator('img').isVisible());assert.equal(chartRequests.length,2,'Selecting an already open chart must reuse its image');
  await enso.locator('.analysis-toggle').click();assert.equal(await enso.locator('img').count(),0);assert.equal(await p.locator('.analysis-comparison-grid article').count(),1);
  await product('iod');
  await iod.locator('.analysis-toggle').click();assert.equal(await p.locator('.analysis-comparison').count(),0);
  if(width<=900)await p.locator('#analysis-scale-select').selectOption('aviation');else await p.locator('#analysis-scales [data-scale="aviation"]').click();
- assert.equal(await p.locator('#analysis-product-select option').count(),5);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
+ assert.equal(await p.locator('#analysis-product-select option').count(),4);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
  assert.equal(chartRequests.length,2);assert.equal(await p.locator('#analysis-cards').isVisible(),false);
+ assert.equal(aviationRequests.length,0);const sigwx=p.locator('[data-analysis-source="sigwx-medium"]');await sigwx.locator('.analysis-toggle').click();await sigwx.locator('img').waitFor({state:'visible'});assert.equal(aviationRequests.length,1);
+ await p.screenshot({animations:'disabled',path:'titan-review-screenshots/analysis-aviation-'+width+'.png'});
+ if(height>=640){const box=await sigwx.locator('img').boundingBox();assert(box&&box.height>=125&&box.y+box.height<=height+2,JSON.stringify(box));assert(await sigwx.evaluate(e=>e.scrollWidth<=e.clientWidth+2&&e.scrollHeight<=e.clientHeight+2));}
  assert.deepEqual(errors,[]);await p.close();
  console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));
 }

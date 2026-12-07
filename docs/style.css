@@ -1884,6 +1884,97 @@ body:not(.point-active) .preview-controls{display:none;}
   .brief-trend-grid .awos-history-track + .awos-history-track { border-left: 0; border-top: 1px solid var(--col-border); }
   .brief-grid button { min-height: 44px; }
 }
+
+/* Atmospheric analysis canvas: allocate remaining viewport to the chart,
+   rather than scrolling the document to an estimated image position. */
+html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;overflow:hidden;}
+.regional-active .content{height:100dvh;min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding:8px 12px;}
+.regional-active .aerodrome-strip,.regional-active .workspace-subnav,.regional-active #preview-safety-banner{flex:none;}
+.regional-active .aerodrome-strip{padding:4px 7px;gap:3px 8px;margin:0 0 4px;font-size:.7rem;}
+.regional-active .aerodrome-strip button{min-height:30px;}
+.regional-active .workspace-subnav{margin:0 0 4px;gap:5px;}
+.regional-active .workspace-subnav button{min-height:32px;padding:4px 8px;}
+.regional-active #preview-safety-banner{padding:4px 8px!important;margin-bottom:5px!important;border-width:1px!important;font-size:.73rem;line-height:1.3;}
+#tab-regional.active{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;gap:5px;animation:none;}
+#tab-regional .header-bar{flex:none;margin:0;}
+#tab-regional .header-bar h2{font-size:1.1rem;line-height:1.25;margin:0;}
+#analysis-workspace{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;gap:5px;}
+#analysis-workspace .analysis-desk-controls{position:static;flex:none;padding:6px 8px;gap:4px;}
+.analysis-controls-row{display:flex;align-items:center;gap:7px;min-width:0;}
+#analysis-scales{flex:none;gap:4px;flex-wrap:nowrap;}
+#analysis-scales button{padding:5px 8px;min-height:34px;white-space:nowrap;}
+.analysis-picker-row{flex:1 1 auto;min-width:0;}
+.analysis-picker-row select,.analysis-mobile-scale select{min-height:34px;}
+.analysis-context-row{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-width:0;}
+#analysis-open-status{flex:1;min-width:0;font-size:.72rem;line-height:1.3;}
+.analysis-context-guide{font-size:.72rem;color:var(--text-secondary);flex:none;}
+.analysis-context-guide summary{cursor:pointer;white-space:nowrap;}
+.analysis-context-guide[open]{flex:1 1 100%;order:3;max-height:100px;overflow:auto;}
+.analysis-context-guide p{margin:4px 0 0!important;}
+#analysis-clear{min-height:28px;padding:3px 7px;font-size:.72rem;}
+#analysis-workspace .analysis-grid,#aviation-product-sources{flex:1 1 0;min-height:0;min-width:0;margin:0;overflow:auto;}
+#aviation-product-sources{display:flex;flex-direction:column;gap:4px;}
+#aviation-product-sources>.section-note{flex:none;margin:0;font-size:.7rem;line-height:1.25;}
+#analysis-workspace .analysis-comparison{display:flex;flex:1 1 0;flex-direction:column;min-width:0;min-height:0;padding:0;border:0;background:transparent;}
+#analysis-workspace .analysis-comparison-grid{flex:1 1 0;min-height:0;min-width:0;grid-template-rows:minmax(0,1fr);align-items:stretch;gap:6px;}
+#analysis-workspace .analysis-card{align-self:stretch;min-width:0;min-height:0;padding:7px 9px;gap:4px;}
+#analysis-workspace .analysis-card.is-expanded{height:100%;overflow:auto;}
+.analysis-card-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 8px;flex:none;min-width:0;}
+.analysis-card-heading h4{font-size:.9rem;line-height:1.3;}
+.analysis-card-heading .analysis-meta{font-size:.71rem;line-height:1.3;}
+#analysis-workspace .analysis-card .analysis-actions{flex:none;gap:4px;margin:0;}
+#analysis-workspace .analysis-actions .analysis-chart-controls,#analysis-workspace .analysis-direct-links{flex:0 1 auto;min-width:0;max-width:100%;}
+#analysis-workspace .analysis-actions button,#analysis-workspace .analysis-actions a,#analysis-workspace .analysis-chart-controls select,#analysis-workspace .analysis-chart-controls input{min-height:32px;padding:4px 7px;font-size:.76rem;}
+#analysis-workspace .analysis-chart-controls label{display:flex;align-items:center;gap:3px;font-size:.7rem;}
+.analysis-direct-links{display:flex;flex-wrap:wrap;}
+#analysis-workspace .analysis-viewer{display:flex;flex-direction:column;flex:1 1 0;min-height:0;min-width:0;gap:4px;border-top:0;margin:0;padding:0;}
+#analysis-workspace .analysis-chart-status{flex:none;margin:0;font-size:.7rem;line-height:1.28;}
+#analysis-workspace .analysis-chart-media{flex:1 1 0;min-height:90px;min-width:0;margin:0;overflow:hidden;border:1px solid var(--border-glass);border-radius:5px;background:var(--col-base);}
+#analysis-workspace .analysis-chart-media img{display:block;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;}
+#analysis-workspace .analysis-native-frame{flex:1 1 0;width:100%;height:100%;min-height:120px;min-width:0;max-height:none;}
+#analysis-workspace .analysis-guidance{flex:none;margin:0;border-top:1px solid var(--border-glass);padding-top:2px;}
+#analysis-workspace .analysis-guidance summary{font-size:.72rem;line-height:1.3;}
+#analysis-workspace .analysis-guidance[open] p{max-height:100px;overflow:auto;padding:4px 0;}
+#analysis-image-viewer{width:min(1500px,calc(100vw - 16px));height:calc(100dvh - 16px);max-width:none;max-height:none;margin:auto;padding:8px;box-sizing:border-box;border:1px solid var(--border-glass);border-radius:9px;background:var(--bg-secondary);color:var(--text-primary);overflow:hidden;}
+#analysis-image-viewer[open]{display:flex;flex-direction:column;gap:5px;}
+#analysis-image-viewer::backdrop{background:rgba(0,0,0,.76);}
+.analysis-full-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;flex:none;}
+.analysis-full-toolbar h3{font-size:.95rem;margin:0;}
+.analysis-full-toolbar .analysis-actions{margin:0;gap:5px;}
+#analysis-viewer-status{margin:0;font-size:.72rem;line-height:1.3;flex:none;}
+#analysis-viewer-media{flex:1 1 0;min-height:0;min-width:0;display:flex;align-items:center;justify-content:center;background:var(--col-base);overflow:hidden;}
+#analysis-viewer-media img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain;}
+#analysis-station-toggle{display:none;}
+@media(max-width:1100px){
+ #analysis-workspace .analysis-comparison-grid{grid-template-columns:minmax(0,1fr);}
+ #analysis-workspace .analysis-comparison-grid article:not(.analysis-selected){display:none!important;}
+}
+@media(max-width:900px){
+ .regional-active .content{height:auto;flex:1 1 0;padding:4px 6px;}
+ .regional-active .aerodrome-strip{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 7px;align-items:center;}
+ .regional-active #analysis-station-toggle{display:block;grid-column:1;grid-row:1;text-align:left;min-width:0;}
+ .regional-active .aero-report,.regional-active .aero-awos{display:none;}
+ .regional-active .analysis-station-open .aero-report{display:flex;grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere;}
+ .regional-active .aero-report strong{flex:none;white-space:nowrap;}
+ .regional-active .analysis-station-open .aero-awos{display:block;grid-column:1/-1;grid-row:3;min-width:0;overflow-wrap:anywhere;}
+ .regional-active #global-handover{grid-column:2;grid-row:1;align-self:center;}
+ .regional-active .workspace-subnav button{min-height:34px;}
+ #tab-regional .header-bar{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+ #analysis-workspace .analysis-desk-controls{padding:5px;}
+ .analysis-controls-row{display:grid;grid-template-columns:minmax(88px,.36fr) minmax(0,.64fr);gap:4px;}
+ .analysis-mobile-scale,.analysis-picker-row label{min-width:0;}
+ .analysis-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
+ .analysis-mobile-scale select,.analysis-picker-row select{width:100%;min-width:0;min-height:40px;padding:4px 5px;font-size:.8rem;}
+ #analysis-workspace .analysis-card{padding:6px;}
+ #analysis-workspace .analysis-card:not(.diagnostic-card) .analysis-actions .analysis-chart-controls{flex-basis:100%;}
+ #analysis-workspace .analysis-actions button,#analysis-workspace .analysis-actions a,#analysis-workspace .analysis-chart-controls select,#analysis-workspace .analysis-chart-controls input{min-height:40px;}
+ #analysis-clear{min-height:34px;}
+ #analysis-workspace .analysis-comparison-grid{grid-template-columns:minmax(0,1fr);}
+}
+@media(max-height:480px){
+ .regional-active .content{overflow-y:auto;}
+ #tab-regional.active{min-height:280px;}
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: .01ms !important;
