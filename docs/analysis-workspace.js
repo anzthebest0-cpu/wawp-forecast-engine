@@ -277,6 +277,14 @@ function setupAnalysisWorkspace(){
             const surface=document.querySelector('.content');
             const top=surface.scrollTop+root.getBoundingClientRect().top-surface.getBoundingClientRect().top-4;
             if(top>surface.scrollTop)surface.scrollTop=top;
+            requestAnimationFrame(()=>{
+                const selected=catalog.find(c=>c.dataset.analysisKey===selectedKey);
+                const media=selected?.querySelector('.analysis-chart-media img:not([hidden]),.analysis-native-frame[src]');
+                if(!media||!document.getElementById('tab-regional').classList.contains('active'))return;
+                const box=media.getBoundingClientRect(),bottom=Math.min(innerHeight,surface.getBoundingClientRect().bottom);
+                if(box.bottom>bottom-4)surface.scrollTop+=box.bottom-bottom+4;
+                if(media.getBoundingClientRect().bottom>innerHeight)media.scrollIntoView({block:'nearest',inline:'nearest'});
+            });
         });
     }
     function closeAll(){
