@@ -89,6 +89,7 @@ async function fixture(browser,width,height,expiryMs=H){
  const enso=p.locator('[data-analysis-source="enso"]'),iod=p.locator('[data-analysis-source="iod"]');
  const product=id=>p.locator('#analysis-product-select').selectOption(id);
  assert.equal(await p.locator('#analysis-cards article:visible').count(),1);
+ assert.equal(await p.locator('#analysis-scale-select option[value="local"]').count(),0);
  await product('enso');assert.equal(chartRequests.length,0);await enso.locator('.analysis-toggle').click();await enso.locator('img').waitFor({state:'visible'});
  await product('iod');await iod.locator('.analysis-toggle').click();await iod.locator('img').waitFor({state:'visible'});
  assert.equal(await p.locator('.analysis-comparison-grid article').count(),2);assert.equal(chartRequests.length,2);
@@ -97,18 +98,22 @@ async function fixture(browser,width,height,expiryMs=H){
  if(width<=900){assert.equal(await p.locator('.analysis-comparison-grid article:visible').count(),1);assert(await iod.locator('img').isVisible());assert(!(await enso.locator('img').isVisible()));}
  assert.match(await enso.locator('.analysis-chart-status').textContent(),/not chart validity/);
  if(height>=640){
-  try{await p.waitForFunction(()=>{const box=document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect();return box.top>=0&&box.bottom<=innerHeight+2;},{},{timeout:5000});}
+  try{await p.waitForFunction(()=>{const box=document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect(),content=document.querySelector('.content'),card=document.querySelector('[data-analysis-source="iod"]');return box.top>=0&&box.bottom<=innerHeight+2&&box.height>=90&&content.scrollTop<=1&&content.scrollHeight-content.clientHeight<=2&&card.scrollHeight-card.clientHeight<=2;},{},{timeout:5000});}
   catch(e){console.error('ANALYSIS_VIEWPORT',await p.evaluate(()=>({image:document.querySelector('[data-analysis-source="iod"] img').getBoundingClientRect().toJSON(),content:document.querySelector('.content').getBoundingClientRect().toJSON(),scroll:document.querySelector('.content').scrollTop,scrollH:document.querySelector('.content').scrollHeight,controls:document.querySelector('.analysis-desk-controls').getBoundingClientRect().toJSON()})));await p.screenshot({path:'titan-review-screenshots/analysis-fit-failure-'+width+'.png'});throw e;}
  }
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/refinement-comparison-'+width+'.png'});
+ await iod.getByRole('button',{name:'Expand diagnostic image'}).click();await p.locator('#analysis-image-viewer').waitFor({state:'visible'});
+ assert.equal(await p.locator('#analysis-viewer-media img').count(),1);assert.equal(chartRequests.length,2);
+ const expanded=await p.locator('#analysis-viewer-media img').boundingBox();assert(expanded&&expanded.height>0&&expanded.y+expanded.height<=height+1);
+ await p.locator('#analysis-viewer-close').click();await iod.locator('img').waitFor({state:'visible'});assert.equal(chartRequests.length,2);
  await product('mjo');await p.locator('[data-analysis-source="mjo"] .analysis-toggle').click();assert.match(await p.locator('#analysis-open-status').textContent(),/Two charts are already open/);assert.equal(chartRequests.length,2);
  await product('enso');assert(await enso.locator('img').isVisible());assert.equal(chartRequests.length,2,'Selecting an already open chart must reuse its image');
  await enso.locator('.analysis-toggle').click();assert.equal(await enso.locator('img').count(),0);assert.equal(await p.locator('.analysis-comparison-grid article').count(),1);
  await product('iod');
  await iod.locator('.analysis-toggle').click();assert.equal(await p.locator('.analysis-comparison').count(),0);
  if(width<=900)await p.locator('#analysis-scale-select').selectOption('aviation');else await p.locator('#analysis-scales [data-scale="aviation"]').click();
- assert.equal(await p.locator('#analysis-product-select option').count(),5);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
+ assert.equal(await p.locator('#analysis-product-select option').count(),4);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
  assert.equal(chartRequests.length,2);assert.equal(await p.locator('#analysis-cards').isVisible(),false);
  assert.deepEqual(errors,[]);await p.close();
  console.log('TITAN_ERGONOMICS_FIXTURE_PASS',width,height,JSON.stringify(geom));

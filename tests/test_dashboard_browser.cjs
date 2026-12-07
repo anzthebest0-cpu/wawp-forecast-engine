@@ -102,16 +102,18 @@ async function fixture(browser,mode,viewport){
   assert.equal(await loc('#tab-regional .analysis-toggle[aria-expanded="true"]').count(),0);
   const scale=async id=>viewport.width<=900?loc('#analysis-scale-select').selectOption(id):loc('#analysis-scales button[data-scale="'+id+'"]').click();
   const product=id=>loc('#analysis-product-select').selectOption(id);
-  await scale('local');
-  // Four canonical local source cards plus one native numerical diagnostics card.
-  assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),4);
-  assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),1);
-  assert.equal(await loc('#analysis-cards [data-diagnostic="rain"]').count(),1);
-  assert.equal(await loc('#analysis-cards .analysis-native-frame').getAttribute('src'),null);
-  await loc('#analysis-cards .diagnostic-card .analysis-toggle').click();
-  assert.match(await loc('#analysis-cards .analysis-native-frame').getAttribute('src'),/product=rain/);
-  await loc('#analysis-cards .diagnostic-card .analysis-toggle').click();
-  assert.equal(await loc('#analysis-cards .analysis-native-frame').getAttribute('src'),null);
+  assert.equal(await loc('#analysis-scale-select option[value="local"]').count(),0);
+  await scale('synoptic');
+  assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),1);
+  assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),2);
+  assert.equal(await loc('#analysis-cards [data-diagnostic="rain"]').count(),0);
+  const native=loc('[data-analysis-diagnostic="synoptic-0"]');
+  assert.equal(await native.locator('.analysis-native-frame').getAttribute('src'),null);
+  await native.locator('.analysis-toggle').click();
+  assert.match(await native.locator('.analysis-native-frame').getAttribute('src'),/product=mslp/);
+  await native.locator('.analysis-toggle').click();
+  assert.equal(await native.locator('.analysis-native-frame').getAttribute('src'),null);
+  await scale('meso');assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),0);assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),2);
   await scale('global');
   const enso=loc('[data-analysis-source="enso"]'),iod=loc('[data-analysis-source="iod"]');
   await product('enso');assert.equal(chartRequests.length,0);await enso.locator('.analysis-toggle').click();await enso.locator('.analysis-chart-media img').waitFor({state:'visible'});
@@ -130,7 +132,7 @@ async function fixture(browser,mode,viewport){
   assert.equal(await waves.locator('img').count(),0);
   assert.equal(await loc('#aviation-product-sources a[href$="sigwx_medium_level.php"]').count(),1);
   assert.equal(await loc('#aviation-product-sources a[href$="sigwx_high_level.php"]').count(),1);
-  await scale('aviation');assert.equal(await loc('#analysis-product-select option').count(),5);assert.equal(await loc('#aviation-product-sources article:visible').count(),1);assert.equal(await loc('#tab-regional .analysis-toggle[aria-expanded="true"]').count(),0);
+  await scale('aviation');assert.equal(await loc('#analysis-product-select option').count(),4);assert.equal(await loc('#aviation-product-sources article:visible').count(),1);assert.equal(await loc('#tab-regional .analysis-toggle[aria-expanded="true"]').count(),0);
   assert.equal(await loc('#regional-chart-type').count(),0);
   assert.equal(await loc('#sigwx-image-panel').count(),0);
   await page.screenshot({path:'browser-audit/'+mode+'-analysis-'+viewport.width+'.png',fullPage:false});
