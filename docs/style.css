@@ -1966,6 +1966,7 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
  .analysis-field-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;}
  .analysis-mobile-scale select,.analysis-picker-row select{width:100%;min-width:0;min-height:40px;padding:4px 5px;font-size:.8rem;}
  #analysis-workspace .analysis-card{padding:6px;}
+ #analysis-workspace .analysis-card:not(.diagnostic-card) .analysis-actions .analysis-chart-controls{flex-basis:100%;}
  #analysis-workspace .analysis-actions button,#analysis-workspace .analysis-actions a,#analysis-workspace .analysis-chart-controls select,#analysis-workspace .analysis-chart-controls input{min-height:40px;}
  #analysis-clear{min-height:34px;}
  #analysis-workspace .analysis-comparison-grid{grid-template-columns:minmax(0,1fr);}

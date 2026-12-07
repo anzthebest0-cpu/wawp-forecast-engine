@@ -230,14 +230,15 @@ function setupAnalysisWorkspace(){
         const hourLabel=create('label','Hour');hourLabel.append(hour);
         const levelLabel=create('label','Level');levelLabel.append(level);
         const full=button('Expand',()=>expandImage(media.querySelector('img'),card,status,full));full.hidden=true;full.setAttribute('aria-label','Expand diagnostic image');
-        const refresh=button('Refresh',()=>load(true));
+        const refresh=button('Refresh',()=>load(true));refresh.hidden=true;
         if(mode)controls.append(mode);
-        controls.append(dateLabel,hourLabel,levelLabel,refresh,full);controls.hidden=true;actions.append(controls);panel.append(status,media);
+        controls.append(dateLabel,hourLabel,levelLabel);controls.hidden=true;actions.append(refresh,full,controls);panel.append(status,media);
         function controlVisibility(){
             const chart=mode?.value==='alternate'?item.alternate:item;
             dateLabel.hidden=!['sigwx-medium','sigwx-high','mjo-outlook'].includes(chart.kind);
             hourLabel.hidden=!['sigwx-medium','sigwx-high','wafc-windtemp'].includes(chart.kind);
             levelLabel.hidden=chart.kind!=='wafc-windtemp';
+            controls.hidden=panel.hidden||(!mode&&dateLabel.hidden&&hourLabel.hidden&&levelLabel.hidden);
         }
         function load(reload=false){
             if(panel.hidden)return;
@@ -260,7 +261,7 @@ function setupAnalysisWorkspace(){
         }
         for(const input of [mode,date,hour,level])if(input)input.addEventListener('change',()=>load());
         controlVisibility();
-        expandable(card,actions,panel,item.id,()=>{controls.hidden=false;load();},()=>{++request;controls.hidden=true;media.replaceChildren();full.hidden=true;status.textContent='Chart hidden.';});
+        expandable(card,actions,panel,item.id,()=>{refresh.hidden=false;load();},()=>{++request;controls.hidden=true;refresh.hidden=true;media.replaceChildren();full.hidden=true;status.textContent='Chart hidden.';});
         guidance(card,item,true);
         return card;
     }
