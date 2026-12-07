@@ -12,6 +12,16 @@ def api(path):
     return json.loads(subprocess.check_output(["gh","api","repos/"+os.environ["GITHUB_REPOSITORY"]+"/"+path],text=True,stderr=subprocess.DEVNULL,timeout=45))
 def compact(r):
     return {k:r.get(k) for k in ("id","status","conclusion","event","updated_at")} if r else None
+def matching(o):
+    keys=("matched","future_valid","awaiting_awos","before_awos_archive","missing_awos_hour","invalid_or_unavailable_observation","no_awos_archive","total","elapsed")
+    raw=o.get("matching")
+    if not isinstance(raw,dict):return None
+    values={k:raw.get(k) if type(raw.get(k)) is int and raw[k]>=0 else None for k in keys}
+    if None in values.values():return None
+    if sum(values[k] for k in keys[:-2])!=values["total"] or values["total"]-values["future_valid"]!=values["elapsed"]:return None
+    return values
+
+
 def main(out,local_health=None):
     d={"schema":1,"as_of_utc":datetime.now(timezone.utc).isoformat(),"runs":dict.fromkeys(("rolling","rolling_success","scheduled","archive","restore","r2_trial","publication","shadow","point_refresh")),"shadow":None,"refresh_health":None}
     try:
@@ -56,10 +66,11 @@ def main(out,local_health=None):
                     if t.utcoffset() is not None:last_obs=t.astimezone(timezone.utc).isoformat()
                 except ValueError:pass
             i=x.get("integrated",{})
-            d["shadow"]={"run":s["id"],"initialization_utc":init.astimezone(timezone.utc).isoformat(),"awos_freshness_gate_passed":x.get("awos_freshness_gate_passed") is True,"latest_training_observation_utc":last_obs,**{k:count(x,k) for k in counts},"integrated":{**{k:count(i,k) for k in ic},"review_minimum_sample_met":i.get("review_minimum_sample_met") is True}}
+            d["shadow"]={"run":s["id"],"initialization_utc":init.astimezone(timezone.utc).isoformat(),"awos_freshness_gate_passed":x.get("awos_freshness_gate_passed") is True,"latest_training_observation_utc":last_obs,"matching":matching(x),**{k:count(x,k) for k in counts},"integrated":{"matching":matching(i),**{k:count(i,k) for k in ic},"review_minimum_sample_met":i.get("review_minimum_sample_met") is True}}
     except Exception:
         print("TITAN_READINESS_PARTIAL: workflow metadata or counts-only artifact unavailable; no skill inferred",flush=True)
     out=Path(out);out.parent.mkdir(parents=True,exist_ok=True);out.write_text(json.dumps(d,sort_keys=True,allow_nan=False))
     print("TITAN_WORKFLOW_READINESS_WRITTEN",flush=True)
 if __name__=="__main__":main(sys.argv[1],sys.argv[2] if len(sys.argv)>2 else None)
+
 

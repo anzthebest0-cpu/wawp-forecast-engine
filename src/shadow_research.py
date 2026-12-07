@@ -484,16 +484,54 @@ def validate_forecast(data):
     return data
 
 
+MATCHING_REASONS = (
+    'matched', 'future_valid', 'awaiting_awos', 'before_awos_archive',
+    'missing_awos_hour', 'invalid_or_unavailable_observation', 'no_awos_archive',
+)
+
+
+def observation_window(obs, now):
+    """Only elapsed hourly archive timestamps establish verification coverage."""
+    elapsed = [t for t in obs if t <= now]
+    return (min(elapsed), max(elapsed)) if elapsed else (None, None)
+
+
+def match_reason(obs, now, bounds, valid, *, rain_window=False, usable=False):
+    """Classify each forecast row once, without imputing or scoring missing data."""
+    if valid > now:
+        return 'future_valid'
+    first, last = bounds
+    if last is None:
+        return 'no_awos_archive'
+    if valid > last:
+        return 'awaiting_awos'
+    required = [valid - timedelta(hours=i) for i in range(6 if rain_window else 1)]
+    if min(required) < first:
+        return 'before_awos_archive'
+    if any(t not in obs for t in required):
+        return 'missing_awos_hour'
+    return 'matched' if usable else 'invalid_or_unavailable_observation'
+
+
+def matching_summary(counts):
+    result = {reason: int(counts[reason]) for reason in MATCHING_REASONS}
+    result['total'] = sum(result.values())
+    result['elapsed'] = result['total'] - result['future_valid']
+    return result
+
+
 def verify_integrated(forecasts,obs,now):
     """Common complete-vector scoring, all three variants on identical labels."""
     groups=collections.defaultdict(list);pending=0;issued_vectors=0;active_vectors=0
+    counts=collections.Counter();bounds=observation_window(obs,now)
     for f in forecasts:
         for v in f.get('integrated',{}).get('vectors',[]):
             issued_vectors+=1;t=parse_time(v['valid_utc'])
-            if t>now:pending+=1;continue
-            actual={p:obs_at(obs,t,p) for p in INTEGRATED_FIELDS}
-            if None in actual.values() or actual['dew_point_2m']>actual['temperature_2m']:
-                pending+=1;continue
+            actual={p:obs_at(obs,t,p) for p in INTEGRATED_FIELDS} if t<=now else {}
+            usable=bool(actual) and None not in actual.values() and actual['dew_point_2m']<=actual['temperature_2m']
+            reason=match_reason(obs,now,bounds,t,rain_window=True,usable=usable)
+            counts[reason]+=1
+            if reason!='matched':pending+=1;continue
             wet=actual['precipitation']>=1;actual['precipitation']=float(wet)
             active=all(x['active'] for x in v['fits'].values());active_vectors+=int(active)
             for bucket in ('all',v['lead_bucket']):
@@ -532,6 +570,7 @@ def verify_integrated(forecasts,obs,now):
     active_wet=len({t for t,_,_,a,w in all_cases if a and w})
     return {'contract':INTEGRATED_CONTRACT,'status':'research_only_no_promotion',
             'issued_vectors':issued_vectors,'pending_or_unobserved_vectors':pending,
+            'matching':matching_summary(counts),
             'verified_vectors':len(all_cases),'all_three_fits_active_vectors':active_vectors,
             'distinct_verified_days':days,'distinct_wet_valid_times':wet_times,
             'distinct_all_fits_active_days':active_days,'distinct_all_fits_active_wet_times':active_wet,
@@ -543,15 +582,17 @@ def verify_forecasts(forecasts,obs,now,obs_inventory):
     """Score immutable prior predictions, never today's reforecast of past hours."""
     forecasts=list(forecasts)
     groups=collections.defaultdict(list);seen=set();pending=0
+    counts=collections.Counter();bounds=observation_window(obs,now)
     for f in forecasts:
         data=validate_forecast(f);init=parse_time(data['initialization_utc']);issued=parse_time(data['issued_at_utc'])
         if init in seen:raise ValueError('duplicate issued initialization')
         seen.add(init)
         for r in data['rows']:
             valid=parse_time(r['valid_utc']);var=r['parameter']
-            if valid>now:pending+=1;continue
-            actual=obs_at(obs,valid,var)
-            if actual is None:pending+=1;continue
+            actual=obs_at(obs,valid,var) if valid<=now else None
+            reason=match_reason(obs,now,bounds,valid,rain_window=var=='precipitation',usable=actual is not None)
+            counts[reason]+=1
+            if reason!='matched':pending+=1;continue
             rain=var=='precipitation';binary=rain or var==WEST_SECTOR;circ=var=='wind_direction_10m';actual=float(actual>=1) if rain else actual
             def loss(x):return (x-actual)**2 if binary else abs(wrap(x-actual) if circ else x-actual)
             p=r.get('persistence');groups[(var,r['candidate'],r['lead_bucket'])].append((valid,loss(r['prediction']),loss(r['raw_same_cohort']),loss(r['raw_core']),loss(p) if p is not None else None,actual))
@@ -559,4 +600,5 @@ def verify_forecasts(forecasts,obs,now,obs_inventory):
     for (var,candidate,group),v in sorted(groups.items()):
         arr=np.array([a[1:4] for a in v]);pv=[a for a in v if a[4] is not None]
         scores.append({'parameter':var,'candidate':candidate,'lead_bucket':group,'metric':'Brier' if var in ('precipitation',WEST_SECTOR) else 'MAE','n':len(v),'distinct_valid_times':len({a[0] for a in v}),'distinct_days':len({a[0].date() for a in v}),'event_pairs':sum(a[5]>=1 for a in v) if var in ('precipitation',WEST_SECTOR) else None,'candidate_loss':float(arr[:,0].mean()),'paired_same_cohort_raw_loss':float(arr[:,1].mean()),'paired_core_raw_loss':float(arr[:,2].mean()),'persistence_n':len(pv),'paired_persistence_loss':float(np.mean([a[4] for a in pv])) if pv else None,'candidate_loss_on_persistence_pairs':float(np.mean([a[1] for a in pv])) if pv else None})
-    return {'contract':'wawp-shadow-verification-v1','as_of_utc':timestamp(now),'initializations':len(seen),'pending_or_unobserved_rows':pending,'observation_sha256':obs_inventory,'scores':scores,'integrated':verify_integrated(forecasts,obs,now),'temperature_portfolio':temperature_shadow.verify(forecasts,obs,now,obs_at),'temperature_regime_attribution':temperature_regime.verify(forecasts,obs,now,obs_at),'uncertainty_portfolio':uncertainty_shadow.verify(forecasts,obs,now,obs_at),'cycle_distribution':cycle_shadow.verify(forecasts,obs,now,obs_at),'status':'research_only_no_automatic_promotion'}
+    return {'contract':'wawp-shadow-verification-v1','as_of_utc':timestamp(now),'initializations':len(seen),'pending_or_unobserved_rows':pending,'matching':matching_summary(counts),'observation_sha256':obs_inventory,'scores':scores,'integrated':verify_integrated(forecasts,obs,now),'temperature_portfolio':temperature_shadow.verify(forecasts,obs,now,obs_at),'temperature_regime_attribution':temperature_regime.verify(forecasts,obs,now,obs_at),'uncertainty_portfolio':uncertainty_shadow.verify(forecasts,obs,now,obs_at),'cycle_distribution':cycle_shadow.verify(forecasts,obs,now,obs_at),'status':'research_only_no_automatic_promotion'}
+

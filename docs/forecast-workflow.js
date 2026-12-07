@@ -104,6 +104,12 @@ function setupForecastWorkflow(){
    const support=(v,n)=>Number.isSafeInteger(v)?v+' / '+n:'Unavailable';
    stats(research,[['All-fits active evaluation days',support(s.integrated?.distinct_all_fits_active_days,30)],['All-fits active wet valid times',support(s.integrated?.distinct_all_fits_active_wet_times,20)],['AWOS freshness gate',s.awos_freshness_gate_passed?'Passed':'Not passed']]);
    const detail=document.createElement('details');detail.append(text('summary','Research sample and candidate counts'));
+   const m=s.matching;
+   if(m){
+    stats(research,[['Matched elapsed rows',support(m.matched,m.elapsed)],['Elapsed rows awaiting AWOS',m.awaiting_awos]]);
+    stats(detail,[['Future forecast rows',m.future_valid],['Before archive start',m.before_awos_archive],['Missing archive hour or rain window',m.missing_awos_hour],['Invalid or unavailable observation',m.invalid_or_unavailable_observation],['No elapsed AWOS archive',m.no_awos_archive]]);
+    detail.append(text('p','Counts are forecast rows, not unique observation hours. A six-hour rainfall window must contain all six interval-ending hourly observations. Awaiting AWOS is not a forecast error.','section-note'));
+   }else detail.append(text('p','This research artifact predates the matching-reason breakdown. Rerun research to distinguish archive latency from internal missing data.','section-note'));
    stats(detail,[['Source models',s.source_models],['Raw rows (current cycle)',s.raw_rows],['Candidate rows (current cycle)',s.candidate_rows],['Pending / unobserved rows',s.pending_or_unobserved_rows],['Scored groups',s.scored_groups],['Verified integrated vectors',s.integrated?.verified_vectors]]);research.append(detail);
    research.append(text('p','Review minima: 30 distinct verified days and 20 wet valid times with all three fits active. '+(s.integrated?.review_minimum_sample_met?'Sample minimum reported met; independent skill review still required.':'Sample minimum not established. No promotion.'),'section-note'));
   }catch(_){for(const e of [health,research])if(e)e.textContent='Workflow status unavailable. Check GitHub Actions directly; no readiness inferred.';}
@@ -112,4 +118,5 @@ function setupForecastWorkflow(){
  loadWorkflowReadiness=()=>{if(readinessRequested)return;readinessRequested=true;return status();};
  if(['tab-health','tab-verify'].some(id=>el(id)?.classList.contains('active')))loadWorkflowReadiness();
 }
+
 

@@ -117,6 +117,7 @@ def main():
     vpath=json_file(dirs['new']/f'shadow-verification-{args.execution_id}.json',verification);publish(vpath,ver,dirs['readback'])
     # Public action artifact contains counts only, not station data or forecasts.
     status={'status':'research_only_no_promotion','initialization_utc':existing['initialization_utc'],'new_forecast':new,'source_models':len(existing['source_models']),'raw_rows':sum(r['candidate']=='raw_core' for r in existing['rows']),'candidate_rows':sum(r['candidate']!='raw_core' for r in existing['rows']),'awos_freshness_gate_passed':existing['awos_freshness_gate_passed'],'latest_training_observation_utc':existing['latest_training_observation_utc'],'pending_or_unobserved_rows':verification['pending_or_unobserved_rows'],'scored_groups':len(verification['scores']),'withheld':existing['withheld']}
+    status['matching']=verification['matching']
     status['integrated']={k:v for k,v in verification['integrated'].items() if k not in ('scores','joint_scores')}
     status['integrated']['current_cycle_vectors']=len(existing.get('integrated',{}).get('vectors',[]))
     status['integrated']['current_cycle_all_fits_active']=sum(all(f['active'] for f in v['fits'].values()) for v in existing.get('integrated',{}).get('vectors',[]))
@@ -136,3 +137,4 @@ def main():
 
 
 if __name__=='__main__':main()
+

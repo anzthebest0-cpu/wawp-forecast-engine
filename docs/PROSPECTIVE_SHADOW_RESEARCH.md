@@ -296,3 +296,27 @@ Minimum review support is 30 distinct verified UTC dates and 20 wet
 valid times (separately on calibration-active cases). These are review
 minima only, not promotion. The public status contains counts and
 withholding reasons, not forecast or observation values.
+
+
+## Exact observation matching (Phase 2)
+
+The verification snapshot now reports a mutually exclusive reason for every
+archived forecast row, and separately for each joint verification vector:
+matched, future valid, elapsed but awaiting newer AWOS, before the archive
+starts, missing required hourly timestamp, invalid/unavailable observation,
+or no elapsed AWOS archive. Counts reconcile to the total; elapsed excludes
+future forecasts. Six-hour rainfall requires all six interval-ending hourly
+observations, including the five hours preceding the target. Missing rows,
+calm wind direction, invalid parameters and incomplete rain windows are
+never scored or imputed. A late observation may become matched on a later
+replay; the immutable forecast is not changed.
+
+The counts-only public status exposes these categories without disclosing
+raw observations. Older artifacts lacking this schema remain explicitly
+unavailable, not zero. Keep the 48-hour training freshness gate, frozen
+candidate predictions, and review support criteria unchanged. The private
+Drive `awos-inbox` is the source for this workflow; update the actual
+monthly hourly export there rather than substituting the short-lived live
+AWOS history or the older GitHub release inbox. Minute WGS is not used in
+this verification; absent or conflicting WGS is unknown, never calm.
+
