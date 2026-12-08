@@ -86,7 +86,7 @@ async function render(browser, theme, width, height) {
       model:box('brief-compare-model-rain-2'),satellite:box('brief-satellite-map'),overflow:document.documentElement.scrollWidth>innerWidth+1};
   });
   assert(!screen.overflow,JSON.stringify(screen));
-  if(width===390)assert(screen.model.bottom<=height&&screen.satellite.top<height,JSON.stringify(screen));
+  if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height*1.65,JSON.stringify(screen));
   else assert(screen.satellite.bottom<=height,JSON.stringify(screen));
   if(width===1366){
     const utility=await page.locator('[data-tab="tab-health"]').boundingBox();

@@ -1636,7 +1636,7 @@ body:not(.point-active) .preview-controls{display:none;}
 .brief-satellite .brief-heading{margin-bottom:6px;}
 .brief-satellite .brief-heading h3{margin:0;}
 .brief-satellite-source{color:var(--text-secondary);font-size:.77rem;}
-#brief-satellite-map{display:block;width:100%;height:clamp(245px,38dvh,320px);border:0;border-radius:4px;background:var(--bg-tertiary);}
+#brief-satellite-map{display:block;width:100%;height:clamp(245px,35dvh,300px);border:0;border-radius:4px;background:var(--bg-tertiary);}
 .brief-trend-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;}
 .brief-trend-grid .awos-history-track{padding:5px;border:0;background:none;}
 .brief-trend-grid .awos-history-track svg{max-height:125px;}
