@@ -13,7 +13,11 @@ function updateWorkspaceNavigation(tabId){
  document.body.classList.toggle('briefing-active',tabId==='tab-intel');
  if(tabId==='tab-intel'){
   const frame=document.getElementById('brief-satellite-map');
-  if(!frame.hasAttribute('src'))frame.src=TitanRemoteObs.products.find(product=>product.id==='windy').media;
+  if(!frame.hasAttribute('src')){
+   const map=new URL(TitanRemoteObs.products.find(product=>product.id==='windy').media);
+   map.searchParams.delete('marker');
+   frame.src=map.href;
+  }
  }
  document.body.classList.toggle('point-active',group.primary==='tab-meteogram');
  document.body.classList.toggle('utility-active',group.primary==='tab-health');
@@ -52,6 +56,17 @@ function setupWorkstationShell(){
  compactLayout();mobile.addEventListener('change',compactLayout);
  dialog.addEventListener('close',()=>placeholder.after(notes));
  const read=id=>el(id)?.textContent?.trim()||'—';
+ function syncTime(target,source){
+  const time=el(target),utc=el(source).dataset.utc;
+  if(utc){
+   time.dateTime=utc;
+   time.textContent=TitanBriefComparison.localTime(Date.parse(utc))+' WITA';
+  }else{
+   time.removeAttribute('datetime');
+   time.textContent='—';
+  }
+  time.title=read(source);
+ }
  function sync(){
   const report=read('obs-metar-text'),metarStatus=read('obs-metar-status'),awos=read('obs-status');
   el('aero-metar').textContent=report==='—'?'METAR: '+metarStatus:report;
@@ -59,11 +74,18 @@ function setupWorkstationShell(){
   const wind=read('obs-wind_speed_kt'),qnh=read('obs-report-qnh');
   el('aero-awos').textContent=wind==='—'?'AWOS: '+awos:'AWOS '+read('obs-wind_direction_deg')+' / '+wind+' · report QNH '+qnh;
   el('aero-awos').title=awos+' · '+read('obs-time');
-  el('brief-source-status').textContent=metarStatus+' · '+awos;
-  const pairs={'brief-report-time':'obs-metar-time','brief-awos-time':'obs-time','brief-vis':'obs-report-visibility','brief-weather':'obs-report-weather','brief-sky':'obs-report-sky','brief-qnh':'obs-report-qnh','brief-rain':'obs-rain_current_hour_mm','brief-altimeter':'obs-altimeter_setting_hpa'};
+  const status=el('brief-source-status');
+  const awosSummary=awos.replace(/^Recent proxy snapshot · (\d+) min old$/,'AWOS $1 min old');
+  const reportSummary=metarStatus.replace(/^Recent (.+) report · (\d+) min old$/,'$1 report $2 min old');
+  status.textContent=awosSummary+' · '+reportSummary;
+  status.title=awos+' · '+metarStatus;
+  syncTime('brief-awos-time','obs-time');
+  syncTime('brief-report-time','obs-metar-time');
+  const pairs={'brief-vis':'obs-report-visibility','brief-weather':'obs-report-weather','brief-sky':'obs-report-sky','brief-qnh':'obs-report-qnh','brief-rain':'obs-rain_current_hour_mm','brief-altimeter':'obs-altimeter_setting_hpa'};
   for(const [target,source] of Object.entries(pairs))el(target).textContent=read(source);
   el('brief-wind').textContent=read('obs-wind_direction_deg')+' / '+wind;
-  el('brief-tt').textContent=read('obs-temperature_c')+' / '+read('obs-dewpoint_c');
+  const temp=read('obs-temperature_c'),dew=read('obs-dewpoint_c');
+  el('brief-tt').textContent=temp==='—'&&dew==='—'?'—':temp.replace(' °C','')+' / '+dew.replace(' °C','')+'\u00a0°C';
   renderBriefComparison();
  }
  const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c','obs-model-context'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});

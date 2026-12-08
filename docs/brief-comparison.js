@@ -2,6 +2,15 @@
 (function(root){
 'use strict';
 const HOUR=3600000;
+const makassar='Asia/Makassar';
+const dayLabel=new Intl.DateTimeFormat('en-GB',{timeZone:makassar,day:'2-digit',month:'short'});
+const hourLabel=new Intl.DateTimeFormat('en-GB',{timeZone:makassar,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function localTime(at,now=Date.now()){
+ if(!Number.isFinite(at))return '—';
+ const day=dayLabel.format(at);
+ const clock=hourLabel.format(at);
+ return day===dayLabel.format(now)?clock:day+' · '+clock;
+}
 function summarize(sample,rows,manifest,now,preview,observation){
  const recent=sample&&observation.age(sample.at,now,5).state==='recent'?sample:null;
  // A recent snapshot from the previous clock hour still has the previous
@@ -16,31 +25,35 @@ function summarize(sample,rows,manifest,now,preview,observation){
   return {at,rain:v!==null&&v>=0?v:null};
  });
  const complete=slots.every(s=>s.rain!==null),wet=slots.some(s=>s.rain!==null&&s.rain>0);
- let context='Rainfall context incomplete — unavailable values are not zero.';
+ let context='Rain comparison incomplete. Missing values are shown as dashes.';
  if(observedRain!==null&&complete){
-  if(observedRain>0&&!wet)context='Rain recorded so far this hour; the next three model outputs are zero.';
-  else if(observedRain===0&&wet)context='No rain recorded so far this hour; future model outputs include rain.';
-  else if(observedRain>0&&wet)context='Rain recorded so far this hour; future model outputs also include rain.';
-  else context='No rain recorded so far this hour; the next three model outputs are zero.';
+  if(observedRain>0&&!wet)context='Rain observed this hour. The next 3 model hours are dry.';
+  else if(observedRain===0&&wet)context='No rain so far this hour. Model shows rain ahead.';
+  else if(observedRain>0&&wet)context='Rain observed this hour. Model shows rain ahead.';
+  else context='No rain so far this hour. The next 3 model hours are dry.';
  }
  const match=current?observation.matchSurface(recent,rows,preview.epoch,now):null;
  return {observedRain,observedAt:recent?.at??null,slots,context,match,current};
 }
 function rainLabel(v){return v===null?'—':v>0&&v<0.1?'<0.1':v.toFixed(1);}
 function render(mount,summary,preview){
+ const now=Date.now();
  const get=id=>mount.querySelector('#'+id),write=(id,value)=>{const node=get(id);if(node&&node.textContent!==value)node.textContent=value;};
  write('brief-compare-rain',summary.observedRain===null?'—':rainLabel(summary.observedRain)+' mm');
- write('brief-compare-sensor-time',summary.observedAt===null?'No recent live AWOS snapshot':preview.label(summary.observedAt,'WITA'));
- write('brief-compare-model-state',summary.current?'Current point guidance · mm/output h':'Current point guidance unavailable');
+ write('brief-compare-sensor-time',summary.observedAt===null?'AWOS snapshot unavailable':localTime(summary.observedAt,now)+' WITA');
+ write('brief-compare-model-state',summary.current?'1-hour totals':'Model guidance unavailable');
  for(let i=0;i<summary.slots.length;i++){
-  const s=summary.slots[i];write('brief-compare-model-time-'+i,preview.label(s.at,'WITA',true));write('brief-compare-model-rain-'+i,s.rain===null?'—':rainLabel(s.rain)+' mm');
+  const s=summary.slots[i],time='brief-compare-model-time-'+i;
+  write(time,localTime(s.at,now));
+  get(time).title=preview.label(s.at,'WITA');
+  write('brief-compare-model-rain-'+i,s.rain===null?'—':rainLabel(s.rain)+' mm');
  }
  write('brief-compare-context',summary.context);
  const match=summary.match;
  const pair=label=>match?.pairs.find(p=>p.label===label)?.difference??null;
  const delta=v=>v===null?'—':(v>0?'+':'')+v.toFixed(1)+' °C';
  write('brief-compare-temp',delta(pair('Temperature')));write('brief-compare-dew',delta(pair('Dewpoint')));
- write('brief-compare-match-time',match?'Model '+preview.label(match.valid,'WITA',true)+' · sensor offset '+(match.offsetMinutes>=0?'+':'')+match.offsetMinutes.toFixed(0)+' min':'No eligible near-hour match');
+ write('brief-compare-match-time',match?'Model '+localTime(match.valid,now)+' · AWOS '+(match.offsetMinutes>=0?'+':'')+match.offsetMinutes.toFixed(0)+' min':'No eligible match');
 }
-const api={summarize,rainLabel,render};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanBriefComparison=api;
+const api={summarize,rainLabel,localTime,render};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanBriefComparison=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -5,10 +5,12 @@ const row=(t,rain)=>({Datetime:new Date(t+8*H).toISOString().slice(0,19).replace
 const manifest={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:new Date(now-H).toISOString(),expires_at_utc:new Date(now+H).toISOString()};
 const sample=rain=>({at:now-2*60000,values:{rain_current_hour_mm:rain,temperature_c:29,dewpoint_c:25}});
 const rows=[row(next,0),row(next+H,0),row(next+2*H,0)];
+assert.equal(c.localTime(now,now),'23:58');
+assert.equal(c.localTime(next,now),'04 Dec · 00:00');
 const run=(s=sample(0),r=rows,m=manifest,t=now)=>c.summarize(s,r,m,t,p,o);
-let q=run(sample(0));assert.equal(q.observedRain,0);assert.match(q.context,/No rain recorded/);assert.deepEqual(q.slots.map(x=>x.rain),[0,0,0]);assert.equal(p.label(q.slots[0].at,'WITA',true),'12-04 00:00');assert.equal(q.match.pairs[0].difference,2);assert.equal(q.match.pairs[1].difference,1);
-q=run(sample(3));assert.match(q.context,/Rain recorded so far this hour; the next three model outputs are zero/);
-q=run(sample(0),[row(next,0),row(next+H,0.04),row(next+2*H,0)]);assert.match(q.context,/future model outputs include rain/);assert.equal(c.rainLabel(.04),'<0.1');
+let q=run(sample(0));assert.equal(q.observedRain,0);assert.match(q.context,/No rain so far/);assert.deepEqual(q.slots.map(x=>x.rain),[0,0,0]);assert.equal(p.label(q.slots[0].at,'WITA',true),'12-04 00:00');assert.equal(q.match.pairs[0].difference,2);assert.equal(q.match.pairs[1].difference,1);
+q=run(sample(3));assert.match(q.context,/Rain observed this hour. The next 3 model hours are dry/);
+q=run(sample(0),[row(next,0),row(next+H,0.04),row(next+2*H,0)]);assert.match(q.context,/Model shows rain ahead/);assert.equal(c.rainLabel(.04),'<0.1');
 q=run(sample(0),[row(next,0),row(next+2*H,0)]);assert.equal(q.slots[1].rain,null);assert.match(q.context,/incomplete/);
 q=run(sample(1),[...rows,row(next,2)]);assert.equal(q.slots[0].rain,null);assert.equal(q.match,null);assert.match(q.context,/incomplete/);
 q=run(sample(1),[row(next,-1),row(next+H,'0'),row(next+2*H,null)]);assert.deepEqual(q.slots.map(x=>x.rain),[null,null,null]);
