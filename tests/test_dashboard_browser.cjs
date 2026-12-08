@@ -6,10 +6,11 @@ const fs=require('node:fs');
 const path=require('node:path');
 const selectSection=(p,id)=>p.locator('#mobile-section-select').isVisible().then(mobile=>mobile?p.locator('#mobile-section-select').selectOption(id):p.locator('.nav-links [data-tab="'+id+'"]').click());
 const root='http://127.0.0.1:8765';
+const mapFixture='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD3sAAAAASUVORK5CYII=';
 const now=Date.now(),hour=Math.floor(now/3600000)*3600000;
 const iso=t=>new Date(t).toISOString();
 const wita=t=>iso(t+8*3600000).slice(0,19).replace('T',' ');
-const manifest={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+3600000),models:{ECMWF_HRES:{},GFS_GLOBAL:{}},taf_status:'withheld_pending_independent_validation'};
+const manifest={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+3600000),models:{ECMWF_HRES:{},GFS_GLOBAL:{}},rows_sha256:'a'.repeat(64),taf_status:'withheld_pending_independent_validation'};
 const rows=Array.from({length:30},(_,i)=>({Datetime:wita(hour+i*3600000),Temperature:30-i%3,Dewpoint:24,Wind:5+i%4,Gust:i===3?null:12,Rain:i===2?null:i%4,Pressure:1011,'Wind Dir.':240,'High Clouds':20,'Mid Clouds':40,'Low Clouds':i===4?null:60,Model_Count:2}));
 const values=Object.fromEntries(rows.map((r,i)=>[r.Datetime,i===2?null:i%4]));
 const individual={Preview_Manifest:manifest,Temperature:{ECMWF_HRES:Object.fromEntries(rows.map(r=>[r.Datetime,r.Temperature]))},Dewpoint:{ECMWF_HRES:Object.fromEntries(rows.map(r=>[r.Datetime,r.Dewpoint]))},'Wind Speed':{ECMWF_HRES:Object.fromEntries(rows.map(r=>[r.Datetime,r.Wind]))},Rainfall:{ECMWF_HRES:values,GFS_GLOBAL:values},Model_Metadata:{}};
@@ -24,6 +25,10 @@ async function fixture(browser,mode,viewport){
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
+    if(u.hostname==='api.bmkg.go.id'&&u.searchParams.get('adm4')==='74.01.18.2002'){
+      const slot=hour+3600000;
+      return route.fulfill({json:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:30,ws:7,wd:'NW'}]]}]},headers:{'Access-Control-Allow-Origin':root}});
+    }
     if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:7},headers:{'Access-Control-Allow-Origin':root}});}
     if(/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/.test(u.pathname)){
       chartRequests.push(u.href);
@@ -31,6 +36,8 @@ async function fixture(browser,mode,viewport){
     }
     if(u.hostname==='ncics.org'||u.hostname==='cews.bmkg.go.id'||/\/model\/highsigwx\//.test(u.pathname)){chartRequests.push(u.href);return route.abort();}
     if(u.origin!==root)return route.abort();
+    if(u.pathname==='/titan/fixture-map.png')return route.fulfill({contentType:'image/png',body:Buffer.from(mapFixture,'base64')});
+    if(u.pathname==='/titan/')return route.fulfill({contentType:'text/html',body:'<p id="map-window">06–09 UTC</p><p id="freshness-status">Fixture cycle</p><div id="panels"><article><p class="map-model-meta">Init 00 UTC · H+9</p><button class="map"><img alt="Fixture map · Kolaka" src="fixture-map.png"></button></article></div>'});
     if(u.pathname==='/'){documentRequests++;const body=fs.readFileSync(path.join('docs','index.html'),'utf8').replace(/name="titan-awos-proxy" content="[^"]*"/,'name="titan-awos-proxy" content="'+(mode==='mismatch'?proxy:'')+'"');return route.fulfill({body,contentType:'text/html'});}
     if(!u.pathname.startsWith('/data/'))return route.continue();
     const name=u.pathname.split('/').pop();requested.push(name);
@@ -70,6 +77,45 @@ async function fixture(browser,mode,viewport){
     await open('tab-meteogram');
     await loc('#forecast-only-detail > summary').click();
     await loc('#chart-temp .apexcharts-svg').first().waitFor({timeout:15000});
+    if(mode==='fresh'){
+      await loc('#report-point-chart').selectOption('chart-temp');
+      await loc('#report-capture-point').click();
+      await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='1 / 3 charts');
+      await open('tab-spatial');
+      await page.frameLocator('#spatial-viewer').locator('#panels img').waitFor();
+      await loc('#report-capture-spatial').click();
+      await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='2 / 3 charts');
+      await open('tab-intel');
+      await loc('#bmkg-tanggetada-detail > summary').click();
+      await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();
+      assert.match(await loc('#bmkg-tanggetada-table td').nth(2).textContent(), /29 °C.*6 kt.*1 mm/);
+      const issue=iso(hour-3600000);
+      const group=t=>iso(t).slice(8,13).replace('T','');
+      const taf='TAF WAWP '+group(hour-3600000)+'00Z '+group(hour)+'/'+group(hour+24*3600000)+' 12007KT 9999 SCT020=';
+      const form=loc('#issued-taf-import');
+      await loc('#issued-taf-reference-panel details').last().locator('summary').click();
+      await loc('#issued-taf-input').fill(taf);
+      await loc('#issued-taf-date').fill(issue.slice(0,10));
+      await loc('#issued-taf-reference').fill('Station archive fixture');
+      await form.getByRole('button',{name:'Import TAF',exact:true}).click();
+      assert.equal(await loc('#issued-taf-code').textContent(),taf);
+      await loc('#global-handover').click();
+      await loc('#shift-models').fill('Compare the expected wind and timing.');
+      const downloading=page.waitForEvent('download');
+      await loc('#shift-export').click();
+      const report=await downloading;
+      const html=fs.readFileSync(await report.path(),'utf8');
+      assert.match(html, /<img src="data:image\/png;base64,/);
+      assert(html.includes(mapFixture)&&html.includes('Fixture map · Kolaka')&&html.includes('06–09 UTC'));
+      assert(html.includes(taf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
+      const reportPage=await browser.newPage({viewport});
+      await reportPage.setContent(html);
+      assert.deepEqual(await reportPage.locator('figure img').evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();return img.naturalWidth>0;}))),[true,true]);
+      await reportPage.screenshot({path:'browser-audit/shift-report-'+viewport.width+'.png',fullPage:true});
+      await reportPage.close();
+      await loc('#handover-close').click();
+      await open('tab-meteogram');
+    }
     await loc('#advanced-meteogram > summary').click();
     await loc('#chart-ttd .apexcharts-svg').first().waitFor({timeout:15000});
     assert.equal(await loc('#tab-meteogram [data-preview-zone]').textContent(),'UTC');

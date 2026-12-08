@@ -1,0 +1,226 @@
+/* Read-only forecast references for the WAWP shift review. */
+(function(root){
+'use strict';
+
+const HOUR = 3600000;
+const DAY = 24 * HOUR;
+const LOCATION = '74.01.18.2002';
+const BMKG_API = `https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${LOCATION}`;
+const BMKG_PAGE = `https://www.bmkg.go.id/cuaca/prakiraan-cuaca/${LOCATION}`;
+const TAF_PAGE = 'https://web-aviation.bmkg.go.id/web/taf.php';
+
+function utc(text) {
+    if (typeof text !== 'string') return NaN;
+    const match = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(?:Z|\+00:00)?$/.exec(text);
+    if (!match) return NaN;
+    const normalized = `${match[1]}T${match[2]}Z`;
+    const epoch = Date.parse(normalized);
+    return Number.isFinite(epoch) && new Date(epoch).toISOString().replace('.000', '') === normalized ? epoch : NaN;
+}
+
+function calendarHours(reference, day, hour) {
+    const date = new Date(reference);
+    const y = date.getUTCFullYear();
+    const m = date.getUTCMonth();
+    if (day < 1 || day > 31 || hour > 24) return [];
+    return [-1, 0, 1].flatMap(offset => {
+        const monthStart = new Date(Date.UTC(y, m + offset, 1));
+        const start = new Date(Date.UTC(y, m + offset, day));
+        return start.getUTCMonth() === monthStart.getUTCMonth() ? [+start + hour * HOUR] : [];
+    });
+}
+
+function parseTaf(raw, issueDate, source) {
+    raw = String(raw || '').trim();
+    source = String(source || '').trim();
+    if (!raw || raw.length > 4000 || !source || source.length > 160 || !/^\d{4}-\d\d-\d\d$/.test(issueDate)) {
+        throw new Error('Enter the WAWP message, full UTC issue date and source reference.');
+    }
+    const tokens = raw.toUpperCase().replace(/=$/, '').trim().split(/\s+/);
+    if (tokens[0] === 'TAF') tokens.shift();
+    const kind = ['AMD', 'COR'].includes(tokens[0]) ? tokens.shift() : 'Routine';
+    const station = tokens.shift();
+    const issue = /^(\d\d)(\d\d)(\d\d)Z$/.exec(tokens.shift() || '');
+    if (station !== 'WAWP' || !issue || +issue[2] > 23 || +issue[3] > 59 || issueDate.slice(-2) !== issue[1]) {
+        throw new Error('Expected one WAWP TAF with an issue group matching the UTC date.');
+    }
+    if (tokens.some(token => ['TAF', 'WAWP'].includes(token) || token.includes('='))) throw new Error('Import one message at a time.');
+    const issued = utc(`${issueDate}T${issue[2]}:${issue[3]}:00Z`);
+    if (!Number.isFinite(issued)) throw new Error('The UTC issue date is invalid.');
+    if (tokens.length === 1 && tokens[0] === 'NIL') return { raw, source, issueDate, issued, kind, nil: true };
+    const validity = /^(\d\d)(\d\d)\/(\d\d)(\d\d)$/.exec(tokens.shift() || '');
+    if (!validity || !tokens.length) throw new Error('A WAWP validity group and forecast body are required.');
+    const starts = calendarHours(issued, +validity[1], +validity[2]).filter(time => time >= issued - DAY && time <= issued + DAY);
+    const windows = starts.flatMap(start => calendarHours(start, +validity[3], +validity[4])
+        .filter(end => end > start && end - start <= 30 * HOUR && end >= issued)
+        .map(end => ({ start, end })));
+    if (windows.length !== 1) throw new Error('Unable to resolve a unique UTC validity window.');
+    return { raw, source, issueDate, issued, kind, ...windows[0], cancelled: tokens.length === 1 && tokens[0] === 'CNL' };
+}
+
+function tafAt(records, at) {
+    const ranked = [...records].sort((a, b) => b.issued - a.issued || Number(b.kind === 'COR') - Number(a.kind === 'COR'));
+    const latest = ranked.find(record => record.issued <= at) || null;
+    if (!latest) return { status: ranked.length ? 'Awaiting issue time' : 'No issued TAF imported', active: null, latest: ranked[0] || null };
+    const applicable = ranked.filter(record => record.issued <= at && record.start <= at && at < record.end);
+    const selected = applicable[0];
+    if (latest.nil && (!selected || latest.issued >= selected.issued)) return { status: 'Latest message NIL · confirm with source', active: null, latest };
+    if (selected && applicable.some(record => record.issued === selected.issued && (record.kind === 'COR') === (selected.kind === 'COR') && record.raw !== selected.raw)) {
+        return { status: 'Conflicting imports · confirm with source', active: null, latest };
+    }
+    if (selected?.cancelled) return { status: 'Cancelled for this window', active: null, latest: selected };
+    if (selected) return { status: 'Applicable to review time', active: selected, latest };
+    return { status: latest.start > at ? 'Validity has not started' : 'Outside validity', active: null, latest };
+}
+
+function parseBmkg(payload) {
+    if (payload?.lokasi?.adm4 !== LOCATION || !Array.isArray(payload.data?.[0]?.cuaca)) throw new Error('Unexpected Tanggetada forecast response.');
+    const numeric = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
+    const rows = payload.data[0].cuaca.flat().map(row => ({
+        valid: utc(row.utc_datetime), analysis: utc(row.analysis_date),
+        weather: typeof row.weather_desc === 'string' ? row.weather_desc.slice(0, 80) : '',
+        temperature: numeric(row.t), wind: numeric(row.ws),
+        direction: typeof row.wd === 'string' ? row.wd.slice(0, 8) : ''
+    })).filter(row => Number.isFinite(row.valid) && Number.isFinite(row.analysis) && row.analysis <= row.valid);
+    if (!rows.length) throw new Error('BMKG returned no usable Tanggetada forecasts.');
+    const analysis = Math.max(...rows.map(row => row.analysis));
+    const sameCycle = rows.filter(row => row.analysis === analysis).sort((a, b) => a.valid - b.valid);
+    const unique = new Map();
+    for (const row of sameCycle) {
+        if (unique.has(row.valid) && JSON.stringify(unique.get(row.valid)) !== JSON.stringify(row)) throw new Error('Conflicting BMKG forecast slots.');
+        unique.set(row.valid, row);
+    }
+    return { analysis, rows: [...unique.values()] };
+}
+
+const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, parseTaf, tafAt, parseBmkg };
+if (typeof module !== 'undefined' && module.exports) module.exports = api;
+else root.TitanForecastReference = api;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
+
+function setupForecastReferences() {
+    const el = id => document.getElementById(id);
+    const reference = TitanForecastReference;
+    const key = 'titan:wawp:issued-taf:v1';
+    const lifetime = 12 * 3600000;
+    let records = [];
+    let started = null;
+    let bmkg = null;
+    let request = null;
+    const iso = epoch => new Date(epoch).toISOString();
+    const label = (epoch, zone) => TitanPreview.label(epoch, zone);
+    const value = (number, unit) => number == null ? '—' : `${number} ${unit}`;
+    const text = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
+
+    function clear() {
+        records = [];
+        started = null;
+        try { sessionStorage.removeItem(key); } catch (_) { /* cache disabled */ }
+    }
+
+    try {
+        const saved = JSON.parse(sessionStorage.getItem(key));
+        if (saved && Number.isFinite(saved.started) && Date.now() >= saved.started && Date.now() - saved.started < lifetime && Array.isArray(saved.records)) {
+            records = saved.records.slice(0, 8).map(record => reference.parseTaf(record.raw, record.issueDate, record.source));
+            started = saved.started;
+        } else clear();
+    } catch (_) { clear(); }
+
+    function taf(now) {
+        if (started !== null && now - started >= lifetime) clear();
+        return reference.tafAt(records, now);
+    }
+
+    function comparison(now) {
+        const current = typeof terminalCurrent === 'function' && terminalCurrent();
+        const point = current ? terminalState : null;
+        const byTime = new Map((point?.rows || []).map(row => [previewValidEpoch(row.Datetime), row]));
+        const fresh = bmkg && now >= bmkg.analysis && now - bmkg.analysis <= 24 * 3600000;
+        const rows = fresh ? bmkg.rows.filter(row => row.valid >= now).slice(0, 4).map(row => {
+            const model = byTime.get(row.valid);
+            return { ...row, model: model ? {
+                temperature: TitanPreview.numeric(model.Temperature), wind: TitanPreview.numeric(model.Wind),
+                rain: TitanPreview.numeric(model.Rain)
+            } : null };
+        }) : [];
+        return { rows, fresh: Boolean(fresh), analysis: bmkg?.analysis ?? null, readAt: bmkg?.readAt ?? null,
+            point: point ? { as_of_utc: point.manifest.as_of_utc, expires_at_utc: point.manifest.expires_at_utc,
+                rows_sha256: point.manifest.rows_sha256, models: point.manifest.models } : null };
+    }
+
+    function render() {
+        const now = Date.now();
+        const state = taf(now);
+        const shown = state.active || state.latest;
+        el('issued-taf-status').textContent = state.status + (shown ? ` · ${shown.kind} · issued ${label(shown.issued, 'UTC')}` : '');
+        el('issued-taf-validity').textContent = shown?.start === undefined ? '' : `${label(shown.start, 'UTC')} → ${label(shown.end, 'UTC')}`;
+        el('issued-taf-source').textContent = shown ? `Source: ${shown.source}` : '';
+        el('issued-taf-code').textContent = shown?.raw || '';
+        el('issued-taf-original').hidden = !shown;
+        const history = el('issued-taf-history');
+        history.replaceChildren();
+        const others = [...records].filter(record => record !== shown).sort((a, b) => b.issued - a.issued);
+        el('issued-taf-previous').hidden = !others.length;
+        for (const record of others) history.append(text('li', `${record.kind} · ${label(record.issued, 'UTC')} · ${record.source}\n${record.raw}`));
+
+        const view = comparison(now);
+        if (!request) el('bmkg-tanggetada-status').textContent = view.rows.length ?
+            `BMKG · updated ${label(view.analysis, 'WITA')} · ${view.rows[0].weather || '—'} at ${label(view.rows[0].valid, 'WITA')}` :
+            view.analysis === null ? 'BMKG forecast unavailable' : `BMKG · no current slots · updated ${label(view.analysis, 'WITA')}`;
+        const table = el('bmkg-tanggetada-table');
+        table.replaceChildren();
+        if (!view.rows.length) return;
+        const head = table.createTHead().insertRow();
+        for (const heading of ['Valid WITA', 'BMKG · weather / temp / wind', 'TITAN · temp / wind / rain']) head.append(text('th', heading));
+        const body = table.createTBody();
+        for (const row of view.rows) {
+            const tr = body.insertRow();
+            const model = row.model;
+            for (const cell of [label(row.valid, 'WITA'), `${row.weather || '—'} · ${value(row.temperature, '°C')} · ${value(row.wind, 'km/h')} ${row.direction}`,
+                model ? `${value(model.temperature, '°C')} · ${value(model.wind, 'kt')} · ${value(model.rain, 'mm/output h')}` : '—']) tr.append(text('td', cell));
+        }
+    }
+
+    el('issued-taf-date').value = iso(Date.now()).slice(0, 10);
+    el('issued-taf-import').addEventListener('submit', event => {
+        event.preventDefault();
+        const result = el('issued-taf-import-status');
+        try {
+            const now = Date.now();
+            taf(now);
+            const record = reference.parseTaf(el('issued-taf-input').value, el('issued-taf-date').value, el('issued-taf-reference').value);
+            if (record.issued > now || now - record.issued > 72 * 3600000) throw new Error('Use an issued message from the last 72 hours.');
+            if (!records.some(other => other.raw === record.raw && other.issued === record.issued)) {
+                records = [...records, record].sort((a, b) => b.issued - a.issued).slice(0, 8);
+                started ??= now;
+                try { sessionStorage.setItem(key, JSON.stringify({ started, records })); } catch (_) { /* retain for this page */ }
+            }
+            el('issued-taf-input').value = '';
+            result.textContent = 'Imported into this shift review.';
+            render();
+        } catch (error) { result.textContent = error.message; }
+    });
+
+    function refresh() {
+        if (request) return request;
+        el('bmkg-tanggetada-status').textContent = 'Checking Tanggetada forecast…';
+        request = fetch(reference.BMKG_API, { credentials: 'omit', signal: AbortSignal.timeout(8000) })
+            .then(response => { if (!response.ok) throw new Error('BMKG fetch failed'); return response.json(); })
+            .then(payload => { bmkg = { ...reference.parseBmkg(payload), readAt: Date.now() }; })
+            .catch(() => { /* retain a prior eligible snapshot and its timestamp */ })
+            .finally(() => { request = null; render(); });
+        return request;
+    }
+
+    el('bmkg-tanggetada-refresh').addEventListener('click', refresh);
+    el('issued-taf-clear').addEventListener('click', () => {
+        clear();
+        el('issued-taf-import-status').textContent = 'Imported messages cleared from this tab.';
+        render();
+    });
+    el('bmkg-tanggetada-detail').addEventListener('toggle', render);
+    render();
+    refresh();
+    setInterval(render, 30000);
+    return { snapshot: now => ({ taf: taf(now), tafHistory: [...records], bmkg: comparison(now) }) };
+}

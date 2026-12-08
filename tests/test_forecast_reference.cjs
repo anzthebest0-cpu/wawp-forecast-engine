@@ -1,0 +1,63 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { parseTaf, tafAt, parseBmkg } = require('../docs/forecast-reference.js');
+const { manifestFor, renderReport } = require('../docs/shift-report.js');
+const ms = Date.parse;
+
+test('WAWP TAF retains TAC and UTC validity across month rollover', () => {
+    const raw = 'TAF WAWP 312300Z 0100/0124 12007KT 9999 SCT020\nTEMPO 0103/0106 4000 SHRA=';
+    const taf = parseTaf(raw, '2026-12-31', 'Station archive fixture');
+    assert.equal(taf.raw, raw);
+    assert.equal(taf.start, ms('2027-01-01T00:00:00Z'));
+    assert.equal(taf.end, ms('2027-01-02T00:00:00Z'));
+    assert.equal(tafAt([taf], taf.end).active, null);
+    assert.throws(() => parseTaf(raw, '2026-12-30', 'Fixture'), /issue group/);
+    assert.throws(() => parseTaf(raw.replace('WAWP', 'WAAA'), '2026-12-31', 'Fixture'), /WAWP/);
+});
+
+test('the applicable message honors amendments, corrections, cancellation and a later validity', () => {
+    const parse = raw => parseTaf(raw, '2026-12-08', 'Station archive fixture');
+    const first = parse('TAF WAWP 080500Z 0806/0906 12007KT 9999 SCT020=');
+    const later = parse('TAF WAWP 081100Z 0812/0912 10008KT 9999 SCT020=');
+    const amend = parse('TAF AMD WAWP 080930Z 0809/0906 12008KT 4000 SHRA BKN015=');
+    const corrected = parse('TAF COR WAWP 080930Z 0809/0906 12008KT 5000 SHRA BKN015=');
+    const cancelled = parse('TAF AMD WAWP 081130Z 0811/0906 CNL=');
+    const at = ms('2026-12-08T11:20:00Z');
+    assert.equal(tafAt([later, first], at).active, first);
+    assert.equal(tafAt([later, amend, first], at).active, amend);
+    assert.equal(tafAt([later, amend, corrected, first], at).active, corrected);
+    const conflicting = parse(amend.raw.replace('4000 SHRA', '3000 TSRA'));
+    assert.match(tafAt([amend, conflicting], at).status, /Conflicting/);
+    assert.equal(tafAt([first, corrected, later, cancelled], ms('2026-12-08T11:35:00Z')).active, null);
+    assert.equal(tafAt([first, corrected, later], ms('2026-12-08T12:00:00Z')).active, later);
+    const nil = parse('TAF WAWP 081140Z NIL=');
+    assert.match(tafAt([later, nil, first], ms('2026-12-08T11:50:00Z')).status, /NIL/);
+});
+
+test('BMKG comparison uses the current cycle, exact UTC time and original units', () => {
+    const slot = { utc_datetime:'2026-12-08 01:00:00', analysis_date:'2026-12-07T12:00:00', t:29, ws:8.1, wd:'NW', weather_desc:'Cerah' };
+    const payload = { lokasi:{adm4:'74.01.18.2002'}, data:[{cuaca:[[slot, {...slot, analysis_date:'2026-12-07T00:00:00'}]]}] };
+    const result = parseBmkg(payload);
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].wind, 8.1);
+    assert.equal(result.rows[0].valid, ms('2026-12-08T01:00:00Z'));
+    assert.equal(result.analysis, ms('2026-12-07T12:00:00Z'));
+    assert.throws(() => parseBmkg({...payload, lokasi:{adm4:'74.01.18.2001'}}), /Unexpected/);
+});
+
+test('report incorporates chart bytes and preserves a safely encoded evidence manifest', () => {
+    const created = ms('2026-12-08T11:20:00Z');
+    const raw = 'TAF WAWP 080500Z 0806/0906 12007KT 9999 SCT020=';
+    const taf = parseTaf(raw, '2026-12-08', 'Station archive fixture');
+    const report = { created, id:'sample', observations:{}, reviewed:[], notes:{Summary:'<img onerror=alert(1)>'},
+        sources:{taf:tafAt([taf], created), tafHistory:[taf], bmkg:{analysis:null, readAt:null, rows:[], point:null},
+            bmkgPage:'https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.01.18.2002'},
+        charts:[{id:'chart', captured:created, title:'Hourly rain', image:'data:image/png;base64,iVBORw0KGgo=', context:'Valid 11 UTC'}] };
+    const html = renderReport(report);
+    assert.match(html, /data:image\/png;base64,iVBORw0KGgo=/);
+    assert(html.includes(raw));
+    assert(html.includes('&lt;img onerror=alert(1)&gt;'));
+    assert(!html.includes('<img onerror='));
+    assert.equal(manifestFor(report).charts[0].image, undefined);
+    assert.equal(manifestFor(report).issued_taf.active.raw, raw);
+});

@@ -14,7 +14,9 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-workflow.js?v=p17-awos-matching"></script>
+    <script src="forecast-reference.js?v=1"></script>
+    <script src="shift-report.js?v=1"></script>
+    <script src="forecast-workflow.js?v=p18-shift-report"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
@@ -24,7 +26,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p19-analysis-canvas">
+    <link rel="stylesheet" href="style.css?v=p20-shift-report">
 </head>
 <body>
 
@@ -77,7 +79,7 @@
  <div class="aero-report" id="aero-report"><strong>WAWP</strong><span id="aero-metar">METAR: no local report</span></div>
  <div class="aero-awos" id="aero-awos">AWOS: not connected</div>
  <div class="aero-clock" id="aero-clock">UTC / WITA</div>
- <button type="button" id="global-handover">Handover</button>
+ <button type="button" id="global-handover">Shift report</button>
  </div>
  <div class="workspace-subnav" id="workspace-subnav" hidden aria-label="Workspace views"></div>
         <div class="preview-controls"><strong>Raw model view</strong><label for="preview-zone">Valid time</label><select id="preview-zone"><option value="WITA">WITA (UTC+8)</option><option value="UTC">UTC</option></select><label for="preview-hours">Horizon</label><select id="preview-hours"><option value="12">12 h</option><option value="24">24 h</option><option value="48">48 h</option><option value="96">96 h</option></select><span class="section-note">Research/archive times retain their original references.</span></div>
@@ -98,6 +100,32 @@
                 </div>
             </div>
             
+<section class="panel forecast-references" aria-label="Issued and official forecasts">
+ <div class="forecast-reference" id="issued-taf-reference-panel">
+  <div class="brief-heading"><h3>WAWP issued TAF</h3><a href="https://web-aviation.bmkg.go.id/web/taf.php" target="_blank" rel="noopener noreferrer">BMKG Aviation ↗</a></div>
+  <p id="issued-taf-status" class="section-note" role="status">No issued TAF imported</p>
+  <p id="issued-taf-validity" class="section-note"></p><p id="issued-taf-source" class="section-note"></p>
+  <details id="issued-taf-original" hidden><summary>Original TAF code</summary><pre id="issued-taf-code"></pre></details>
+  <details id="issued-taf-previous" hidden><summary>Other imported messages</summary><ul id="issued-taf-history"></ul></details>
+  <details><summary>Import issued message</summary>
+   <form id="issued-taf-import" class="shift-note-grid">
+    <label>Original WAWP TAF<textarea id="issued-taf-input" rows="2" maxlength="4000" required></textarea></label>
+    <label>Issue date (UTC)<input id="issued-taf-date" type="date" required></label>
+    <label>Official source / issue reference<input id="issued-taf-reference" maxlength="160" required></label>
+    <div class="shift-actions"><button type="submit">Import TAF</button><button id="issued-taf-clear" type="button">Clear imports</button><span id="issued-taf-import-status" role="status"></span></div>
+   </form>
+  </details>
+ </div>
+ <div class="forecast-reference">
+  <div class="brief-heading"><h3>BMKG · Desa Tanggetada</h3><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.01.18.2002" target="_blank" rel="noopener noreferrer">Official forecast ↗</a></div>
+  <p class="section-note" id="bmkg-tanggetada-status" role="status">Checking Tanggetada forecast…</p>
+  <details id="bmkg-tanggetada-detail"><summary>Compare upcoming valid times</summary>
+   <div class="reference-table-wrap"><table id="bmkg-tanggetada-table" class="brief-table"></table></div>
+   <p class="section-note">BMKG village forecast · 3-hour slots. TITAN guidance shown at matching UTC times.</p>
+   <button id="bmkg-tanggetada-refresh" type="button">Refresh BMKG</button>
+  </details>
+ </div>
+</section>
 <div class="brief-grid">
  <section class="panel brief-panel brief-station" aria-label="Current station observations">
   <div class="brief-heading"><h3>Station now</h3><button type="button" id="brief-station-details" data-open-tab="tab-observations">Detailed observations</button></div>
@@ -123,20 +151,30 @@
             <div id="shift-status-banner" class="taf-cycle-banner">
                 <div><strong id="next-taf-issuance-label">Checking TAF schedule…</strong><div class="section-note" id="taf-cycle-validity"></div></div>
                 <div id="shift-countdown">—</div>
-                <button id="open-taf-prep" type="button">Prepare TAF</button>
+                <button id="open-consistency" type="button">Review consistency</button>
             </div>
             
             <div class="panel shift-workflow" id="shift-workflow">
  <div class="workflow-heading"><div><h3>Forecasting workflow</h3><p class="section-note">Review in sequence. Revisit earlier evidence when conditions change.</p></div><span id="workflow-count" role="status">0 / 7 reviewed</span></div>
  <div id="workflow-steps" class="workflow-steps"></div>
- <details class="shift-notes"><summary>Shift analysis &amp; manual TAF preparation</summary><p class="section-note">Working draft only · saved in this browser tab for up to 12 hours from first edit. Export before handover; clear at shift change.</p>
- <h4>Active forecast &amp; evidence</h4>
- <div class="shift-note-grid"><label>Forecast validity (include dates and UTC/WITA)<input id="shift-period" maxlength="100" placeholder="Enter full validity period"></label><label>Active issued TAF, warnings and amendment assessment<textarea id="shift-active-taf" rows="3" maxlength="3000"></textarea></label><label>Current observations / source times<textarea id="shift-evidence" rows="3" maxlength="3000"></textarea></label><label>Nowcast · cell position, motion, development and next scan<textarea id="shift-nowcast" rows="3" maxlength="3000"></textarea></label><label>Atmospheric drivers / mechanisms<textarea id="shift-drivers" rows="3" maxlength="3000"></textarea></label><label>Model agreement / disagreement<textarea id="shift-models" rows="3" maxlength="3000"></textarea></label><label>Uncertainty / alternative evolution<textarea id="shift-uncertainty" rows="3" maxlength="3000"></textarea></label></div>
- <section class="taf-prep-section" aria-labelledby="taf-prep-heading"><h4 id="taf-prep-heading">Airport forecast timeline</h4><p class="section-note">Start with prevailing conditions at validity onset. Enter significant changes in time order using UTC dates and times. Record expected improvement or recovery where relevant.</p>
- <fieldset class="taf-change-row"><legend>Prevailing conditions at validity start</legend><div class="taf-change-grid"><label>Wind<input id="shift-base-wind" maxlength="3000"></label><label>Prevailing visibility<input id="shift-base-vis" maxlength="3000"></label><label>Weather<input id="shift-base-weather" maxlength="3000"></label><label>Cloud<input id="shift-base-cloud" maxlength="3000"></label><label class="taf-base-evidence">Evidence / reconsider if<textarea id="shift-base-evidence" rows="2" maxlength="3000"></textarea></label></div></fieldset>
- <div id="shift-changes"></div><button type="button" id="shift-add-change">Add significant change</button></section>
- <section class="taf-prep-section"><h4>Review, issue &amp; monitor</h4><div class="shift-note-grid"><label>QC / senior review and official issue reference<textarea id="shift-qc" rows="3" maxlength="3000" placeholder="Latest METAR, UTC validity, code check, reviewer and issue reference"></textarea></label><label>Monitoring and amendment watch<textarea id="shift-monitor" rows="3" maxlength="3000" placeholder="What to watch, when to review, next shift handover"></textarea></label></div><p class="section-note">Encode and transmit via the authorized BMKG process. <a href="https://web-aviation.bmkg.go.id/web/regulasi" target="_blank" rel="noopener noreferrer">BMKG TAF procedures</a> · automated TAF withheld.</p></section>
- <div class="observation-links"><button id="shift-export" type="button">Export notes (.txt)</button><button id="shift-reset" type="button">Clear review and notes</button></div><p id="shift-note-status" role="status" class="section-note"></p></details>
+ <details class="shift-notes"><summary>Shift analysis &amp; report</summary>
+ <div class="shift-note-grid">
+  <label>Review period (UTC/WITA)<input id="shift-period" maxlength="100"></label>
+  <label>Issued TAF &amp; warnings<textarea id="shift-active-taf" rows="2" maxlength="3000"></textarea></label>
+  <label>Observation evidence<textarea id="shift-evidence" rows="2" maxlength="3000"></textarea></label>
+  <label>Forecast consistency<textarea id="shift-models" rows="2" maxlength="3000" placeholder="Timing, wind, weather, visibility or cloud differences"></textarea></label>
+  <label>Monitoring &amp; handover<textarea id="shift-monitor" rows="2" maxlength="3000" placeholder="What to watch and when to review"></textarea></label>
+ </div>
+ <details class="shift-extra"><summary>Additional analysis</summary><div class="shift-note-grid">
+  <label>Nowcast<textarea id="shift-nowcast" rows="2" maxlength="3000"></textarea></label>
+  <label>Atmospheric drivers<textarea id="shift-drivers" rows="2" maxlength="3000"></textarea></label>
+  <label>Uncertainty<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
+  <label>QC / review reference<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
+ </div></details>
+ <div class="shift-report-evidence"><strong id="shift-report-chart-count">0 / 3 charts</strong><ul id="shift-report-charts"></ul></div>
+ <div class="shift-actions"><button id="shift-preview-report" type="button">Preview / Print PDF</button><button id="shift-export" type="button">Download report</button><button id="shift-export-manifest" type="button" disabled>Manifest</button><button id="shift-reset" type="button">Clear shift</button></div>
+ <p class="section-note">Draft and charts cached in this tab for up to 12 hours. Save the report and manifest to the station archive.</p>
+ <p id="shift-note-status" role="status" class="section-note"></p><p id="shift-report-status" role="status" class="section-note"></p></details>
  </div>
             
         </section>
@@ -181,6 +219,7 @@
  <details class="panel" id="forecast-only-detail"><summary>Detailed model-only forecast · hourly inspection, barbs and additional diagnostics</summary>
  <div class="panel terminal-cursor" id="terminal-cursor"><div class="cursor-toolbar"><label for="terminal-time">Selected valid time</label><button id="terminal-prev" type="button" aria-label="Previous forecast hour">‹</button><select id="terminal-time"></select><button id="terminal-next" type="button" aria-label="Next forecast hour">›</button><button id="terminal-map" type="button">Spatial rain map</button></div><input id="terminal-slider" type="range" aria-label="Forecast valid hour" min="0" max="0" value="0"><div id="terminal-readout" class="cursor-values" role="status"></div><p class="section-note">Select an hour, or move the pointer over a plot to inspect the same hour across tracks. Rain is per output hour; spatial accumulation windows may differ.</p></div>
  <div class="panel meteogram-stack" aria-label="Aligned core forecast plots">
+  <div class="shift-actions chart-report-actions"><label for="report-point-chart">Chart for report</label><select id="report-point-chart"><option value="chart-wind">Wind and gust</option><option value="chart-rain">Hourly model precipitation</option><option value="chart-temp">Temperature and dewpoint</option><option value="chart-clouds">Model cloud cover</option></select><button id="report-capture-point" type="button">Add chart</button><span id="report-point-status" role="status"></span></div>
   <div class="chart-track" id="chart-wind"></div>
   <div class="wind-barb-track" id="chart-wind-dir"></div>
   <div class="chart-track" id="chart-rain"></div>
@@ -373,8 +412,9 @@
 <section id="tab-spatial" class="tab-pane" aria-labelledby="spatial-heading">
             <div class="spatial-toolbar">
                 <div class="spatial-title"><h2 id="spatial-heading">Spatial Forecast</h2><span>Kolaka · Sulawesi · Regional</span></div>
-                <div class="spatial-actions" role="group" aria-label="Spatial forecast actions"><button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a></div>
+                <div class="spatial-actions" role="group" aria-label="Spatial forecast actions"><button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><button id="report-capture-spatial" type="button" title="Add the first displayed map; use Focus to choose its model">Add map to report</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a></div>
             </div>
+            <p id="report-spatial-status" role="status" class="section-note"></p>
             <iframe id="spatial-viewer" data-src="./titan/?embedded=1&amp;ui=spatial-desk-v4" title="TITAN spatial forecast maps" class="spatial-viewer"></iframe>
         </section>
         <section id="tab-regional" class="tab-pane" aria-labelledby="analysis-heading">
@@ -933,7 +973,7 @@
     <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="handover-dialog"><div class="handover-header"><h3>Manual shift notes &amp; TAF preparation</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
+    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 
