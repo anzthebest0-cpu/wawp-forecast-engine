@@ -1,8 +1,7 @@
-/* Report evidence inventory. No model scoring or forecast production. */
+/* Compact shift-report numerical evidence. No calibration or forecast changes. */
 (function(root){
 'use strict';
 const H=3600000;
-const extents={regional:[110,132,-10,5],sulawesi:[119,128,-8,0],kolaka:[120.5,123.5,-6,-3]};
 const epoch=v=>typeof v==='number'?v:Date.parse(v);
 const wita=v=>Number.isFinite(epoch(v))?new Date(epoch(v)+8*H).toISOString().slice(0,16).replace('T',' ')+' WITA':'Unknown';
 const local=v=>new Date(v+8*H).toISOString().slice(0,16);
@@ -11,67 +10,46 @@ function period(start,end){
  if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(start)||!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(end)||!Number.isFinite(a)||!Number.isFinite(b)||a>=b||local(a)!==start||local(b)!==end)return null;
  return {start_utc:new Date(a).toISOString(),end_utc:new Date(b).toISOString()};
 }
-function range(c){
- const t=epoch(c.valid_utc||c.observation_utc),a=epoch(c.valid_start_utc),b=epoch(c.valid_end_utc);
- return Number.isFinite(t)?[t,t]:Number.isFinite(a)&&Number.isFinite(b)?[a,b]:null;
-}
-function overlaps(c,p){const t=range(c);return !!(p&&t&&t[0]<=epoch(p.end_utc)&&t[1]>=epoch(p.start_utc));}
-function comparison(a,b,sequence=false){
- const warnings=[];
- const check=(key,label)=>{const x=a[key],y=b[key];if(x==null||y==null||x===''||y==='')warnings.push(label+' not verified');else if(JSON.stringify(x)!==JSON.stringify(y))warnings.push(label+' differs');};
- check('product','Diagnostic');check('unit','Units');check('domain','Domain');check('scale','Color / axis scale');check('extent','Map extent');check('legend','Legend');
- if(sequence){const x=range(a),y=range(b);if(!x||!y||x[0]>=y[0])warnings.push('Time sequence not strictly increasing');}
- else if(JSON.stringify(range(a))!==JSON.stringify(range(b))||!range(a))warnings.push('Valid time differs or is unknown');
- const window=c=>Array.isArray(c.window_utc)&&c.window_utc.length===2?sequence?epoch(c.window_utc[1])-epoch(c.window_utc[0]):c.window_utc:null;
- if(JSON.stringify(window(a))!==JSON.stringify(window(b)))warnings.push('Accumulation window differs');
- if(a.product==='rain'&&(!window(a)||!window(b)))warnings.push('Accumulation window not verified');
- if(a.kind!==b.kind)warnings.push('Evidence type differs');
- if(a.init_utc!==b.init_utc)warnings.push('Initialization differs');
- if(/cape|cin/i.test(a.product)&&a.model!==b.model)warnings.push('Model-specific instability definitions may differ');
- return warnings;
-}
-function metadata(c){
- const t=range(c),valid=t?(t[0]===t[1]?wita(t[0]):wita(t[0])+' – '+wita(t[1])):'Unknown — verify printed chart';
- return [c.kind||'Unclassified',c.provider||c.source||'Unknown source',c.model?'Model '+c.model:null,'Init '+wita(c.init_utc),'Valid '+valid,'Units '+(c.unit||'unknown'),'Domain '+(c.domain||'unknown'),c.window_utc?.length===2?'Window '+c.window_utc.map(wita).join(' – '):null,'Scale '+(c.scale||'unverified'),c.qc?.length?'Experimental QC mask present':null].filter(Boolean).join(' · ');
-}
-function spatialEntries(catalog,base){
- if(!catalog?.comparisons)return [];
- return catalog.comparisons.flatMap(g=>g.panels.flatMap(p=>{
-  const product=catalog.products?.[g.product]||{},url=new URL(p.path,base);
-  if(url.origin!==new URL(base).origin||!/\.(png|webp|jpe?g)$/i.test(url.pathname))return [];
-  return [{id:url.href,title:(catalog.labels?.[p.model]||p.model)+' · '+(product.title||g.product),source:url.href,provider:'TITAN spatial research',model:p.model,product:g.product,domain:g.domain,unit:product.unit||null,valid_utc:g.valid_utc,window_utc:g.window_utc,init_utc:p.init_utc,kind:g.product==='refc'?'Simulated model product':'Model guidance (research)',section:'diagnosis',scale:p.scale??product.scale??(p.renderer?'Fixed product scale · '+g.product+' · renderer '+JSON.stringify(p.renderer):null),extent:p.extent??(p.renderer?extents[g.domain]??null:null),legend:p.legend??(p.renderer?'Native product legend · '+g.product+' · renderer '+JSON.stringify(p.renderer):null),renderer:p.renderer??null,panel_sha256:p.sha256??null,dimensions:p.dimensions,qc:p.qc,context:'Research snapshot; not live operational guidance.'}];
- }));
-}
-const definitions=[
- ['wind','Wind and gust','kt',[['Wind','windData'],['Gust','gustData']],0,null],
- ['hourly-rain','Hourly model precipitation','mm',[['Rain','rainData']],0,null],
- ['temperature','Temperature and dewpoint','°C',[['Temperature','tempData'],['Dewpoint','dewData']],null,null],
- ['cloud','Cloud cover (not ceiling)','%',[['Low','lowCloudData'],['Mid','midCloudData'],['High','highCloudData']],0,100],
- ['pressure','Model pressure','hPa',[['Pressure','pressureData']],null,null],
- ['ttd','Temperature − dewpoint','°C',[['T − Td','ttdData']],null,null]
+const specs=[
+ {id:'rain',field:'Rain',member:'Rainfall',label:'Hujan per jam',unit:'mm'},
+ {id:'wind',field:'Wind',member:'Wind Speed',label:'Kecepatan angin',unit:'kt'},
+ {id:'gust',field:'Gust',member:'Wind Gust',label:'Gust',unit:'kt'},
+ {id:'temp',field:'Temperature',member:'Temperature',label:'Suhu',unit:'°C'}
 ];
-function pointEntries(data,p){
- if(!data?.manifest||!p)return [];
- const a=epoch(p.start_utc),b=epoch(p.end_utc),m=data.manifest;
- return definitions.flatMap(([product,title,unit,keys,min,max])=>{
-  const series=keys.map(([name,key])=>({name,values:(data.chartData[key]||[]).filter(([x])=>x>=a&&x<=b).map(([x,y])=>[x,y===null||y===''||!Number.isFinite(Number(y))?null:Number(y)])}));
-  const times=series.flatMap(s=>s.values.map(x=>x[0])),numbers=series.flatMap(s=>s.values.map(x=>x[1]).filter(Number.isFinite));
-  if(!times.length||!numbers.length)return [];
-  const lo=min??Math.floor(Math.min(...numbers)),hi=max??Math.max(lo+1,Math.ceil(Math.max(...numbers)));
-  const start=new Date(Math.min(...times)).toISOString(),end=new Date(Math.max(...times)).toISOString();
-  return [{id:'point:'+product+':'+m.rows_sha256+':'+start+':'+end,title,unit,product,source:'TITAN point guidance',provider:'TITAN point guidance',model:'TITAN combined guidance',domain:'WAWP',kind:'Model guidance',section:'guidance',point:{as_of_utc:m.as_of_utc,rows_sha256:m.rows_sha256,models:m.models},valid_start_utc:start,valid_end_utc:end,scale:lo+' to '+hi+' '+unit,legend:keys.map(k=>k[0]).join(', '),extent:'WAWP point',context:'Report plot from current published point data; collection '+m.as_of_utc,series,lo,hi}];
+function number(v){return (typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))?Number(v):null;}
+function summarize(rows,members,review,toEpoch,manifest){
+ if(!review||!manifest)return null;
+ const start=epoch(review.start_utc),end=epoch(review.end_utc);
+ const eligible=Object.keys(manifest.models||{});
+ const selected=rows.map(r=>({r,t:toEpoch(r.Datetime)})).filter(({t})=>Number.isFinite(t)&&t>=start&&t<=end).sort((a,b)=>a.t-b.t);
+ if(!selected.length)return null;
+ const points=specs.map(spec=>{
+  const series=selected.map(({r,t})=>{
+   const values=Object.fromEntries(eligible.flatMap(m=>{const v=number(members?.[spec.member]?.[m]?.[r.Datetime]);return v===null?[]:[[m,v]];}));
+   const nums=Object.values(values),guidance=number(r[spec.field]);
+   return {valid_utc:new Date(t).toISOString(),guidance,members:values,count:nums.length,min:nums.length>=2?Math.min(...nums):null,max:nums.length>=2?Math.max(...nums):null};
+  });
+  const g=series.filter(x=>x.guidance!==null),counts=series.map(x=>x.count),pairs=series.filter(x=>x.count>=2),widest=pairs.reduce((best,x)=>!best||x.max-x.min>best.max-best.min?x:best,null),peak=g.reduce((best,x)=>!best||x.guidance>best.guidance?x:best,null);
+  return {...spec,series,range:g.length?[Math.min(...g.map(x=>x.guidance)),Math.max(...g.map(x=>x.guidance))]:null,peak,matched_hours:pairs.length,guidance_hours:g.length,model_count_range:[Math.min(...counts),Math.max(...counts)],widest};
  });
+ return {valid_start_utc:new Date(selected[0].t).toISOString(),valid_end_utc:new Date(selected.at(-1).t).toISOString(),slots:selected.length,member_status:members?'matching snapshot':'unavailable / mismatched snapshot',as_of_utc:manifest.as_of_utc,rows_sha256:manifest.rows_sha256,points};
 }
-function pointImage(c){
- const canvas=document.createElement('canvas');canvas.width=960;canvas.height=420;
- const ctx=canvas.getContext('2d'),colors=['#0072b2','#d55e00','#009e73'],l=84,r=930,t=83,b=326;
- ctx.fillStyle='#fff';ctx.fillRect(0,0,960,420);ctx.fillStyle='#182b3a';ctx.font='bold 22px sans-serif';ctx.fillText(c.title+' ('+c.unit+')',24,32);ctx.font='15px sans-serif';ctx.fillText('TITAN model guidance · WAWP · WITA',24,56);
- const start=epoch(c.valid_start_utc),end=epoch(c.valid_end_utc),x=v=>start===end?(l+r)/2:l+(v-start)/(end-start)*(r-l),y=v=>b-(v-c.lo)/(c.hi-c.lo)*(b-t);
- for(let i=0;i<=4;i++){const v=c.lo+(c.hi-c.lo)*i/4,py=y(v);ctx.strokeStyle='#d9e0e5';ctx.beginPath();ctx.moveTo(l,py);ctx.lineTo(r,py);ctx.stroke();ctx.fillStyle='#182b3a';ctx.fillText(v.toFixed(1),12,py+5);}
- for(let i=0;i<=4;i++){const v=start+(end-start)*i/4,px=x(v);ctx.fillStyle='#182b3a';ctx.font='13px sans-serif';ctx.textAlign=i===0?'left':i===4?'right':'center';ctx.fillText(wita(v).slice(5,16),px,b+23);}ctx.textAlign='left';
- c.series.forEach((s,i)=>{ctx.strokeStyle=ctx.fillStyle=colors[i];ctx.lineWidth=3;ctx.fillRect(24+i*290,382,20,4);ctx.fillText(s.name,52+i*290,390);let previous=null;for(const [time,v] of s.values){if(v===null){previous=null;continue;}const px=x(time),py=y(v);if(c.product==='hourly-rain'){ctx.fillRect(px-4,py,8,b-py);}else{if(previous&&time-previous[0]<=H){ctx.beginPath();ctx.moveTo(x(previous[0]),y(previous[1]));ctx.lineTo(px,py);ctx.stroke();}ctx.beginPath();ctx.arc(px,py,3,0,2*Math.PI);ctx.fill();}previous=[time,v];}});
- return canvas.toDataURL('image/png');
+const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function visualization(summary,id){
+ const p=summary?.points.find(x=>x.id===id);if(!p||!p.series.some(x=>x.guidance!==null||x.count))return '';
+ const W=700,Ht=220,l=54,r=680,t=20,b=165, times=p.series.map(x=>epoch(x.valid_utc)),start=times[0],end=times.at(-1);
+ const nums=p.series.flatMap(x=>[x.guidance,...Object.values(x.members)].filter(Number.isFinite));
+ const lo=id==='temp'?Math.floor(Math.min(...nums)):Math.min(0,Math.floor(Math.min(...nums))),hi=Math.max(lo+1,Math.ceil(Math.max(...nums)));
+ const x=v=>start===end?(l+r)/2:l+(v-start)/(end-start)*(r-l),y=v=>b-(v-lo)/(hi-lo)*(b-t);
+ const names=[...new Set(p.series.flatMap(s=>Object.keys(s.members)))];
+ const path=get=>{let d='',prior=null;for(const s of p.series){const v=get(s),at=epoch(s.valid_utc);if(!Number.isFinite(v)){prior=null;continue;}d+=(prior!==null&&at-prior<=H?' L':' M')+x(at).toFixed(2)+' '+y(v).toFixed(2);prior=at;}return d;};
+ const dots=get=>p.series.flatMap(s=>Number.isFinite(get(s))?['<circle cx="'+x(epoch(s.valid_utc))+'" cy="'+y(get(s))+'" r="2.5" fill="#173e65"/>']:[]).join('');
+ const grid=Array.from({length:5},(_,i)=>{const v=lo+(hi-lo)*i/4,py=y(v);return '<path d="M'+l+' '+py+' H'+r+'" stroke="#dce3e8"/><text x="46" y="'+(py+4)+'" text-anchor="end">'+v.toFixed(1)+'</text>';}).join('');
+ const ticks=[...new Set([0,Math.floor((times.length-1)/2),times.length-1])].map((i,j,a)=>'<text x="'+x(times[i])+'" y="185" text-anchor="'+(j===0?'start':j===a.length-1?'end':'middle')+'">'+escape(wita(times[i]).slice(5,16))+'</text>').join('');
+ const spread=p.series.filter(s=>s.count>=2).map(s=>'<path d="M'+x(epoch(s.valid_utc))+' '+y(s.min)+' V'+y(s.max)+'" stroke="#b3cce1" stroke-width="7" opacity=".8"/>').join('');
+ const traces=names.map(m=>'<path d="'+path(s=>s.members[m])+'" stroke="#8593a1" stroke-width="1" fill="none" opacity=".8"/>').join('');
+ return '<figure class="spread-figure"><svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="'+escape(p.label+' — panduan dan sebaran model')+'" xmlns="http://www.w3.org/2000/svg"><rect width="700" height="220" fill="white"/><g font-size="12" font-family="sans-serif" fill="#243746">'+grid+spread+traces+'<path d="'+path(s=>s.guidance)+'" stroke="#173e65" stroke-width="3" fill="none"/>'+dots(s=>s.guidance)+ticks+'<text x="54" y="208">WITA · '+escape(p.unit)+' · garis gelap: TITAN; abu-abu: model; biru muda: min–maks</text></g></svg><figcaption>'+escape(p.label)+' · '+p.matched_hours+'/'+summary.slots+' slot dengan ≥2 model; rentang deskriptif, bukan probabilitas. '+escape(names.join(', ')||'Anggota model tidak tersedia.')+'</figcaption></figure>';
 }
-const api={period,local,wita,range,overlaps,comparison,metadata,spatialEntries,pointEntries,pointImage};
+const api={period,local,wita,summarize,visualization};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanReportEvidence=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
