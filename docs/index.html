@@ -28,7 +28,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p25-brief-satellite">
+    <link rel="stylesheet" href="style.css?v=p26-inline-satellite">
 </head>
 <body>
 
@@ -109,21 +109,17 @@
   <div class="brief-source-group"><p id="brief-report-time" class="section-note">Report observation time: —</p><div class="brief-values"><div><span>Visibility · report</span><strong id="brief-vis">—</strong></div><div><span>Weather · report</span><strong id="brief-weather">—</strong></div><div><span>Sky · report</span><strong id="brief-sky">—</strong></div><div><span>Report QNH</span><strong id="brief-qnh">—</strong></div></div></div>
   <p id="brief-source-status" class="section-note" role="status">AWOS not connected · no local METAR report</p>
  </section>
- <section class="panel brief-panel brief-nowcast" aria-label="Nowcast and official products">
-  <div class="brief-heading" id="brief-nowcast-heading"><h3>Nowcast &amp; official sources</h3><button type="button" id="brief-satellite-loop" aria-haspopup="dialog" aria-controls="brief-satellite-dialog">Satellite loop</button></div>
-  <div class="brief-shortcuts">
-  <a href="https://www.bmkg.go.id/cuaca/radar" target="_blank" rel="noopener noreferrer">Radar ↗</a><a href="https://lightning.bmkg.go.id/map/monitoring" target="_blank" rel="noopener noreferrer">Lightning ↗</a>
-  <a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">SIGMET ↗</a><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">SIGWX ↗</a>
-  <button type="button" data-open-tab="tab-nowcast">All nowcast sources</button><button type="button" data-open-tab="tab-spatial">Spatial forecast</button>
-  </div>
- </section>
- <section class="panel brief-panel brief-guidance" id="brief-comparison" aria-label="Forecast versus observation"><div class="brief-heading" id="brief-guidance-heading"><h3>Forecast vs. observation</h3></div>
+ <section class="panel brief-panel brief-guidance" id="brief-comparison" aria-label="Forecast versus observation"><div class="brief-heading"><h3>Forecast vs. observation</h3></div>
   <div class="brief-compare-grid">
    <div><span class="brief-compare-label">AWOS · current-hour rain so far</span><strong id="brief-compare-rain">—</strong><small id="brief-compare-sensor-time">No recent live AWOS snapshot</small></div>
    <div><span class="brief-compare-label">Model mean · next three output hours (WITA)</span><div class="brief-compare-hours"><div><small id="brief-compare-model-time-0">—</small><strong id="brief-compare-model-rain-0">—</strong></div><div><small id="brief-compare-model-time-1">—</small><strong id="brief-compare-model-rain-1">—</strong></div><div><small id="brief-compare-model-time-2">—</small><strong id="brief-compare-model-rain-2">—</strong></div></div><small id="brief-compare-model-state">Current point guidance unavailable</small></div>
    <div><span class="brief-compare-label">Near-hour surface difference · obs − model</span><div class="brief-compare-deltas"><span>T <strong id="brief-compare-temp">—</strong></span><span>Td <strong id="brief-compare-dew">—</strong></span></div><small id="brief-compare-match-time">No eligible near-hour match</small></div>
   </div><p id="brief-compare-context" class="brief-compare-context" role="status">Checking available rainfall context…</p><p class="section-note">Different rain periods; not a forecast-error test. IR imagery requires manual scan-time review. No hazard probability or warning inferred.</p>
   <details class="brief-guidance-detail"><summary>Hourly guidance · six outputs</summary><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p><button type="button" data-open-tab="tab-meteogram">Full guidance</button></details></section>
+ <section class="panel brief-panel brief-satellite" aria-labelledby="brief-satellite-title">
+  <div class="brief-heading"><h3 id="brief-satellite-title">Satellite loop · Kolaka</h3><span class="brief-satellite-source">Windy</span></div>
+  <iframe id="brief-satellite-map" title="Interactive satellite over Kolaka" referrerpolicy="strict-origin-when-cross-origin"></iframe>
+ </section>
  <section class="panel brief-panel brief-history" aria-label="Recent station evolution"><div class="brief-heading"><h3>Recent evolution</h3><button type="button" data-open-tab="tab-observations">All station tracks</button></div><p id="brief-history-status" class="section-note" role="status">Retrieving rolling AWOS history…</p><div id="brief-history-tracks" class="brief-trend-grid"></div></section>
 </div>
 <section class="panel forecast-references" id="forecast-references" tabindex="-1" aria-label="Issued and official forecasts">
@@ -962,15 +958,7 @@
     <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="brief-satellite-dialog" aria-labelledby="brief-satellite-title">
-        <div class="brief-satellite-toolbar">
-            <h3 id="brief-satellite-title">Satellite loop · Kolaka</h3>
-            <div class="analysis-actions"><a id="brief-satellite-provider" target="_blank" rel="noopener noreferrer">Open in Windy</a><button type="button" id="brief-satellite-close" autofocus>Close</button></div>
-        </div>
-        <p class="section-note" id="brief-satellite-note">Use the frame time and playback controls in Windy.</p>
-        <div id="brief-satellite-media"></div>
-    </dialog>
-    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p21-brief-satellite"></script><script src="dashboard.js?v=p17-climate-desk"></script>
+    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p22-inline-satellite"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 

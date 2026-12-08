@@ -11,6 +11,10 @@ function updateWorkspaceNavigation(tabId){
  const group=WORKSPACE_GROUPS.find(g=>g.views.some(v=>v[0]===tabId)),sub=document.getElementById('workspace-subnav');
  if(!group||!sub)return;
  document.body.classList.toggle('briefing-active',tabId==='tab-intel');
+ if(tabId==='tab-intel'){
+  const frame=document.getElementById('brief-satellite-map');
+  if(!frame.hasAttribute('src'))frame.src=TitanRemoteObs.products.find(product=>product.id==='windy').media;
+ }
  document.body.classList.toggle('point-active',group.primary==='tab-meteogram');
  document.body.classList.toggle('utility-active',group.primary==='tab-health');
  document.body.classList.toggle('reference-active',group.primary==='tab-climatology');
@@ -35,27 +39,6 @@ function renderBriefComparison(){
  const {sample,rows,manifest}=obsContext;
  TitanBriefComparison.render(mount,TitanBriefComparison.summarize(sample,rows,manifest,Date.now(),TitanPreview,TitanObservation),TitanPreview);
 }
-function setupBriefSatellite(){
- const el=id=>document.getElementById(id);
- const button=el('brief-satellite-loop'),dialog=el('brief-satellite-dialog'),media=el('brief-satellite-media');
- const product=TitanRemoteObs.products.find(item=>item.id==='windy');
- el('brief-satellite-provider').href=product.url;
- button.onclick=()=>{
-  if(dialog.open)return;
-  dialog.showModal();
-  const frame=document.createElement('iframe');
-  frame.title=product.title;
-  frame.referrerPolicy='strict-origin-when-cross-origin';
-  frame.src=product.media;
-  media.replaceChildren(frame);
- };
- el('brief-satellite-close').onclick=()=>dialog.close();
- dialog.addEventListener('close',()=>{
-  if(dialog.open)return;
-  media.replaceChildren();
-  button.focus({preventScroll:true});
- });
-}
 function setupWorkstationShell(){
  const el=id=>document.getElementById(id),dialog=el('handover-dialog'),notes=document.querySelector('.shift-notes'),placeholder=document.createComment('handover original location');
  notes.before(placeholder);
@@ -65,11 +48,8 @@ function setupWorkstationShell(){
  const mobile=matchMedia('(max-width:900px)');
  function compactLayout(){
   document.querySelectorAll('.collection-details').forEach(d=>{d.open=!mobile.matches;});
-  el(mobile.matches?'brief-guidance-heading':'brief-nowcast-heading').append(el('brief-satellite-loop'));
  }
  compactLayout();mobile.addEventListener('change',compactLayout);
- setupBriefSatellite();
- document.querySelector('.brief-nowcast').before(document.querySelector('.brief-guidance'));
  dialog.addEventListener('close',()=>placeholder.after(notes));
  const read=id=>el(id)?.textContent?.trim()||'—';
  function sync(){
