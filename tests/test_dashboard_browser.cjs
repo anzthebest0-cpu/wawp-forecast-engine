@@ -136,7 +136,7 @@ async function fixture(browser,mode,viewport){
       await loc('#shift-models').fill('Compare the expected wind and timing.');
       await loc('#shift-drivers').fill('Moisture advection overlaps low-level convergence near the coast.');
       await loc('#shift-synthesis').fill('Compare the developing cells with the local wind trend.');
-      const popup=page.waitForEvent('popup');await loc('#shift-preview-report').click();const preview=await popup;await preview.waitForLoadState();await loc('#report-inline-preview').waitFor({state:'visible'});await preview.close();
+      await loc('#shift-preview-report').click();await loc('#report-inline-preview').waitFor({state:'visible'});assert((await loc('#report-inline-preview').getAttribute('srcdoc')).includes('Fixture caption: moisture and rain evidence.'));
       const downloading=page.waitForEvent('download');
       await loc('#shift-export').click();
       const report=await downloading;
