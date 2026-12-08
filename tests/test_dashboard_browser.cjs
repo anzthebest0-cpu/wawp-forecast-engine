@@ -39,7 +39,7 @@ async function fixture(browser,mode,viewport){
       return route.fulfill({json:{schema:'titan-bmkg-aviation-v1',station:'WAWP',checked_at_utc:iso(now),taf:automaticTaf,
         observation:{raw:'METAR WAWP '+group(observed)+iso(observed).slice(14,16)+'Z 09008KT 9999 SCT020 29/25 Q1010=',observed_at_utc:iso(observed)}},headers});
     }
-    if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:7},headers:{'Access-Control-Allow-Origin':root}});}
+    if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:awosRequests===1?7:0,altimeter_setting_hpa:1012.5,rain_current_hour_mm:0,source_epoch_offset_seconds:28900},headers:{'Access-Control-Allow-Origin':root}});}
     if(/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/.test(u.pathname)){
       chartRequests.push(u.href);
       return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500"><rect width="800" height="500" fill="white"/></svg>'});
@@ -110,8 +110,12 @@ async function fixture(browser,mode,viewport){
       await loc('#handover-close').click();
       await open('tab-intel');
       await page.waitForFunction(()=>document.getElementById('issued-taf-api-status').textContent.includes('TAF received'));
+      await loc('#issued-taf-code').waitFor({state:'visible'});
       assert.equal(await loc('#issued-taf-code').textContent(),automaticTaf);
-      assert.match(await loc('#issued-taf-api-metar').textContent(),/METAR WAWP/);
+      assert.equal(await loc('#issued-taf-reference-panel details').count(),0);
+      assert.equal(await loc('a[href*="stamet-tolitoli.bmkg.go.id"]').count(),0);
+      assert.match(await loc('#obs-metar-text').textContent(),/METAR WAWP/);
+      assert.match(await loc('#obs-metar-status').textContent(),/BMKG Aviation API/);
       assert.match(await loc('#bmkg-tanggetada-next').textContent(), /^Next · \d{1,2} [A-Za-z]+,? \d{2}:\d{2} WITA · Berawan · 30 °C$/);
       await loc('#bmkg-tanggetada-detail > summary').click();
       await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();
@@ -121,19 +125,12 @@ async function fixture(browser,mode,viewport){
       await comparison.locator('summary').click();
       assert.deepEqual(await loc('#bmkg-tanggetada-titan td').allTextContents().then(cells=>cells.slice(1)), ['29 °C','6 kt','1 mm']);
       await page.setViewportSize({width:390,height:844});
+      assert(await loc('#issued-taf-code').isVisible());
+      assert(await loc('#issued-taf-code').evaluate(pre=>pre.scrollWidth<=pre.clientWidth+1),'TAF code must wrap on mobile');
       for(const id of ['#bmkg-tanggetada-table','#bmkg-tanggetada-titan']){
         assert(await loc(id).evaluate(table=>table.scrollWidth<=table.clientWidth),'Forecast table must fit at 390px');
       }
       await page.setViewportSize(viewport);
-      const issue=iso(hour-3600000);
-      const taf='TAF WAWP '+group(hour-3600000)+'00Z '+group(hour)+'/'+group(hour+24*3600000)+' 12007KT 9999 SCT020=';
-      const form=loc('#issued-taf-import');
-      await loc('#issued-taf-reference-panel details').last().locator('summary').click();
-      await loc('#issued-taf-input').fill(taf);
-      await loc('#issued-taf-date').fill(issue.slice(0,10));
-      await loc('#issued-taf-reference').fill('Station archive fixture');
-      await form.getByRole('button',{name:'Import TAF',exact:true}).click();
-      assert.equal(await loc('#issued-taf-code').textContent(),taf);
       await loc('#global-handover').click();
       await loc('#shift-models').fill('Compare the expected wind and timing.');
       await loc('#shift-drivers').fill('Moisture advection overlaps low-level convergence near the coast.');
@@ -145,13 +142,14 @@ async function fixture(browser,mode,viewport){
       const html=fs.readFileSync(await report.path(),'utf8');
       assert.match(html, /<svg viewBox=/);
       assert(!html.includes('data:image/')&&html.includes('review_period')&&html.includes('guidance_summary'));
-      assert(html.includes(taf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
-      assert(html.includes(automaticTaf)&&html.includes('BMKG API METAR / SPECI'));
+      assert(html.includes(automaticTaf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
+      assert(html.includes('Recent BMKG Aviation API report'));
       assert(html.includes('4 kt NW')&&html.includes('Inisialisasi penyedia'));
       assert(html.indexOf('Diagnosis atmosfer')<html.indexOf('TAF terakhir diterima'));
       assert(html.includes('Moisture advection overlaps')&&html.includes('Compare the developing cells'));
       const reportPage=await browser.newPage({viewport});
       await reportPage.setContent(html);
+      assert.equal(await reportPage.locator('main pre').filter({hasText:'METAR WAWP'}).count(),1);
       assert.equal(await reportPage.locator('figure svg').count(),1);assert.equal(await reportPage.locator('figure img').count(),0);
       await reportPage.screenshot({path:'browser-audit/shift-report-'+viewport.width+'.png',fullPage:true});
       await reportPage.close();
@@ -226,23 +224,16 @@ async function fixture(browser,mode,viewport){
   assert.equal(await loc('#sigwx-image-panel').count(),0);
   await page.screenshot({path:'browser-audit/'+mode+'-analysis-'+viewport.width+'.png',fullPage:false});
   await open('tab-observations');
+  assert.equal(await loc('#obs-file,#obs-metar-input,#obs-clear').count(),0);
   if(mode==='mismatch'){
     await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='7 kt');
     assert.ok(awosRequests>=1);assert.match(await loc('#obs-poll-status').textContent(),/60 s/);
-    await loc('#obs-refresh').click();await page.waitForFunction(()=>document.getElementById('obs-status').textContent.includes('proxy'));
+    await loc('#obs-refresh').click();await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='0 kt');
+    assert.equal(await loc('#obs-altimeter_setting_hpa').textContent(),'1012.5 hPa');
+    assert.equal(await loc('#obs-rain_current_hour_mm').textContent(),'0 mm');
+    assert.match(await loc('#obs-epoch-note').textContent(),/Not used as UTC/);
     await loc('#obs-auto').uncheck();assert.match(await loc('#obs-poll-status').textContent(),/paused/);
   }else {assert.match(await loc('#obs-status').textContent(),/not configured/);assert.equal(await loc('#obs-live-controls').isVisible(),false);}
-  // Both the outer station/official-source disclosure and the inner import
-  // disclosure must be open; setting a hidden file input alone is not a UI test.
-  await loc('#obs-file').evaluate(e=>{for(let p=e.parentElement;p;p=p.parentElement)if(p.tagName==='DETAILS')p.open=true;});
-  await loc('#obs-clear').waitFor({state:'visible'});
-  await loc('#obs-file').setInputFiles({name:'test.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(now-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:0,altimeter_setting_hpa:1012.5,rain_current_hour_mm:0,source_epoch_offset_seconds:28900}))});
-  await page.waitForFunction(()=>document.getElementById('obs-wind_speed_kt').textContent==='0 kt');
-  assert.equal(await loc('#obs-altimeter_setting_hpa').textContent(),'1012.5 hPa');
-  assert.equal(await loc('#obs-rain_current_hour_mm').textContent(),'0 mm');
-  assert.match(await loc('#obs-epoch-note').textContent(),/Not used as UTC/);
-  await loc('#obs-clear').click();
-  assert.equal(await loc('#obs-wind_speed_kt').textContent(),'—');
   await open('tab-intel');
   await page.screenshot({path:'browser-audit/'+mode+'-overview-'+viewport.width+'.png',fullPage:false});
   await open('tab-verify');

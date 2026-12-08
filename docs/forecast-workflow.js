@@ -130,7 +130,7 @@ function setupForecastWorkflow(){
   if(retainedNotes) notes['Prior preparation notes'] = retainedNotes;
   return {
    sources: { ...references.snapshot(now,period), bmkgPage:TitanForecastReference.BMKG_PAGE, bmkgUrl:TitanForecastReference.BMKG_API },
-   observations: { metar:read('obs-metar-text'), metarTime:read('brief-report-time'), awosTime:read('brief-awos-time'),
+   observations: { metar:read('obs-metar-text'), metarTime:read('obs-metar-time'), metarStatus:read('obs-metar-status'), awosTime:read('brief-awos-time'),
     wind:read('brief-wind'), temperature:read('brief-tt'), status:read('brief-source-status'),
     visibility:read('brief-vis'), weather:read('brief-weather'), sky:read('brief-sky'), qnh:read('brief-qnh') },
    guidance:typeof terminalCurrent==='function'&&terminalCurrent() ? TitanReportEvidence.summarize(terminalState.rows, matchingPointMembers(terminalState.manifest,true),period,previewValidEpoch,terminalState.manifest):null,

@@ -63,7 +63,7 @@ ${note('Atmospheric drivers','Pola regional, kelembapan, stabilitas, dan pemicu 
 <section><h2>2. Pengamatan terakhir dan nowcast</h2>
 <dl>${line('METAR / SPECI', observations.metarTime)}${line('AWOS', observations.awosTime)}${line('Angin AWOS', observations.wind)}${line('Suhu / titik embun', observations.temperature)}</dl>
 <pre>${escape(observations.metar)}</pre>
-${sources.airport?.observation ? `<p><b>BMKG API METAR / SPECI</b> · ${escape(evidence.wita(sources.airport.observation.observed_at_utc))}</p><pre>${escape(sources.airport.observation.raw)}</pre>` : ''}
+${observations.metarStatus ? `<small>${escape(observations.metarStatus)}</small>` : ''}
 <dl>${line('Jarak pandang', observations.visibility)}${line('Cuaca', observations.weather)}${line('Awan', observations.sky)}${line('QNH', observations.qnh)}</dl>
 <small>${escape(observations.status)}</small>
 <p><small>Snapshot pengamatan terakhir pada saat pembuatan; bukan rekonstruksi historis.</small></p>${note('Observation evidence','Perubahan yang teramati')}${note('Nowcast','Perkembangan jangka pendek')}</section>

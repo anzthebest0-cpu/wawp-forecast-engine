@@ -91,7 +91,7 @@ function parseAirport(payload, now) {
 function tafAt(records, at) {
     const ranked = [...records].sort((a, b) => b.issued - a.issued || Number(b.kind === 'COR') - Number(a.kind === 'COR'));
     const latest = ranked.find(record => record.issued <= at) || null;
-    if (!latest) return { status: ranked.length ? 'Awaiting issue time' : 'No issued TAF imported', active: null, latest: ranked[0] || null };
+    if (!latest) return { status: ranked.length ? 'Awaiting issue time' : 'No issued TAF available', active: null, latest: ranked[0] || null };
     const applicable = ranked.filter(record => record.issued <= at && record.start <= at && at < record.end);
     const selected = applicable[0];
     if (latest.nil && (!selected || latest.issued >= selected.issued)) return { status: 'Latest message NIL · confirm with source', active: null, latest };
@@ -167,6 +167,7 @@ function setupForecastReferences() {
     let airportRequest = null;
     let airportAttempt = -Infinity;
     let airportFailed = false;
+    let shownObservation = null;
     const iso = epoch => new Date(epoch).toISOString();
     const label = (epoch, zone) => TitanPreview.label(epoch, zone);
     const slotTime = new Intl.DateTimeFormat('en-GB', {
@@ -239,28 +240,25 @@ function setupForecastReferences() {
         const now = Date.now();
         const available = availableTafs(now);
         const state = reference.tafAt(available, now);
-        const shown = state.active || state.latest;
-        el('issued-taf-status').textContent = state.status + (shown ? ` · ${shown.kind} · issued ${label(shown.issued, 'UTC')}` : '');
+        const shown = state.latest;
+        const displayStatus = shown && state.active && state.active !== shown ?
+            reference.tafAt([shown], now).status : state.status;
+        el('issued-taf-status').textContent = displayStatus + (shown ? ` · ${shown.kind} · issued ${label(shown.issued, 'UTC')}` : '');
         el('issued-taf-validity').textContent = shown?.start === undefined ? '' : `${label(shown.start, 'UTC')} → ${label(shown.end, 'UTC')}`;
         el('issued-taf-source').textContent = shown ? `Source: ${shown.source}` : '';
         el('issued-taf-code').textContent = shown?.raw || '';
-        el('issued-taf-original').hidden = !shown;
-        const history = el('issued-taf-history');
-        history.replaceChildren();
-        const others = available.filter(record => record !== shown).sort((a, b) => b.issued - a.issued);
-        el('issued-taf-previous').hidden = !others.length;
-        for (const record of others) history.append(text('li', `${record.kind} · ${label(record.issued, 'UTC')} · ${record.source}\n${record.raw}`));
+        el('issued-taf-code').hidden = !shown;
 
         const live = currentAirport(now);
         const checked = airport ? ` · Last successful check ${label(airport.checked, 'WITA')}` : '';
         const feedStatus = live ? (live.taf ? 'BMKG API · TAF received' : 'BMKG API · no usable TAF') :
             airportRequest ? 'Checking BMKG API…' : 'BMKG API unavailable';
         el('issued-taf-api-status').textContent = airportUrl ? feedStatus + checked : '';
-        const observation = live?.observation;
-        const showObservation = observation && now - Date.parse(observation.observed_at_utc) <= 3600000;
-        el('issued-taf-api-observation').hidden = !showObservation;
-        el('issued-taf-api-metar').textContent = showObservation ?
-            `${label(Date.parse(observation.observed_at_utc), 'WITA')}\n${observation.raw}` : '';
+        const observation = live?.observation ?? null;
+        if (observation !== shownObservation) {
+            shownObservation = observation;
+            document.dispatchEvent(new CustomEvent('titan:bmkg-observation', { detail: observation }));
+        }
 
         const view = comparison(now);
         const next = view.rows[0];
@@ -282,26 +280,6 @@ function setupForecastReferences() {
             slotTime.format(row.valid), rounded(row.model.temperature, '°C'), rounded(row.model.wind, 'kt'), rain(row.model.rain)
         ]));
     }
-
-    el('issued-taf-date').value = iso(Date.now()).slice(0, 10);
-    el('issued-taf-import').addEventListener('submit', event => {
-        event.preventDefault();
-        const result = el('issued-taf-import-status');
-        try {
-            const now = Date.now();
-            availableTafs(now);
-            const record = {...reference.parseTaf(el('issued-taf-input').value, el('issued-taf-date').value, el('issued-taf-reference').value), received_utc:iso(now)};
-            if (record.issued > now || now - record.issued > 72 * 3600000) throw new Error('Use an issued message from the last 72 hours.');
-            if (!records.some(other => other.raw === record.raw && other.issued === record.issued)) {
-                records = [...records, record].sort((a, b) => b.issued - a.issued).slice(0, 8);
-                started ??= now;
-                try { sessionStorage.setItem(key, JSON.stringify({ started, records })); } catch (_) { /* retain for this page */ }
-            }
-            el('issued-taf-input').value = '';
-            result.textContent = 'Imported into this shift review.';
-            render();
-        } catch (error) { result.textContent = error.message; }
-    });
 
     function refresh() {
         if (request) return request;
@@ -326,11 +304,6 @@ function setupForecastReferences() {
     }
 
     el('bmkg-tanggetada-refresh').addEventListener('click', refresh);
-    el('issued-taf-clear').addEventListener('click', () => {
-        clear();
-        el('issued-taf-import-status').textContent = 'Imported messages cleared from this tab.';
-        render();
-    });
     el('bmkg-tanggetada-detail').addEventListener('toggle', render);
     render();
     refresh();

@@ -1201,7 +1201,7 @@ tbody tr:hover td {
 .analysis-native-frame{width:100%;height:clamp(440px,72vh,760px);border:1px solid var(--border-glass);border-radius:8px;background:var(--col-base);display:block;}
 
 /* Phase 4: supplemental local observation panel */
-.obs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0;}.obs-grid>div{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--border-glass);border-radius:6px;}.obs-grid span{font-size:.75rem;color:var(--text-secondary);}.obs-grid strong{font-family:var(--font-mono);font-size:1.2rem;color:var(--text-primary);}.obs-manual{font-size:.82rem;margin:10px 0;}.obs-manual summary{cursor:pointer;color:var(--cyan);}.obs-manual label{display:block;margin:8px 0 4px;}.obs-manual input,.obs-manual textarea,.obs-manual button{font:inherit;background:var(--bg-tertiary);color:var(--text-primary);border:1px solid var(--border-glass);border-radius:5px;padding:6px;max-width:100%;}.obs-manual textarea{display:block;width:100%;margin-bottom:8px;}.obs-report{border-top:1px solid var(--border-glass);padding-top:10px;margin-top:10px;}.obs-report pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:var(--bg-tertiary);border-radius:5px;font-size:.8rem;}
+.obs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:10px 0;}.obs-grid>div{display:flex;flex-direction:column;gap:4px;padding:10px;border:1px solid var(--border-glass);border-radius:6px;}.obs-grid span{font-size:.75rem;color:var(--text-secondary);}.obs-grid strong{font-family:var(--font-mono);font-size:1.2rem;color:var(--text-primary);}.obs-report{border-top:1px solid var(--border-glass);padding-top:10px;margin-top:10px;}.obs-report pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:var(--bg-tertiary);border-radius:5px;font-size:.8rem;}
 
 .historical-score-table{width:100%;border-collapse:collapse;font-size:.8rem;}.historical-score-table th,.historical-score-table td{padding:7px;border-bottom:1px solid var(--border-glass);text-align:left;white-space:nowrap;}.historical-score-table td{font-variant-numeric:tabular-nums;}
 
@@ -1359,9 +1359,8 @@ body.spatial-active{height:100dvh;min-height:0;overflow:hidden;}
 .forecast-reference details{margin-top:4px;}
 .forecast-reference details summary{cursor:pointer;padding:5px 0;}
 .forecast-reference p:empty,#report-spatial-status:empty{display:none;}
-.forecast-reference pre,#issued-taf-history li{white-space:pre-wrap;overflow-wrap:anywhere;font:.79rem/1.45 ui-monospace,monospace;background:var(--bg-tertiary);border-radius:5px;padding:7px;margin:6px 0;}
-#issued-taf-history,#shift-report-charts{padding:0;list-style:none;margin:4px 0;}
-#issued-taf-import .shift-actions{grid-column:1/-1;}
+.forecast-reference pre{white-space:pre-wrap;overflow-wrap:anywhere;font:.79rem/1.45 ui-monospace,monospace;background:var(--bg-tertiary);border-radius:5px;padding:7px;margin:6px 0;}
+#shift-report-charts{padding:0;list-style:none;margin:4px 0;}
 .tanggetada-next{font-size:.93rem;font-weight:600;margin:6px 0 2px;}
 .brief-table.tanggetada-table{width:100%;table-layout:fixed;margin:3px 0 7px;font-size:.77rem;}
 .brief-table.tanggetada-table th,.brief-table.tanggetada-table td{text-align:start;padding:5px 4px;white-space:normal;overflow-wrap:anywhere;}
@@ -1524,7 +1523,6 @@ body:not(.point-active) .preview-controls{display:none;}
 .obs-support{margin-top:10px;padding:10px;border:1px solid var(--col-border);border-radius:var(--r-sm);}
 .obs-support summary{font-size:var(--ts-sm);font-weight:600;cursor:pointer;}
 .obs-support .obs-grid{margin-bottom:0;}
-.obs-support .obs-manual{margin:10px 0;}
 .obs-support .observation-links{flex-wrap:wrap;}
 @media(max-width:1180px){.obs-live-layout{grid-template-columns:minmax(200px,1fr) minmax(0,1.2fr);}.obs-report-card{grid-column:1/-1;}.obs-report-metrics{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:660px){.station-detail{padding:8px;}.station-detail>.observation-overview{padding:4px;}.obs-live-layout{grid-template-columns:minmax(0,1fr);}.obs-visual-card{padding:10px;}.obs-report-card{grid-column:auto;}.obs-dial{width:min(100%,220px);}.obs-metric strong{font-size:1.18rem;}.obs-station-head{gap:6px;}.obs-station-head #obs-live-controls button{min-height:40px;}}
