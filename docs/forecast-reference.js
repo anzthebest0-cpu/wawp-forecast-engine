@@ -36,7 +36,8 @@ function parseTaf(raw, issueDate, source) {
     if (!raw || raw.length > 4000 || !source || source.length > 160 || !/^\d{4}-\d\d-\d\d$/.test(issueDate)) {
         throw new Error('Enter the WAWP message, full UTC issue date and source reference.');
     }
-    const tokens = raw.toUpperCase().replace(/=$/, '').trim().split(/\s+/);
+    const normalized = raw.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+    const tokens = normalized.toUpperCase().replace(/=$/, '').trim().split(/\s+/);
     if (tokens[0] === 'TAF') tokens.shift();
     const kind = ['AMD', 'COR'].includes(tokens[0]) ? tokens.shift() : 'Routine';
     const station = tokens.shift();
@@ -47,7 +48,7 @@ function parseTaf(raw, issueDate, source) {
     if (tokens.some(token => ['TAF', 'WAWP'].includes(token) || token.includes('='))) throw new Error('Import one message at a time.');
     const issued = utc(`${issueDate}T${issue[2]}:${issue[3]}:00Z`);
     if (!Number.isFinite(issued)) throw new Error('The UTC issue date is invalid.');
-    if (tokens.length === 1 && tokens[0] === 'NIL') return { raw, source, issueDate, issued, kind, nil: true };
+    if (tokens.length === 1 && tokens[0] === 'NIL') return { raw, normalized, source, issueDate, issued, kind, nil: true };
     const validity = /^(\d\d)(\d\d)\/(\d\d)(\d\d)$/.exec(tokens.shift() || '');
     if (!validity || !tokens.length) throw new Error('A WAWP validity group and forecast body are required.');
     const starts = calendarHours(issued, +validity[1], +validity[2]).filter(time => time >= issued - DAY && time <= issued + DAY);
@@ -55,7 +56,7 @@ function parseTaf(raw, issueDate, source) {
         .filter(end => end > start && end - start <= 30 * HOUR && end >= issued)
         .map(end => ({ start, end })));
     if (windows.length !== 1) throw new Error('Unable to resolve a unique UTC validity window.');
-    return { raw, source, issueDate, issued, kind, ...windows[0], cancelled: tokens.length === 1 && tokens[0] === 'CNL' };
+    return { raw, normalized, source, issueDate, issued, kind, ...windows[0], cancelled: tokens.length === 1 && tokens[0] === 'CNL' };
 }
 
 function tafAt(records, at) {
