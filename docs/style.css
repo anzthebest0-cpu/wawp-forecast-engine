@@ -2015,3 +2015,11 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
 
 
 
+
+
+/* Brief report controls. */
+.report-period-controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:.65rem;margin:.65rem 0}
+.report-period-controls label{display:grid;gap:.25rem;min-width:0;font-size:.83rem}
+.report-period-controls input,.report-period-controls select{width:100%;min-width:0;box-sizing:border-box}
+#report-inline-preview{width:100%;height:75vh;min-height:360px;background:#fff;border:1px solid #9aa5af}
+#report-inline-preview[hidden]{display:none!important}

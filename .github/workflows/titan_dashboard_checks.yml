@@ -69,12 +69,17 @@ jobs:
           node --check docs/preview-ui.js
           node --check docs/apexcharts-theme.js
           node --check docs/dashboard.js
+          node --check docs/report-evidence.js
+          node --check docs/shift-report.js
+          node --check docs/forecast-reference.js
       - name: Check preview presentation helpers
         run: |
           node tests/test_preview_ui.js
           node tests/test_analysis_workspace.js
           node tests/test_observation_ui.js
           node tests/test_research_ui.js
+          node tests/test_forecast_reference.cjs
+          node tests/test_report_evidence.cjs
       - name: Check archive pairing and rolling calibration
         run: |
           python -m pip install numpy pandas pytest requests

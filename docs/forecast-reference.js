@@ -36,7 +36,8 @@ function parseTaf(raw, issueDate, source) {
     if (!raw || raw.length > 4000 || !source || source.length > 160 || !/^\d{4}-\d\d-\d\d$/.test(issueDate)) {
         throw new Error('Enter the WAWP message, full UTC issue date and source reference.');
     }
-    const tokens = raw.toUpperCase().replace(/=$/, '').trim().split(/\s+/);
+    const normalized = raw.replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+    const tokens = normalized.toUpperCase().replace(/=$/, '').trim().split(/\s+/);
     if (tokens[0] === 'TAF') tokens.shift();
     const kind = ['AMD', 'COR'].includes(tokens[0]) ? tokens.shift() : 'Routine';
     const station = tokens.shift();
@@ -47,7 +48,7 @@ function parseTaf(raw, issueDate, source) {
     if (tokens.some(token => ['TAF', 'WAWP'].includes(token) || token.includes('='))) throw new Error('Import one message at a time.');
     const issued = utc(`${issueDate}T${issue[2]}:${issue[3]}:00Z`);
     if (!Number.isFinite(issued)) throw new Error('The UTC issue date is invalid.');
-    if (tokens.length === 1 && tokens[0] === 'NIL') return { raw, source, issueDate, issued, kind, nil: true };
+    if (tokens.length === 1 && tokens[0] === 'NIL') return { raw, normalized, source, issueDate, issued, kind, nil: true };
     const validity = /^(\d\d)(\d\d)\/(\d\d)(\d\d)$/.exec(tokens.shift() || '');
     if (!validity || !tokens.length) throw new Error('A WAWP validity group and forecast body are required.');
     const starts = calendarHours(issued, +validity[1], +validity[2]).filter(time => time >= issued - DAY && time <= issued + DAY);
@@ -55,7 +56,7 @@ function parseTaf(raw, issueDate, source) {
         .filter(end => end > start && end - start <= 30 * HOUR && end >= issued)
         .map(end => ({ start, end })));
     if (windows.length !== 1) throw new Error('Unable to resolve a unique UTC validity window.');
-    return { raw, source, issueDate, issued, kind, ...windows[0], cancelled: tokens.length === 1 && tokens[0] === 'CNL' };
+    return { raw, normalized, source, issueDate, issued, kind, ...windows[0], cancelled: tokens.length === 1 && tokens[0] === 'CNL' };
 }
 
 function tafAt(records, at) {
@@ -71,6 +72,20 @@ function tafAt(records, at) {
     if (selected?.cancelled) return { status: 'Cancelled for this window', active: null, latest: selected };
     if (selected) return { status: 'Applicable to review time', active: selected, latest };
     return { status: latest.start > at ? 'Validity has not started' : 'Outside validity', active: null, latest };
+}
+
+/* Determine which issued messages applied during the requested period.
+ * Never substitute a later-issued amendment retrospectively. */
+function tafForPeriod(records, period, created) {
+    if(!period)return tafAt(records,created);
+    const start=Date.parse(period.start_utc),end=Date.parse(period.end_utc);
+    if(!Number.isFinite(start)||!Number.isFinite(end)||start>=end)return {status:'Invalid review period',active:null,latest:null,applicable:[],segments:[]};
+    const eligible=records.filter(r=>r.issued<=created);
+    const latest=[...eligible].sort((a,b)=>(b.received_utc?Date.parse(b.received_utc):b.issued)-(a.received_utc?Date.parse(a.received_utc):a.issued)||b.issued-a.issued)[0]||null;
+    const breaks=[...new Set([start,end,...eligible.flatMap(r=>[r.issued,r.start,r.end]).filter(t=>Number.isFinite(t)&&t>start&&t<end)])].sort((a,b)=>a-b);
+    const segments=breaks.slice(0,-1).map((t,i)=>{const state=tafAt(eligible,t);return {start_utc:new Date(t).toISOString(),end_utc:new Date(breaks[i+1]).toISOString(),status:state.status,active:state.active};});
+    const applicable=[...new Set(segments.map(s=>s.active).filter(Boolean))];
+    return {status:applicable.length?(segments.some(s=>!s.active)?'Partial TAF coverage in review period — inspect uncovered intervals':'Applicable TAF evidence for review period'):'No imported TAF applicable to review period',latest,active:applicable.at(-1)||null,applicable,segments};
 }
 
 function parseBmkg(payload) {
@@ -97,7 +112,7 @@ const knots = kmh => Number.isFinite(kmh) ? kmh / 1.852 : null;
 const rounded = (number, unit) => Number.isFinite(number) ? `${Math.round(number)} ${unit}` : '—';
 const rain = number => Number.isFinite(number) ?
     number > 0 && number < .1 ? '<0.1 mm' : `${Math.round(number * 10) / 10} mm` : '—';
-const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, parseTaf, tafAt, parseBmkg, knots, rounded, rain };
+const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, parseTaf, tafAt, tafForPeriod, parseBmkg, knots, rounded, rain };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.TitanForecastReference = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -128,7 +143,7 @@ function setupForecastReferences() {
     try {
         const saved = JSON.parse(sessionStorage.getItem(key));
         if (saved && Number.isFinite(saved.started) && Date.now() >= saved.started && Date.now() - saved.started < lifetime && Array.isArray(saved.records)) {
-            records = saved.records.slice(0, 8).map(record => reference.parseTaf(record.raw, record.issueDate, record.source));
+            records = saved.records.slice(0, 8).map(record => ({...reference.parseTaf(record.raw, record.issueDate, record.source),received_utc:typeof record.received_utc==='string'&&Number.isFinite(Date.parse(record.received_utc))?record.received_utc:null}));
             started = saved.started;
         } else clear();
     } catch (_) { clear(); }
@@ -138,12 +153,12 @@ function setupForecastReferences() {
         return reference.tafAt(records, now);
     }
 
-    function comparison(now) {
+    function comparison(now,period) {
         const current = typeof terminalCurrent === 'function' && terminalCurrent();
         const point = current ? terminalState : null;
         const byTime = new Map((point?.rows || []).map(row => [previewValidEpoch(row.Datetime), row]));
         const fresh = bmkg && now >= bmkg.analysis && now - bmkg.analysis <= 24 * 3600000;
-        const rows = fresh ? bmkg.rows.filter(row => row.valid >= now).slice(0, 4).map(row => {
+        const rows = fresh ? bmkg.rows.filter(row => period ? row.valid >= Date.parse(period.start_utc) && row.valid <= Date.parse(period.end_utc) : row.valid >= now).slice(0, period ? undefined : 4).map(row => {
             const model = byTime.get(row.valid);
             return { ...row, model: model ? {
                 temperature: TitanPreview.numeric(model.Temperature), wind: TitanPreview.numeric(model.Wind),
@@ -216,7 +231,7 @@ function setupForecastReferences() {
         try {
             const now = Date.now();
             taf(now);
-            const record = reference.parseTaf(el('issued-taf-input').value, el('issued-taf-date').value, el('issued-taf-reference').value);
+            const record = {...reference.parseTaf(el('issued-taf-input').value, el('issued-taf-date').value, el('issued-taf-reference').value), received_utc:iso(now)};
             if (record.issued > now || now - record.issued > 72 * 3600000) throw new Error('Use an issued message from the last 72 hours.');
             if (!records.some(other => other.raw === record.raw && other.issued === record.issued)) {
                 records = [...records, record].sort((a, b) => b.issued - a.issued).slice(0, 8);
@@ -250,5 +265,5 @@ function setupForecastReferences() {
     render();
     refresh();
     setInterval(render, 30000);
-    return { snapshot: now => ({ taf: taf(now), tafHistory: [...records], bmkg: comparison(now) }) };
+    return { snapshot: (now,period) => { taf(now); return { taf: period?reference.tafForPeriod(records,period,now):taf(now), tafHistory: [...records], bmkg: comparison(now,period) }; } };
 }
