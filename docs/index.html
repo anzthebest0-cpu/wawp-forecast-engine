@@ -14,9 +14,10 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-reference.js?v=4"></script>
-    <script src="shift-report.js?v=3"></script>
-    <script src="forecast-workflow.js?v=p19-diagnostic-report"></script>
+    <script src="forecast-reference.js?v=5"></script>
+    <script src="report-evidence.js?v=1"></script>
+    <script src="shift-report.js?v=4"></script>
+    <script src="forecast-workflow.js?v=p20-evidence-period"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
@@ -26,7 +27,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p21-tanggetada">
+    <link rel="stylesheet" href="style.css?v=p22-evidence-picker">
 </head>
 <body>
 
@@ -164,8 +165,11 @@
  <div class="workflow-heading"><div><h3>Forecasting workflow</h3><p class="section-note">Review in sequence. Revisit earlier evidence when conditions change.</p></div><span id="workflow-count" role="status">0 / 7 reviewed</span></div>
  <div id="workflow-steps" class="workflow-steps"></div>
  <details class="shift-notes"><summary>Shift analysis &amp; report</summary>
- <div class="shift-note-grid">
-  <label>Review period (UTC/WITA)<input id="shift-period" maxlength="100"></label>
+ <div class="report-period-controls" aria-label="Review period WITA">
+ <label>Review period<select id="report-period-preset"><option value="shift">Past 6 h + next 12 h</option><option value="past12">Past 12 h</option><option value="next12">Next 12 h</option><option value="custom">Custom</option></select></label>
+ <label>Start (WITA)<input id="report-period-start" type="datetime-local"></label><label>End (WITA)<input id="report-period-end" type="datetime-local"></label>
+ </div><div class="shift-note-grid">
+  <label>Review period note (optional)<input id="shift-period" maxlength="100"></label>
   <label>Atmospheric diagnostics<textarea id="shift-drivers" rows="3" maxlength="3000" placeholder="Regional pattern, moisture and instability, local trigger"></textarea></label>
   <label>Observation evidence<textarea id="shift-evidence" rows="2" maxlength="3000"></textarea></label>
   <label>Forecast consistency<textarea id="shift-models" rows="2" maxlength="3000" placeholder="Compare guidance with the issued TAF and observations"></textarea></label>
@@ -178,7 +182,17 @@
   <label>Uncertainty<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
   <label>QC / review reference<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
- <div class="shift-report-evidence"><div class="shift-actions"><strong id="shift-report-chart-count">0 / 3 charts</strong><button id="report-capture-spatial" type="button" title="Use Focus in the spatial viewer to choose the model">Add last viewed map</button><span id="report-spatial-status" role="status"></span></div><ul id="shift-report-charts"></ul></div>
+ <div class="shift-report-evidence"><div class="shift-actions"><strong id="shift-report-chart-count">0 charts</strong><button id="report-capture-spatial" type="button">Browse visual evidence</button><span id="report-spatial-status" role="status"></span></div>
+ <section id="report-evidence-picker" hidden aria-label="Evidence picker"><p class="section-note">Select published charts by valid time. External diagnostics with unknown printed times are optional; research products are not observations.</p>
+ <div class="report-period-controls"><label>Diagnostic<select id="report-filter-product"></select></label><label>Model<select id="report-filter-model"></select></label><label>Region<select id="report-filter-domain"></select></label><label>Valid time (WITA)<select id="report-filter-valid"></select></label></div>
+ <div class="shift-actions"><label><input type="checkbox" id="report-unknown-time" checked> Include unknown valid time</label><button id="report-picker-refresh" type="button">Refresh inventory</button></div>
+ <p id="report-picker-status" role="status" class="section-note"></p><div id="report-evidence-grid" class="report-evidence-grid"></div>
+ <div class="shift-actions"><button type="button" id="report-picker-prev">Previous</button><span id="report-picker-page"></span><button type="button" id="report-picker-next">Next</button></div>
+ <details><summary>Import verified source image (if unavailable for embedding)</summary><div class="report-period-controls">
+ <label>Image<input id="report-manual-image" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Title<input id="report-manual-title"></label><label>Source / URL<input id="report-manual-source"></label><label>Printed valid time WITA<input id="report-manual-time" type="datetime-local"></label><label>Evidence type<select id="report-manual-kind"><option>Observation</option><option>Model guidance</option><option>Simulated model product</option><option>External diagnostic</option></select></label><label>Diagnostic<input id="report-manual-product"></label><label>Region<input id="report-manual-domain"></label><label>Units<input id="report-manual-unit"></label><label>Printed scale<input id="report-manual-scale"></label></div><button id="report-manual-add" type="button">Add verified image</button></details>
+ </section><h4>Selected figures</h4><p class="section-note">Reorder within each report section. Original raster legends and extents are retained; unverified comparisons are flagged.</p><ul id="shift-report-charts"></ul>
+ <label>Visualization<select id="report-layout"><option value="single">Single figure</option><option value="side">Side-by-side comparison</option><option value="sequence">Time sequence</option></select></label><div id="report-layout-preview" class="report-layout-preview" aria-label="Selected visualization preview"></div>
+ <iframe id="report-inline-preview" title="Report export preview" sandbox hidden></iframe></div>
  <div class="shift-actions"><button id="shift-preview-report" type="button">Preview / Print PDF</button><button id="shift-export" type="button">Download report</button><button id="shift-export-manifest" type="button" disabled>Manifest</button><button id="shift-reset" type="button">Clear shift</button></div>
  <p class="section-note">Draft and charts cached in this tab for up to 12 hours. Save the report and manifest to the station archive.</p>
  <p id="shift-note-status" role="status" class="section-note"></p><p id="shift-report-status" role="status" class="section-note"></p></details>
@@ -979,7 +993,7 @@
     <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
+    <dialog id="report-image-inspector" aria-labelledby="report-inspector-title"><div class="handover-header"><h3 id="report-inspector-title"></h3><button id="report-inspector-close" type="button">Close</button></div><p id="report-inspector-meta"></p><img id="report-inspector-image" alt=""></dialog><dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 
