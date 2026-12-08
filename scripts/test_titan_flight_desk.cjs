@@ -116,8 +116,8 @@ async function render(browser, theme, width, height) {
     if(width===390)await viewer.getByRole('button',{name:'Close'}).click();
     else await page.keyboard.press('Escape');
     await viewer.waitFor({state:'hidden'});
-    assert.equal(await viewer.locator('iframe').count(),0);
-    assert(await launch.evaluate(button=>document.activeElement===button));
+    await viewer.locator('iframe').waitFor({state:'detached'});
+    await page.waitForFunction(()=>document.activeElement===document.getElementById('brief-satellite-loop'));
     assert.deepEqual(await position(),before);
     const choose=async id=>{const primary=id==='tab-observations'?'tab-intel':id;if(width===390)await page.locator('#mobile-section-select').selectOption(primary);else await page.locator('.nav-links [data-tab="'+primary+'"]').click();if(id==='tab-observations')await page.locator('#brief-station-details').click();};
     await choose('tab-observations');

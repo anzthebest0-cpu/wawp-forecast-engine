@@ -47,10 +47,11 @@ function setupBriefSatellite(){
   frame.title=product.title;
   frame.referrerPolicy='strict-origin-when-cross-origin';
   frame.src=product.media;
-  media.append(frame);
+  media.replaceChildren(frame);
  };
  el('brief-satellite-close').onclick=()=>dialog.close();
  dialog.addEventListener('close',()=>{
+  if(dialog.open)return;
   media.replaceChildren();
   button.focus({preventScroll:true});
  });
