@@ -121,7 +121,8 @@ export function makeHandler(upstream=fetch,now=Date.now,cache=globalThis.caches?
    }
    if(!['/awos','/metar','/bmkg-aviation'].includes(path)||request.method!=='GET'||new URL(request.url).search)return send(404,{status:'unavailable'});
    if(path==='/bmkg-aviation'){
-     if(env.PUBLIC_BMKG_AVIATION_AUTHORIZED!=='true'||!env.BMKG_AVIATION_API_KEY)return send(503,{status:'disabled'});
+     const apiKey=env.BMKG_AVIATION_API_KEY?.trim();
+     if(env.PUBLIC_BMKG_AVIATION_AUTHORIZED!=='true'||!apiKey)return send(503,{status:'disabled'});
      if(!origin||origin!==allowed||!allowed.startsWith('https://'))return send(403,{status:'forbidden'});
      const key=new Request(request.url);
      try{
@@ -132,15 +133,24 @@ export function makeHandler(upstream=fetch,now=Date.now,cache=globalThis.caches?
          if(data?.schema==='titan-bmkg-aviation-v1'&&age>=0&&age<BMKG_CACHE_SECONDS*1000)return send(200,data);
        }
        airportRequest??=(async()=>{
-         const res=await upstream(BMKG_AIRPORT_URL,{method:'GET',redirect:'error',cache:'no-store',
-           headers:{Accept:'application/json','X-API-KEY':env.BMKG_AVIATION_API_KEY,'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'},
-           signal:AbortSignal.timeout(6000)});
-         if(!res.ok)throw Error('upstream');
-         const data=normalizeAirport(JSON.parse(await bounded(res)),now());
-         await cache?.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age='+BMKG_CACHE_SECONDS}})).catch(()=>{});
-         return data;
+         let reason='upstream_transport';
+         const signal=AbortSignal.timeout(6000);
+         try{
+           const res=await upstream(BMKG_AIRPORT_URL,{method:'GET',redirect:'error',cache:'no-store',
+             headers:{Accept:'application/json','X-API-KEY':apiKey,'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'},signal});
+           if(!res.ok)return {status:502,body:{status:'unavailable',reason:'upstream_http',upstream_status:res.status}};
+           reason='upstream_body';
+           const payload=JSON.parse(await bounded(res));
+           reason='upstream_validation';
+           const data=normalizeAirport(payload,now());
+           await cache?.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age='+BMKG_CACHE_SECONDS}})).catch(()=>{});
+           return {status:200,body:data};
+         }catch(_){
+           return {status:502,body:{status:'unavailable',reason:signal.aborted?'upstream_timeout':reason}};
+         }
        })().finally(()=>{airportRequest=null;});
-       return send(200,await airportRequest);
+       const {status,body}=await airportRequest;
+       return send(status,body);
      }catch(_){return send(502,{status:'unavailable'});}
    }
    if(path==='/metar'){
