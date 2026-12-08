@@ -86,7 +86,8 @@ const selectSection=(p,id)=>p.locator('#mobile-section-select').isVisible().then
    await selectSection(p,'tab-intel');
    assert(!(await p.locator("#tab-spatial").isVisible()));
    assert(!(await p.locator(".preview-controls").isVisible()),"Point controls hidden outside airport guidance");
-   await p.locator('#tab-intel [data-open-tab="tab-spatial"]').click();
+   assert.match(await p.locator('#brief-satellite-map').getAttribute('src'), /^https:\/\/embed\.windy\.com\/embed\.html\?/);
+   await selectSection(p,'tab-spatial');
    assert.equal(await frame.locator("#product").inputValue(),"wind850");
    assert.equal(new URL(p.url()).hash,"#tab-spatial");
    await p.reload({waitUntil:"domcontentloaded",timeout:30000});
