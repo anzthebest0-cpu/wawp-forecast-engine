@@ -83,10 +83,11 @@ async function render(browser, theme, width, height) {
   const screen = await page.evaluate(()=>{
     const box = id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
     return {rain:box('brief-rain'),wind:box('brief-wind'),sensor:box('brief-awos-time'),
-      model:box('brief-compare-model-rain-2'),satellite:box('brief-satellite-loop'),overflow:document.documentElement.scrollWidth>innerWidth+1};
+      model:box('brief-compare-model-rain-2'),satellite:box('brief-satellite-map'),overflow:document.documentElement.scrollWidth>innerWidth+1};
   });
   assert(!screen.overflow,JSON.stringify(screen));
-  if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height,JSON.stringify(screen));
+  if(width===390)assert(screen.model.bottom<=height&&screen.satellite.top<height,JSON.stringify(screen));
+  else assert(screen.satellite.bottom<=height,JSON.stringify(screen));
   if(width===1366){
     const utility=await page.locator('[data-tab="tab-health"]').boundingBox();
     const nav=await page.locator('.nav-links').boundingBox();
@@ -97,30 +98,16 @@ async function render(browser, theme, width, height) {
   console.log('TITAN_FLIGHT_DESK',key,JSON.stringify(screen),JSON.stringify(contrast));
   await page.screenshot({path:out+'/'+key+'.png',animations:'disabled'});
   {
-    const launch=page.locator('#brief-satellite-loop');
-    const viewer=page.locator('#brief-satellite-dialog');
-    const position=()=>page.evaluate(()=>({hash:location.hash,scroll:scrollY,content:document.querySelector('.content').scrollTop,height:document.querySelector('.content').scrollHeight}));
-    assert.equal(satelliteRequests,0,'Satellite must load on demand');
-    assert.equal(await viewer.locator('iframe').count(),0);
-    assert.equal(await launch.locator('..').getAttribute('id'),width===390?'brief-guidance-heading':'brief-nowcast-heading');
-    await launch.scrollIntoViewIfNeeded();
-    const before=await position();
-    await launch.click();
-    await viewer.frameLocator('iframe').getByRole('button',{name:'Playback fixture'}).waitFor();
-    assert.equal(satelliteRequests,1);
-    assert((await viewer.locator('#brief-satellite-provider').getAttribute('href')).startsWith('https://www.windy.com/?satellite'));
-    const box=await viewer.boundingBox();
-    if(width===390)assert.deepEqual(box,{x:0,y:0,width,height});
-    else assert(box.width<width&&box.height<height&&box.width>=900,JSON.stringify(box));
-    assert.deepEqual(await position(),before);
-    if(width===390)await viewer.getByRole('button',{name:'Close'}).click();
-    else await page.keyboard.press('Escape');
-    await viewer.waitFor({state:'hidden'});
-    await viewer.locator('iframe').waitFor({state:'detached'});
-    await page.waitForFunction(()=>document.activeElement===document.getElementById('brief-satellite-loop'));
-    assert.deepEqual(await position(),before);
+    const satellite=page.locator('#brief-satellite-map');
+    const map=page.frameLocator('#brief-satellite-map');
+    await map.getByRole('button',{name:'Playback fixture'}).waitFor();
+    assert.equal(satelliteRequests,1,'Briefing must load the satellite without a launch action');
+    assert.equal(await page.locator('.brief-satellite :is(a,button),#brief-satellite-dialog,.brief-shortcuts').count(),0);
+    const bounds=await satellite.boundingBox();
+    assert(bounds.height>=245&&bounds.height<=520&&bounds.width>300,JSON.stringify(bounds));
     const choose=async id=>{const primary=id==='tab-observations'?'tab-intel':id;if(width===390)await page.locator('#mobile-section-select').selectOption(primary);else await page.locator('.nav-links [data-tab="'+primary+'"]').click();if(id==='tab-observations')await page.locator('#brief-station-details').click();};
     await choose('tab-observations');
+    assert(!(await satellite.isVisible()));
     await page.waitForFunction(()=>document.querySelectorAll('#awos-history-tracks .awos-history-track').length===6);
     if(width===390){
       await page.locator('#awos-track-select').selectOption('1');
@@ -134,6 +121,8 @@ async function render(browser, theme, width, height) {
       await page.screenshot({path:out+'/'+key+'-'+id+'.png',animations:'disabled'});
     }
     await choose('tab-intel');
+    await map.getByRole('button',{name:'Playback fixture'}).waitFor();
+    assert.equal(satelliteRequests,1,'Returning to Briefing should reuse the map');
     assert.equal(await page.locator('#brief-compare-model-rain-1').textContent(),'1.2 mm');
     if(theme==='light'){
       await page.reload({waitUntil:'domcontentloaded'});
