@@ -116,13 +116,14 @@ async function fixture(browser,mode,viewport){
       assert.equal(await loc('a[href*="stamet-tolitoli.bmkg.go.id"]').count(),0);
       assert.match(await loc('#obs-metar-text').textContent(),/METAR WAWP/);
       assert.match(await loc('#obs-metar-status').textContent(),/BMKG Aviation API/);
-      assert.match(await loc('#bmkg-tanggetada-next').textContent(), /^Next · \d{1,2} [A-Za-z]+,? \d{2}:\d{2} WITA · Berawan · 30 °C$/);
-      await loc('#bmkg-tanggetada-detail > summary').click();
-      await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();
+      assert.equal(await loc('#forecast-references details').count(),0);
+      await loc('#bmkg-tanggetada-table tbody tr').first().waitFor({state:'visible'});
+      assert.match(await loc('#bmkg-tanggetada-table tbody td').first().textContent(),/^\d{1,2} [A-Za-z]+,? \d{2}:\d{2}$/);
       assert.deepEqual(await loc('#bmkg-tanggetada-table td').allTextContents().then(cells=>cells.slice(1)), ['Berawan','30 °C','4 kt NW']);
       const comparison=loc('#bmkg-tanggetada-comparison');
-      assert.equal(await comparison.getAttribute('open'),null);
-      await comparison.locator('summary').click();
+      assert.equal(await comparison.isVisible(),false);
+      await loc('#bmkg-tanggetada-compare').click();
+      assert(await comparison.isVisible());
       assert.deepEqual(await loc('#bmkg-tanggetada-titan td').allTextContents().then(cells=>cells.slice(1)), ['29 °C','6 kt','1 mm']);
       await page.setViewportSize({width:390,height:844});
       assert(await loc('#issued-taf-code').isVisible());
@@ -130,6 +131,9 @@ async function fixture(browser,mode,viewport){
       for(const id of ['#bmkg-tanggetada-table','#bmkg-tanggetada-titan']){
         assert(await loc(id).evaluate(table=>table.scrollWidth<=table.clientWidth),'Forecast table must fit at 390px');
       }
+      await comparison.getByRole('button',{name:'Close'}).click();
+      assert.equal(await comparison.isVisible(),false);
+      assert(await loc('#bmkg-tanggetada-table').isVisible());
       await page.setViewportSize(viewport);
       await loc('#global-handover').click();
       await loc('#shift-models').fill('Compare the expected wind and timing.');

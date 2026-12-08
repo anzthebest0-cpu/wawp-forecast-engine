@@ -261,17 +261,17 @@ function setupForecastReferences() {
         }
 
         const view = comparison(now);
-        const next = view.rows[0];
-        el('bmkg-tanggetada-next').textContent = next ?
-            `Next · ${slotTime.format(next.valid)} WITA · ${next.weather || '—'} · ${rounded(next.temperature, '°C')}` : '';
+        const hasSlots = view.rows.length > 0;
         if (!request) el('bmkg-tanggetada-status').textContent = view.analysis === null ?
-            'BMKG forecast unavailable' : `BMKG · updated ${label(view.analysis, 'WITA')}${next ? '' : ' · no current slots'}`;
+            'BMKG forecast unavailable' : `Updated ${label(view.analysis, 'WITA')}${hasSlots ? '' : ' · no current slots'}`;
         const table = el('bmkg-tanggetada-table');
         const titanTable = el('bmkg-tanggetada-titan');
         const matched = view.rows.filter(row => row.model);
-        table.hidden = !next;
-        el('bmkg-tanggetada-empty').hidden = Boolean(next);
-        el('bmkg-tanggetada-comparison').hidden = !matched.length;
+        table.hidden = !hasSlots;
+        titanTable.hidden = !matched.length;
+        el('bmkg-tanggetada-compare').hidden = !matched.length;
+        el('bmkg-tanggetada-match-note').textContent = matched.length ?
+            'WAWP guidance at matching times. Rain per output hour.' : 'No current WAWP guidance at these times.';
         renderTable(table, ['WITA', 'Cuaca', 'Suhu', 'Angin'], view.rows.map(row => [
             slotTime.format(row.valid), row.weather || '—', rounded(row.temperature, '°C'),
             row.wind == null ? '—' : `${rounded(knots(row.wind), 'kt')} ${row.direction}`.trim()
@@ -304,7 +304,7 @@ function setupForecastReferences() {
     }
 
     el('bmkg-tanggetada-refresh').addEventListener('click', refresh);
-    el('bmkg-tanggetada-detail').addEventListener('toggle', render);
+    el('bmkg-tanggetada-compare').addEventListener('click', () => el('bmkg-tanggetada-comparison').showModal());
     render();
     refresh();
     refreshAirport();
