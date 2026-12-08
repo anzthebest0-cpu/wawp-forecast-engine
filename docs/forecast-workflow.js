@@ -133,6 +133,7 @@ function setupForecastWorkflow(){
    observations: { metar:read('obs-metar-text'), metarTime:read('brief-report-time'), awosTime:read('brief-awos-time'),
     wind:read('brief-wind'), temperature:read('brief-tt'), status:read('brief-source-status'),
     visibility:read('brief-vis'), weather:read('brief-weather'), sky:read('brief-sky'), qnh:read('brief-qnh') },
+   guidance:typeof terminalCurrent==='function'&&terminalCurrent() ? TitanReportEvidence.summarize(terminalState.rows, matchingPointMembers(terminalState.manifest,true),period,previewValidEpoch,terminalState.manifest):null,
    notes, reviewed:TitanWorkflow.steps.filter(step => reviewed.has(step.id)).map(step => step.title)
   };
  });
@@ -145,7 +146,7 @@ function setupForecastWorkflow(){
   fields.forEach(key => { el('shift-'+key).value = ''; });
   report.clear();
   update();
-  el('shift-note-status').textContent = 'Shift notes and report charts cleared.';
+  el('shift-note-status').textContent = 'Shift notes and report settings cleared.';
  };
  const stats=(target,items)=>{const grid=text('div','','evidence-status-grid');for(const [name,value] of items){const card=text('div','','evidence-stat');card.append(text('span',name),text('strong',value==null?'Unavailable':String(value)));grid.append(card);}target.append(grid);};
  const run=(target,name,r)=>{const row=text('div','','evidence-run');row.append(text('span',name));if(r&&Number.isSafeInteger(r.id)&&r.id>0){const stamp=Date.parse(r.updated_at||'');const a=text('a',(r.conclusion||r.status)+(Number.isFinite(stamp)?' · '+TitanPreview.label(stamp,'WITA'):''));a.href='https://github.com/anzthebest0-cpu/wawp-forecast-engine/actions/runs/'+r.id;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}else row.append(text('span','Not observed'));target.append(row);};
