@@ -14,7 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-reference.js?v=1"></script>
+    <script src="forecast-reference.js?v=2"></script>
     <script src="shift-report.js?v=2"></script>
     <script src="forecast-workflow.js?v=p18-shift-report"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
@@ -26,7 +26,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p20-shift-report">
+    <link rel="stylesheet" href="style.css?v=p21-tanggetada">
 </head>
 <body>
 
@@ -139,11 +139,16 @@
   </details>
  </div>
  <div class="forecast-reference">
-  <div class="brief-heading"><h3>BMKG · Desa Tanggetada</h3><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.01.18.2002" target="_blank" rel="noopener noreferrer">Official forecast ↗</a></div>
-  <p class="section-note" id="bmkg-tanggetada-status" role="status">Checking Tanggetada forecast…</p>
-  <details id="bmkg-tanggetada-detail"><summary>Compare upcoming valid times</summary>
-   <div class="reference-table-wrap"><table id="bmkg-tanggetada-table" class="brief-table"></table></div>
-   <p class="section-note">BMKG village forecast · 3-hour slots. TITAN guidance shown at matching UTC times.</p>
+  <div class="brief-heading"><h3>Desa Tanggetada</h3><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.01.18.2002" target="_blank" rel="noopener noreferrer">BMKG ↗</a></div>
+  <p id="bmkg-tanggetada-next" class="tanggetada-next"></p>
+  <p class="section-note" id="bmkg-tanggetada-status" role="status">Checking BMKG forecast…</p>
+  <details id="bmkg-tanggetada-detail"><summary>3-hour outlook</summary>
+   <p class="section-note" id="bmkg-tanggetada-empty" hidden>No current forecast slots.</p>
+   <table id="bmkg-tanggetada-table" class="brief-table tanggetada-table" aria-label="BMKG village forecast" hidden></table>
+   <details id="bmkg-tanggetada-comparison" hidden><summary>Compare with TITAN</summary>
+    <p class="section-note">WAWP model guidance at matching valid times.</p>
+    <table id="bmkg-tanggetada-titan" class="brief-table tanggetada-table" aria-label="TITAN WAWP model guidance"></table>
+   </details>
    <button id="bmkg-tanggetada-refresh" type="button">Refresh BMKG</button>
   </details>
  </div>

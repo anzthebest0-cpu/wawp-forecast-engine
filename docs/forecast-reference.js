@@ -148,6 +148,21 @@ function setupForecastReferences() {
                 rows_sha256: point.manifest.rows_sha256, models: point.manifest.models } : null };
     }
 
+    function renderTable(table, headings, rows) {
+        table.replaceChildren();
+        const head = table.createTHead().insertRow();
+        for (const heading of headings) {
+            const cell = text('th', heading);
+            cell.scope = 'col';
+            head.append(cell);
+        }
+        const body = table.createTBody();
+        for (const row of rows) {
+            const tr = body.insertRow();
+            for (const cell of row) tr.append(text('td', cell));
+        }
+    }
+
     function render() {
         const now = Date.now();
         const state = taf(now);
@@ -164,21 +179,25 @@ function setupForecastReferences() {
         for (const record of others) history.append(text('li', `${record.kind} · ${label(record.issued, 'UTC')} · ${record.source}\n${record.raw}`));
 
         const view = comparison(now);
-        if (!request) el('bmkg-tanggetada-status').textContent = view.rows.length ?
-            `BMKG · updated ${label(view.analysis, 'WITA')} · ${view.rows[0].weather || '—'} at ${label(view.rows[0].valid, 'WITA')}` :
-            view.analysis === null ? 'BMKG forecast unavailable' : `BMKG · no current slots · updated ${label(view.analysis, 'WITA')}`;
+        const next = view.rows[0];
+        el('bmkg-tanggetada-next').textContent = next ?
+            `Next · ${label(next.valid, 'WITA', true)} WITA · ${next.weather || '—'} · ${value(next.temperature, '°C')}` : '';
+        if (!request) el('bmkg-tanggetada-status').textContent = view.analysis === null ?
+            'BMKG forecast unavailable' : `BMKG · updated ${label(view.analysis, 'WITA')}${next ? '' : ' · no current slots'}`;
         const table = el('bmkg-tanggetada-table');
-        table.replaceChildren();
-        if (!view.rows.length) return;
-        const head = table.createTHead().insertRow();
-        for (const heading of ['Valid WITA', 'BMKG · weather / temp / wind', 'TITAN · temp / wind / rain']) head.append(text('th', heading));
-        const body = table.createTBody();
-        for (const row of view.rows) {
-            const tr = body.insertRow();
-            const model = row.model;
-            for (const cell of [label(row.valid, 'WITA'), `${row.weather || '—'} · ${value(row.temperature, '°C')} · ${value(row.wind, 'km/h')} ${row.direction}`,
-                model ? `${value(model.temperature, '°C')} · ${value(model.wind, 'kt')} · ${value(model.rain, 'mm/output h')}` : '—']) tr.append(text('td', cell));
-        }
+        const titanTable = el('bmkg-tanggetada-titan');
+        const matched = view.rows.filter(row => row.model);
+        table.hidden = !next;
+        el('bmkg-tanggetada-empty').hidden = Boolean(next);
+        el('bmkg-tanggetada-comparison').hidden = !matched.length;
+        renderTable(table, ['WITA', 'Cuaca', 'Suhu', 'Angin'], view.rows.map(row => [
+            label(row.valid, 'WITA', true), row.weather || '—', value(row.temperature, '°C'),
+            row.wind == null ? '—' : `${value(row.wind, 'km/h')} ${row.direction}`.trim()
+        ]));
+        renderTable(titanTable, ['WITA', 'Suhu', 'Angin', 'Hujan'], matched.map(row => [
+            label(row.valid, 'WITA', true), value(row.model.temperature, '°C'), value(row.model.wind, 'kt'),
+            value(row.model.rain, 'mm/output h')
+        ]));
     }
 
     el('issued-taf-date').value = iso(Date.now()).slice(0, 10);
@@ -203,7 +222,7 @@ function setupForecastReferences() {
 
     function refresh() {
         if (request) return request;
-        el('bmkg-tanggetada-status').textContent = 'Checking Tanggetada forecast…';
+        el('bmkg-tanggetada-status').textContent = 'Checking BMKG forecast…';
         request = fetch(reference.BMKG_API, { credentials: 'omit', signal: AbortSignal.timeout(8000) })
             .then(response => { if (!response.ok) throw new Error('BMKG fetch failed'); return response.json(); })
             .then(payload => { bmkg = { ...reference.parseBmkg(payload), readAt: Date.now() }; })
