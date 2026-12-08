@@ -1,5 +1,6 @@
 import {historyEnabled,pruneHistory,recordHistory,latestHistory,readHistory} from './history.mjs';
 import {METAR_URL,normalizeMetar} from './metar.mjs';
+import {BMKG_AIRPORT_URL,BMKG_CACHE_SECONDS,normalizeAirport} from './bmkg-aviation.mjs';
 import {SaxesParser} from 'saxes';
 const SOURCE='http://wawp.awosnet.com/awiAwosNet.php';
 const MAX=131072;
@@ -102,7 +103,8 @@ export async function collectScheduled(env,upstream=fetch,now=Date.now){
  if(fetched.status!==200)throw Error('AWOS scheduled collection unavailable: '+fetched.body.reason);
  await recordHistory(env,fetched.body,now());
 }
-export function makeHandler(upstream=fetch,now=Date.now){
+export function makeHandler(upstream=fetch,now=Date.now,cache=globalThis.caches?.default){
+ let airportRequest;
  return async(request,env)=>{
    const origin=request.headers.get('Origin'), allowed=env.ALLOWED_ORIGIN||'';
    const headers={'Content-Type':'application/json','Cache-Control':'no-store, max-age=0','X-Content-Type-Options':'nosniff','Vary':'Origin'};
@@ -117,7 +119,30 @@ export function makeHandler(upstream=fetch,now=Date.now){
      if(!/^\?hours=(3|6|12|24)$/.test(search))return send(400,{status:'invalid_window'});
      try{return send(200,await readHistory(env,Number(search.slice(7)),now()));}catch(_){return send(502,{status:'unavailable',reason:'history_read'});}
    }
-   if(!['/awos','/metar'].includes(path)||request.method!=='GET'||new URL(request.url).search)return send(404,{status:'unavailable'});
+   if(!['/awos','/metar','/bmkg-aviation'].includes(path)||request.method!=='GET'||new URL(request.url).search)return send(404,{status:'unavailable'});
+   if(path==='/bmkg-aviation'){
+     if(env.PUBLIC_BMKG_AVIATION_AUTHORIZED!=='true'||!env.BMKG_AVIATION_API_KEY)return send(503,{status:'disabled'});
+     if(!origin||origin!==allowed||!allowed.startsWith('https://'))return send(403,{status:'forbidden'});
+     const key=new Request(request.url);
+     try{
+       const saved=await cache?.match(key).catch(()=>null);
+       if(saved){
+         const data=await saved.json().catch(()=>null);
+         const age=now()-Date.parse(data?.checked_at_utc);
+         if(data?.schema==='titan-bmkg-aviation-v1'&&age>=0&&age<BMKG_CACHE_SECONDS*1000)return send(200,data);
+       }
+       airportRequest??=(async()=>{
+         const res=await upstream(BMKG_AIRPORT_URL,{method:'GET',redirect:'error',cache:'no-store',
+           headers:{Accept:'application/json','X-API-KEY':env.BMKG_AVIATION_API_KEY,'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'},
+           signal:AbortSignal.timeout(6000)});
+         if(!res.ok)throw Error('upstream');
+         const data=normalizeAirport(JSON.parse(await bounded(res)),now());
+         await cache?.put(key,Response.json(data,{headers:{'Cache-Control':'public, max-age='+BMKG_CACHE_SECONDS}})).catch(()=>{});
+         return data;
+       })().finally(()=>{airportRequest=null;});
+       return send(200,await airportRequest);
+     }catch(_){return send(502,{status:'unavailable'});}
+   }
    if(path==='/metar'){
      // Independent authorization. No AWOS request, no credentials in browser.
      if(env.PUBLIC_METAR_AUTHORIZED!=='true')return send(503,{status:'disabled'});

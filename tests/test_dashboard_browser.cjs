@@ -20,6 +20,9 @@ async function fixture(browser,mode,viewport){
   const errors=[],requested=[];let documentRequests=0,releaseMembers;const memberGate=new Promise(resolve=>releaseMembers=resolve);
   let awosRequests=0,chartRequests=[];
   const proxy='https://awos-fixture.invalid/awos';
+  const aviationProxy='https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation';
+  const group=t=>iso(t).slice(8,13).replace('T','');
+  const automaticTaf='TAF WAWP '+group(hour-2*3600000)+'00Z '+group(hour-3600000)+'/'+group(hour+23*3600000)+' 09008KT 9999 SCT020=';
   page.on('pageerror',e=>{errors.push(e.stack||e.message);console.error('PAGE ERROR',mode,e.stack||e.message);});
   page.on('console',m=>{if(m.type()==='error'&&!/Failed to load resource|net::ERR_FAILED/.test(m.text())){console.log('BROWSER CONSOLE',mode,m.text());if(/attribute (?:width|height|transform|d):.*NaN/.test(m.text()))errors.push(m.text());}});
   await page.route('**/*',async route=>{
@@ -28,6 +31,13 @@ async function fixture(browser,mode,viewport){
     if(u.hostname==='api.bmkg.go.id'&&u.searchParams.get('adm4')==='74.01.18.2002'){
       const slot=hour+3600000;
       return route.fulfill({json:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:29.7,ws:7.4,wd:'NW'}]]}]},headers:{'Access-Control-Allow-Origin':root}});
+    }
+    if(u.href===aviationProxy){
+      const headers={'Access-Control-Allow-Origin':root};
+      if(mode!=='fresh')return route.fulfill({status:503,json:{status:'disabled'},headers});
+      const observed=now-now%60000;
+      return route.fulfill({json:{schema:'titan-bmkg-aviation-v1',station:'WAWP',checked_at_utc:iso(now),taf:automaticTaf,
+        observation:{raw:'METAR WAWP '+group(observed)+iso(observed).slice(14,16)+'Z 09008KT 9999 SCT020 29/25 Q1010=',observed_at_utc:iso(observed)}},headers});
     }
     if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:7},headers:{'Access-Control-Allow-Origin':root}});}
     if(/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/.test(u.pathname)){
@@ -99,6 +109,9 @@ async function fixture(browser,mode,viewport){
       await page.setViewportSize(viewport);
       await loc('#handover-close').click();
       await open('tab-intel');
+      await page.waitForFunction(()=>document.getElementById('issued-taf-api-status').textContent.includes('TAF received'));
+      assert.equal(await loc('#issued-taf-code').textContent(),automaticTaf);
+      assert.match(await loc('#issued-taf-api-metar').textContent(),/METAR WAWP/);
       assert.match(await loc('#bmkg-tanggetada-next').textContent(), /^Next · \d{1,2} [A-Za-z]+,? \d{2}:\d{2} WITA · Berawan · 30 °C$/);
       await loc('#bmkg-tanggetada-detail > summary').click();
       await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();
@@ -113,7 +126,6 @@ async function fixture(browser,mode,viewport){
       }
       await page.setViewportSize(viewport);
       const issue=iso(hour-3600000);
-      const group=t=>iso(t).slice(8,13).replace('T','');
       const taf='TAF WAWP '+group(hour-3600000)+'00Z '+group(hour)+'/'+group(hour+24*3600000)+' 12007KT 9999 SCT020=';
       const form=loc('#issued-taf-import');
       await loc('#issued-taf-reference-panel details').last().locator('summary').click();
@@ -134,6 +146,7 @@ async function fixture(browser,mode,viewport){
       assert.match(html, /<svg viewBox=/);
       assert(!html.includes('data:image/')&&html.includes('review_period')&&html.includes('guidance_summary'));
       assert(html.includes(taf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
+      assert(html.includes(automaticTaf)&&html.includes('BMKG API METAR / SPECI'));
       assert(html.includes('4 kt NW')&&html.includes('Inisialisasi penyedia'));
       assert(html.indexOf('Diagnosis atmosfer')<html.indexOf('TAF terakhir diterima'));
       assert(html.includes('Moisture advection overlaps')&&html.includes('Compare the developing cells'));

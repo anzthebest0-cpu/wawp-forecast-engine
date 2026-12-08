@@ -32,6 +32,32 @@ test('METAR independent of AWOS flags, no upstream without authorization',async(
  assert.equal((await h(new Request('https://proxy.example/metar',{headers:{Origin:'https://elsewhere.example'}}),metarEnv)).status,403);
 });
 
+test('BMKG airport relay is authorized separately, bound to WAWP and cached for five minutes', async () => {
+ const req=new Request('https://proxy.example/bmkg-aviation',{headers:{Origin:origin}});
+ const airportEnv={ALLOWED_ORIGIN:origin,PUBLIC_BMKG_AVIATION_AUTHORIZED:'true',BMKG_AVIATION_API_KEY:'test-key'};
+ const taf='TAF WAWP 012300Z 0200/0300 12007KT 9999 SCT020|TEMPO 0204/0206 SHRA=';
+ const observation='METAR WAWP 020350Z 12007KT 9999 SCT020 30/24 Q1012=';
+ let time=now,calls=0,cached,station='WAWP';
+ const cache={async match(){return cached?.clone();},async put(_request,response){cached=response;}};
+ const handler=makeHandler(async(url,options)=>{
+   calls++;assert.equal(url,'https://api.bmkg.go.id/cuaca-bandara?icao=WAWP');
+   assert.equal(options.headers['X-API-KEY'],'test-key');assert.equal(options.redirect,'error');
+   return Response.json({icao_id:station,last_forecast:taf,last_observation:observation,
+     data:[{datetime:'2026-01-02 11:50:00',time_zone:'WITA'}],private_metadata:'omit'});
+ },()=>time,cache);
+ assert.equal((await handler(req,env)).status,503);
+ assert.equal((await handler(new Request(req.url),airportEnv)).status,403);
+ assert.equal(calls,0);
+ const first=await handler(req,airportEnv);
+ assert.equal(first.headers.get('Cache-Control'),'no-store, max-age=0');
+ const body=await first.json();
+ assert.equal(body.taf,taf);assert.equal(body.observation.observed_at_utc,'2026-01-02T03:50:00.000Z');
+ assert.equal(body.observation.raw,observation);assert.equal(body.private_metadata,undefined);
+ time+=299000;assert.deepEqual(await (await handler(req,airportEnv)).json(),body);assert.equal(calls,1);
+ time+=1000;await handler(req,airportEnv);assert.equal(calls,2);
+ time+=300000;station='WAAA';assert.equal((await handler(req,airportEnv)).status,502);
+});
+
 test('AWOS failure reasons are bounded and do not expose payloads',async()=>{
  const req=new Request('https://proxy.example/awos',{headers:{Origin:origin}});
  const cases=[
