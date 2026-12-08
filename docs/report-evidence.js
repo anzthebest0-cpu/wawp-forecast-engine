@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const H=3600000;
+const extents={regional:[110,132,-10,5],sulawesi:[119,128,-8,0],kolaka:[120.5,123.5,-6,-3]};
 const epoch=v=>typeof v==='number'?v:Date.parse(v);
 const wita=v=>Number.isFinite(epoch(v))?new Date(epoch(v)+8*H).toISOString().slice(0,16).replace('T',' ')+' WITA':'Unknown';
 const local=v=>new Date(v+8*H).toISOString().slice(0,16);
@@ -26,18 +27,19 @@ function comparison(a,b,sequence=false){
  if(a.product==='rain'&&(!window(a)||!window(b)))warnings.push('Accumulation window not verified');
  if(a.kind!==b.kind)warnings.push('Evidence type differs');
  if(a.init_utc!==b.init_utc)warnings.push('Initialization differs');
+ if(/cape|cin/i.test(a.product)&&a.model!==b.model)warnings.push('Model-specific instability definitions may differ');
  return warnings;
 }
 function metadata(c){
  const t=range(c),valid=t?(t[0]===t[1]?wita(t[0]):wita(t[0])+' – '+wita(t[1])):'Unknown — verify printed chart';
- return [c.kind||'Unclassified',c.provider||c.source||'Unknown source',c.model?'Model '+c.model:null,'Init '+wita(c.init_utc),'Valid '+valid,'Units '+(c.unit||'unknown'),'Domain '+(c.domain||'unknown'),c.window_utc?.length===2?'Window '+c.window_utc.map(wita).join(' – '):null,'Scale '+(c.scale||'unverified')].filter(Boolean).join(' · ');
+ return [c.kind||'Unclassified',c.provider||c.source||'Unknown source',c.model?'Model '+c.model:null,'Init '+wita(c.init_utc),'Valid '+valid,'Units '+(c.unit||'unknown'),'Domain '+(c.domain||'unknown'),c.window_utc?.length===2?'Window '+c.window_utc.map(wita).join(' – '):null,'Scale '+(c.scale||'unverified'),c.qc?.length?'Experimental QC mask present':null].filter(Boolean).join(' · ');
 }
 function spatialEntries(catalog,base){
  if(!catalog?.comparisons)return [];
  return catalog.comparisons.flatMap(g=>g.panels.flatMap(p=>{
   const product=catalog.products?.[g.product]||{},url=new URL(p.path,base);
   if(url.origin!==new URL(base).origin||!/\.(png|webp|jpe?g)$/i.test(url.pathname))return [];
-  return [{id:url.href,title:(catalog.labels?.[p.model]||p.model)+' · '+(product.title||g.product),source:url.href,provider:'TITAN spatial research',model:p.model,product:g.product,domain:g.domain,unit:product.unit||null,valid_utc:g.valid_utc,window_utc:g.window_utc,init_utc:p.init_utc,kind:g.product==='refc'?'Simulated model product':'Model guidance (research)',section:'diagnosis',scale:p.scale??product.scale??null,extent:p.extent??null,legend:p.legend??null,dimensions:p.dimensions,qc:p.qc,context:'Research snapshot; not live operational guidance.'}];
+  return [{id:url.href,title:(catalog.labels?.[p.model]||p.model)+' · '+(product.title||g.product),source:url.href,provider:'TITAN spatial research',model:p.model,product:g.product,domain:g.domain,unit:product.unit||null,valid_utc:g.valid_utc,window_utc:g.window_utc,init_utc:p.init_utc,kind:g.product==='refc'?'Simulated model product':'Model guidance (research)',section:'diagnosis',scale:p.scale??product.scale??(p.renderer?'Fixed product scale · '+g.product+' · renderer '+JSON.stringify(p.renderer):null),extent:p.extent??(p.renderer?extents[g.domain]??null:null),legend:p.legend??(p.renderer?'Native product legend · '+g.product+' · renderer '+JSON.stringify(p.renderer):null),renderer:p.renderer??null,panel_sha256:p.sha256??null,dimensions:p.dimensions,qc:p.qc,context:'Research snapshot; not live operational guidance.'}];
  }));
 }
 const definitions=[
