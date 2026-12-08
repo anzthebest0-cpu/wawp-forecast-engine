@@ -27,7 +27,7 @@ async function fixture(browser,mode,viewport){
     if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
     if(u.hostname==='api.bmkg.go.id'&&u.searchParams.get('adm4')==='74.01.18.2002'){
       const slot=hour+3600000;
-      return route.fulfill({json:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:30,ws:7,wd:'NW'}]]}]},headers:{'Access-Control-Allow-Origin':root}});
+      return route.fulfill({json:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:29.7,ws:7.4,wd:'NW'}]]}]},headers:{'Access-Control-Allow-Origin':root}});
     }
     if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:7},headers:{'Access-Control-Allow-Origin':root}});}
     if(/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/.test(u.pathname)){
@@ -91,7 +91,7 @@ async function fixture(browser,mode,viewport){
       assert.match(await loc('#bmkg-tanggetada-next').textContent(), /^Next · \d{1,2} [A-Za-z]+,? \d{2}:\d{2} WITA · Berawan · 30 °C$/);
       await loc('#bmkg-tanggetada-detail > summary').click();
       await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();
-      assert.deepEqual(await loc('#bmkg-tanggetada-table td').allTextContents().then(cells=>cells.slice(1)), ['Berawan','30 °C','7 km/h NW']);
+      assert.deepEqual(await loc('#bmkg-tanggetada-table td').allTextContents().then(cells=>cells.slice(1)), ['Berawan','30 °C','4 kt NW']);
       const comparison=loc('#bmkg-tanggetada-comparison');
       assert.equal(await comparison.getAttribute('open'),null);
       await comparison.locator('summary').click();
@@ -113,6 +113,8 @@ async function fixture(browser,mode,viewport){
       assert.equal(await loc('#issued-taf-code').textContent(),taf);
       await loc('#global-handover').click();
       await loc('#shift-models').fill('Compare the expected wind and timing.');
+      await loc('#shift-drivers').fill('Moisture advection overlaps low-level convergence near the coast.');
+      await loc('#shift-synthesis').fill('Compare the developing cells with the local wind trend.');
       const downloading=page.waitForEvent('download');
       await loc('#shift-export').click();
       const report=await downloading;
@@ -120,6 +122,9 @@ async function fixture(browser,mode,viewport){
       assert.match(html, /<img src="data:image\/png;base64,/);
       assert(html.includes(mapFixture)&&html.includes('Fixture map · Kolaka')&&html.includes('06–09 UTC'));
       assert(html.includes(taf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
+      assert(html.includes('4 kt NW')&&html.includes('Inisialisasi penyedia'));
+      assert(html.indexOf('Diagnosis atmosfer')<html.indexOf('TAF terakhir diterima'));
+      assert(html.includes('Moisture advection overlaps')&&html.includes('Compare the developing cells'));
       const reportPage=await browser.newPage({viewport});
       await reportPage.setContent(html);
       assert.deepEqual(await reportPage.locator('figure img').evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();return img.naturalWidth>0;}))),[true,true]);

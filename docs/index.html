@@ -14,9 +14,9 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-reference.js?v=3"></script>
-    <script src="shift-report.js?v=2"></script>
-    <script src="forecast-workflow.js?v=p18-shift-report"></script>
+    <script src="forecast-reference.js?v=4"></script>
+    <script src="shift-report.js?v=3"></script>
+    <script src="forecast-workflow.js?v=p19-diagnostic-report"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
@@ -130,6 +130,7 @@
   <details id="issued-taf-original" hidden><summary>Original TAF code</summary><pre id="issued-taf-code"></pre></details>
   <details id="issued-taf-previous" hidden><summary>Other imported messages</summary><ul id="issued-taf-history"></ul></details>
   <details><summary>Import issued message</summary>
+   <p class="section-note">Copy the WAWP message from BMKG Aviation or the station archive. The import stays in this tab for up to 12 hours.</p>
    <form id="issued-taf-import" class="shift-note-grid">
     <label>Original WAWP TAF<textarea id="issued-taf-input" rows="2" maxlength="4000" required></textarea></label>
     <label>Issue date (UTC)<input id="issued-taf-date" type="date" required></label>
@@ -165,14 +166,15 @@
  <details class="shift-notes"><summary>Shift analysis &amp; report</summary>
  <div class="shift-note-grid">
   <label>Review period (UTC/WITA)<input id="shift-period" maxlength="100"></label>
-  <label>Issued TAF &amp; warnings<textarea id="shift-active-taf" rows="2" maxlength="3000"></textarea></label>
+  <label>Atmospheric diagnostics<textarea id="shift-drivers" rows="3" maxlength="3000" placeholder="Regional pattern, moisture and instability, local trigger"></textarea></label>
   <label>Observation evidence<textarea id="shift-evidence" rows="2" maxlength="3000"></textarea></label>
-  <label>Forecast consistency<textarea id="shift-models" rows="2" maxlength="3000" placeholder="Timing, wind, weather, visibility or cloud differences"></textarea></label>
+  <label>Forecast consistency<textarea id="shift-models" rows="2" maxlength="3000" placeholder="Compare guidance with the issued TAF and observations"></textarea></label>
+  <label>Forecaster synthesis<textarea id="shift-synthesis" rows="3" maxlength="3000" placeholder="Connect the evidence. Describe expected weather, timing and confidence at WAWP."></textarea></label>
   <label>Monitoring &amp; handover<textarea id="shift-monitor" rows="2" maxlength="3000" placeholder="What to watch and when to review"></textarea></label>
  </div>
  <details class="shift-extra"><summary>Additional analysis</summary><div class="shift-note-grid">
+  <label>Issued TAF &amp; warnings<textarea id="shift-active-taf" rows="2" maxlength="3000"></textarea></label>
   <label>Nowcast<textarea id="shift-nowcast" rows="2" maxlength="3000"></textarea></label>
-  <label>Atmospheric drivers<textarea id="shift-drivers" rows="2" maxlength="3000"></textarea></label>
   <label>Uncertainty<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
   <label>QC / review reference<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
