@@ -35,6 +35,26 @@ function renderBriefComparison(){
  const {sample,rows,manifest}=obsContext;
  TitanBriefComparison.render(mount,TitanBriefComparison.summarize(sample,rows,manifest,Date.now(),TitanPreview,TitanObservation),TitanPreview);
 }
+function setupBriefSatellite(){
+ const el=id=>document.getElementById(id);
+ const button=el('brief-satellite-loop'),dialog=el('brief-satellite-dialog'),media=el('brief-satellite-media');
+ const product=TitanRemoteObs.products.find(item=>item.id==='windy');
+ el('brief-satellite-provider').href=product.url;
+ button.onclick=()=>{
+  if(dialog.open)return;
+  dialog.showModal();
+  const frame=document.createElement('iframe');
+  frame.title=product.title;
+  frame.referrerPolicy='strict-origin-when-cross-origin';
+  frame.src=product.media;
+  media.append(frame);
+ };
+ el('brief-satellite-close').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>{
+  media.replaceChildren();
+  button.focus({preventScroll:true});
+ });
+}
 function setupWorkstationShell(){
  const el=id=>document.getElementById(id),dialog=el('handover-dialog'),notes=document.querySelector('.shift-notes'),placeholder=document.createComment('handover original location');
  notes.before(placeholder);
@@ -44,8 +64,10 @@ function setupWorkstationShell(){
  const mobile=matchMedia('(max-width:900px)');
  function compactLayout(){
   document.querySelectorAll('.collection-details').forEach(d=>{d.open=!mobile.matches;});
+  el(mobile.matches?'brief-guidance-heading':'brief-nowcast-heading').append(el('brief-satellite-loop'));
  }
  compactLayout();mobile.addEventListener('change',compactLayout);
+ setupBriefSatellite();
  document.querySelector('.brief-nowcast').before(document.querySelector('.brief-guidance'));
  dialog.addEventListener('close',()=>placeholder.after(notes));
  const read=id=>el(id)?.textContent?.trim()||'—';
@@ -65,13 +87,6 @@ function setupWorkstationShell(){
  }
  const watch=new MutationObserver(sync);for(const id of ['obs-metar-text','obs-metar-status','obs-status','obs-wind_speed_kt','obs-wind_direction_deg','obs-qnh_hpa','obs-time','obs-metar-time','obs-report-visibility','obs-report-weather','obs-report-sky','obs-report-qnh','obs-rain_current_hour_mm','obs-altimeter_setting_hpa','obs-temperature_c','obs-dewpoint_c','obs-model-context'])if(el(id))watch.observe(el(id),{childList:true,characterData:true,subtree:true});
  function clock(){const now=Date.now();el('aero-clock').textContent=TitanPreview.label(now,'UTC',true)+'Z · '+TitanPreview.label(now,'WITA',true)+' WITA';renderBriefComparison();}
- function openBriefProduct(id){
-  switchTab('tab-nowcast');
-  document.querySelector('[data-product="'+id+'"]')?.click();
-  document.querySelector('.remote-stage')?.focus({preventScroll:true});
- }
- document.querySelectorAll('[data-brief-product]').forEach(b=>b.addEventListener('click',()=>openBriefProduct(b.dataset.briefProduct)));
- el('brief-review-ir')?.addEventListener('click',()=>openBriefProduct('ir'));
  sync();clock();setInterval(clock,30000);
  updateWorkspaceNavigation(document.querySelector('.tab-pane.active')?.id||'tab-intel');
 }

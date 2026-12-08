@@ -30,12 +30,12 @@ const awos = (at,dir,speed,temp=28,rain=0)=>({
 });
 const report = {...awos(now-2*60000,120,7),metar_text:'METAR WAWP 031025Z 12007KT CAVOK 28/24 Q1010=',metar_date_utc:'2026-12-03'};
 const historyRows = Array.from({length:35},(_,i)=>awos(now-(34-i)*10*60000-2*60000,100+i%8*5,3+i%5,27+Math.sin(i/6)*1.3, i>20&&i<26?0.5:0));
-const syntheticImage = '<svg xmlns="http://www.w3.org/2000/svg" width="900" height="560"><rect width="900" height="560" fill="#cbd5e1"/><text x="450" y="280" text-anchor="middle" font-size="28">Layout fixture — satellite image placeholder</text></svg>';
 const out = 'titan-flight-desk-review';
 fs.mkdirSync(out,{recursive:true});
 
 async function render(browser, theme, width, height) {
   const page = await browser.newPage({viewport:{width,height},colorScheme:'dark'});
+  let satelliteRequests=0;
   await page.clock.setFixedTime(now);
   await page.route('**/*', async route=>{
     const url = new URL(route.request().url());
@@ -52,7 +52,11 @@ async function render(browser, theme, width, height) {
       window_hours:Number(url.searchParams.get('hours')),generated_at_utc:stamp(now),
       wind_reference:'unverified_source_bearing',rows:historyRows,reports:[]
     }});
-    if(url.pathname==='/IMAGE/HIMA/H08_EH_Indonesia.png')return route.fulfill({contentType:'image/svg+xml',body:syntheticImage});
+    if(url.hostname==='embed.windy.com'){
+      satelliteRequests++;
+      assert.equal(url.searchParams.get('overlay'),'satellite');
+      return route.fulfill({contentType:'text/html',body:'<button>Playback fixture</button>'});
+    }
     return route.abort();
   });
   await page.goto(base+'/?hours=24&tz=WITA',{waitUntil:'domcontentloaded'});
@@ -79,7 +83,7 @@ async function render(browser, theme, width, height) {
   const screen = await page.evaluate(()=>{
     const box = id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
     return {rain:box('brief-rain'),wind:box('brief-wind'),sensor:box('brief-awos-time'),
-      model:box('brief-compare-model-rain-2'),satellite:box('brief-review-ir'),overflow:document.documentElement.scrollWidth>innerWidth+1};
+      model:box('brief-compare-model-rain-2'),satellite:box('brief-satellite-loop'),overflow:document.documentElement.scrollWidth>innerWidth+1};
   });
   assert(!screen.overflow,JSON.stringify(screen));
   if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height,JSON.stringify(screen));
@@ -93,13 +97,28 @@ async function render(browser, theme, width, height) {
   console.log('TITAN_FLIGHT_DESK',key,JSON.stringify(screen),JSON.stringify(contrast));
   await page.screenshot({path:out+'/'+key+'.png',animations:'disabled'});
   {
-    await page.locator('#brief-review-ir').click();
-    await page.locator('#remote-media img').waitFor({state:'visible'});
-    assert.match(await page.locator('#remote-status').textContent(),/printed time UNVERIFIED/);
-    if(width===390) {
-      const status=await page.locator('#remote-status').boundingBox();
-      assert(status.y>=0&&status.y+status.height<=height,JSON.stringify(status));
-    }
+    const launch=page.locator('#brief-satellite-loop');
+    const viewer=page.locator('#brief-satellite-dialog');
+    const position=()=>page.evaluate(()=>({hash:location.hash,scroll:scrollY,content:document.querySelector('.content').scrollTop,height:document.querySelector('.content').scrollHeight}));
+    assert.equal(satelliteRequests,0,'Satellite must load on demand');
+    assert.equal(await viewer.locator('iframe').count(),0);
+    assert.equal(await launch.locator('..').getAttribute('id'),width===390?'brief-guidance-heading':'brief-nowcast-heading');
+    await launch.scrollIntoViewIfNeeded();
+    const before=await position();
+    await launch.click();
+    await viewer.frameLocator('iframe').getByRole('button',{name:'Playback fixture'}).waitFor();
+    assert.equal(satelliteRequests,1);
+    assert((await viewer.locator('#brief-satellite-provider').getAttribute('href')).startsWith('https://www.windy.com/?satellite'));
+    const box=await viewer.boundingBox();
+    if(width===390)assert.deepEqual(box,{x:0,y:0,width,height});
+    else assert(box.width<width&&box.height<height&&box.width>=900,JSON.stringify(box));
+    assert.deepEqual(await position(),before);
+    if(width===390)await viewer.getByRole('button',{name:'Close'}).click();
+    else await page.keyboard.press('Escape');
+    await viewer.waitFor({state:'hidden'});
+    assert.equal(await viewer.locator('iframe').count(),0);
+    assert(await launch.evaluate(button=>document.activeElement===button));
+    assert.deepEqual(await position(),before);
     const choose=async id=>{const primary=id==='tab-observations'?'tab-intel':id;if(width===390)await page.locator('#mobile-section-select').selectOption(primary);else await page.locator('.nav-links [data-tab="'+primary+'"]').click();if(id==='tab-observations')await page.locator('#brief-station-details').click();};
     await choose('tab-observations');
     await page.waitForFunction(()=>document.querySelectorAll('#awos-history-tracks .awos-history-track').length===6);
