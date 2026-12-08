@@ -136,7 +136,7 @@ export function makeHandler(upstream=fetch,now=Date.now,cache=globalThis.caches?
          let reason='upstream_transport';
          const signal=AbortSignal.timeout(6000);
          try{
-           const res=await upstream(BMKG_AIRPORT_URL,{method:'GET',redirect:'error',cache:'no-store',
+           const res=await upstream(BMKG_AIRPORT_URL,{method:'GET',redirect:'manual',cache:'no-store',
              headers:{Accept:'application/json','X-API-KEY':apiKey,'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'},signal});
            if(!res.ok)return {status:502,body:{status:'unavailable',reason:'upstream_http',upstream_status:res.status}};
            reason='upstream_body';
