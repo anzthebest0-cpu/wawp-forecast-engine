@@ -44,7 +44,7 @@ function renderReport(report) {
         return value ? `<p class="analysis"><b>${escape(label)}</b><br>${escape(value)}</p>` : '';
     };
     const tafBlock = (message, label) => message ? `<p><b>${escape(label)}</b> · ${escape(message.kind)} · ${escape(message.source)}</p>
-<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}</small><pre>${escape(message.raw)}</pre>` : '';
+<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}${message.received_utc ? ' · Imported '+escape(evidence.wita(message.received_utc)) : ' · Receipt time unknown'}</small><pre>${escape(message.raw)}</pre>` : '';
     const tableRows = sources.bmkg.rows.map(row => `<tr><td>${escape(pretty(row.valid, 8, 'WITA'))}</td><td>${escape(row.weather || '—')} · ${escape(rounded(row.temperature, '°C'))} · ${escape(rounded(knots(row.wind), 'kt'))} ${escape(row.direction)}</td><td>${row.model ? `${escape(rounded(row.model.temperature, '°C'))} · ${escape(rounded(row.model.wind, 'kt'))} · ${escape(rain(row.model.rain))}` : '—'}</td></tr>`).join('');
     const models = Object.entries(point?.models ?? {}).map(([name, model]) =>
         `<tr><td>${escape(name)}</td><td>${escape(utc(model?.scraped_at_utc))}</td><td>${escape(point.provider_initialization_available ? utc(model?.provider_run_init_utc) : '—')}</td></tr>`).join('');
@@ -84,6 +84,7 @@ ${point.provider_initialization_available ? '' : '<p><small>Waktu inisialisasi p
 ${pointFigures}</section>
 <section><h2>4. TAF terakhir dan pembanding</h2><p>${escape(sources.taf.status)}</p>
 ${tafBlock(latest, 'TAF terakhir diterima')}${sources.taf.applicable?.length ? sources.taf.applicable.map(m=>tafBlock(m,'TAF applicable within review period')).join('') : active && latest?.raw !== active.raw ? tafBlock(active, 'TAF yang berlaku saat analisis') : ''}
+${sources.taf.segments?.length ? '<p><b>Coverage within review period</b></p><ul>'+sources.taf.segments.map(s=>'<li>'+escape(evidence.wita(s.start_utc))+' – '+escape(evidence.wita(s.end_utc))+' · '+escape(s.status)+'</li>').join('')+'</ul>':''}
 ${note('Issued TAF and warnings','Catatan TAF dan peringatan')}
 <p><a href="${escape(sources.bmkgPage)}">BMKG Desa Tanggetada</a> · Diperbarui ${escape(pretty(sources.bmkg.analysis, 8, 'WITA'))}</p>
 ${tableRows ? `<table><caption>Tabel ${models ? 2 : 1}. Perbandingan pada jam valid yang sama</caption><thead><tr><th>Valid WITA</th><th>BMKG Desa Tanggetada</th><th>Panduan titik WAWP</th></tr></thead><tbody>${tableRows}</tbody></table><small>Angin dalam knot. Hujan TITAN per jam keluaran.</small>` : '<p>Slot perbandingan Tanggetada belum tersedia.</p>'}
