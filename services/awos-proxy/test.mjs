@@ -56,6 +56,10 @@ test('BMKG airport relay is authorized separately, bound to WAWP and cached for 
  time+=299000;assert.deepEqual(await (await handler(req,airportEnv)).json(),body);assert.equal(calls,1);
  time+=1000;await handler(req,airportEnv);assert.equal(calls,2);
  time+=300000;station='WAAA';assert.equal((await handler(req,airportEnv)).status,502);
+ const rejected=makeHandler(async()=>new Response('private upstream text',{status:403}),()=>now);
+ const error=await rejected(req,airportEnv);
+ assert.equal(error.status,502);
+ assert.deepEqual(await error.json(),{status:'unavailable',reason:'upstream_http',upstream_status:403});
 });
 
 test('AWOS failure reasons are bounded and do not expose payloads',async()=>{
