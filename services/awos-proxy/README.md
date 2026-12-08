@@ -10,6 +10,6 @@ Tests use synthetic XML; no raw observation payload committed. Cloudflare free t
 
 ## BMKG aviation references
 
-The read-only `/bmkg-aviation` route queries BMKG's `/cuaca-bandara?icao=WAWP` endpoint. It relays the raw TAF, a METAR/SPECI when its time matches a recent dated BMKG observation, and the upstream check time. The Worker caches the validated snapshot for five minutes in Cloudflare cache. TITAN checks while the tab is visible and retains manual TAF imports for older review periods.
+The read-only `/bmkg-aviation` route queries BMKG's `/cuaca-bandara?icao=WAWP` endpoint. It relays the raw TAF, a METAR/SPECI when its TAC time group resolves to a report within the preceding hour, and the upstream check time. The Worker caches the validated snapshot for five minutes in Cloudflare cache. TITAN checks while the tab is visible and retains manual TAF imports for older review periods.
 
 On the production `wawp-forecast-engine` Worker, add `BMKG_AVIATION_API_KEY` as a Secret. Set `PUBLIC_BMKG_AVIATION_AUTHORIZED=true` in Variables and Secrets once public dashboard display is authorized. A credential or activation variable missing from the deployment yields HTTP 503. Verify the activated route from the TITAN origin and check the displayed issue, validity and check times against station OPMET.

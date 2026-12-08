@@ -43,7 +43,7 @@ test('BMKG airport relay is authorized separately, bound to WAWP and cached for 
    calls++;assert.equal(url,'https://api.bmkg.go.id/cuaca-bandara?icao=WAWP');
    assert.equal(options.headers['X-API-KEY'],'test-key');assert.equal(options.redirect,'manual');
    return Response.json({icao_id:station,last_forecast:taf,last_observation:observation,
-     data:[{datetime:'2026-01-02 11:50:00',time_zone:'WITA'}],private_metadata:'omit'});
+     data:[{datetime:'2026-01-02 12:00:00',time_zone:'WITA'}],private_metadata:'omit'});
  },()=>time,cache);
  assert.equal((await handler(req,env)).status,503);
  assert.equal((await handler(new Request(req.url),airportEnv)).status,403);
@@ -60,6 +60,20 @@ test('BMKG airport relay is authorized separately, bound to WAWP and cached for 
  const error=await rejected(req,airportEnv);
  assert.equal(error.status,502);
  assert.deepEqual(await error.json(),{status:'unavailable',reason:'upstream_http',upstream_status:403});
+});
+
+test('BMKG observation time rolls over UTC midnight and excludes stale or future reports', async () => {
+ const req=new Request('https://proxy.example/bmkg-aviation',{headers:{Origin:origin}});
+ const e={ALLOWED_ORIGIN:origin,PUBLIC_BMKG_AVIATION_AUTHORIZED:'true',BMKG_AVIATION_API_KEY:'test-key'};
+ const at=Date.parse('2026-02-01T00:10:00Z');
+ const run=async raw=>{
+   const handler=makeHandler(async()=>Response.json({icao_id:'WAWP',last_observation:raw}),()=>at);
+   return (await (await handler(req,e)).json()).observation;
+ };
+ assert.equal((await run('SPECI WAWP 312350Z 09008KT 4000 SHRA=')).observed_at_utc,'2026-01-31T23:50:00.000Z');
+ assert.equal(await run('METAR WAWP 312300Z 09008KT 9999 SCT020='),null);
+ assert.equal(await run('METAR WAWP 010020Z 09008KT 9999 SCT020='),null);
+ assert.equal(await run('METAR WAAA 010000Z 09008KT 9999 SCT020='),null);
 });
 
 test('AWOS failure reasons are bounded and do not expose payloads',async()=>{
