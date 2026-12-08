@@ -139,10 +139,11 @@ function setupShiftReport(snapshot) {
             const img = document.createElement('img'); img.src=chart.image; img.alt=chart.title; img.className='report-thumb'; img.loading='lazy';
             const heading=text('strong', `Gambar ${index+1}. ${chart.title}`);
             const meta=text('small', evidence.metadata(chart));
+            const zoom=text('button','Enlarge');zoom.type='button';zoom.onclick=()=>enlarge(chart);
             const caption=document.createElement('textarea'); caption.rows=2; caption.maxLength=600; caption.placeholder='What does this figure support?'; caption.value=chart.caption||''; caption.setAttribute('aria-label','Caption for '+chart.title);
-            caption.oninput=()=>{chart.caption=caption.value;saveCharts();invalidate();};
+            caption.oninput=()=>{chart.caption=caption.value;saveCharts();invalidate();showSelection();};
             const move=(delta,label)=>{const b=text('button',label);b.type='button';b.onclick=()=>{const ordered=TitanShiftReport.orderCharts(charts),j=ordered.indexOf(chart),k=j+delta;if(k<0||k>=ordered.length||groupOf(ordered[k])!==groupOf(chart))return;[ordered[j],ordered[k]]=[ordered[k],ordered[j]];charts=ordered;saveCharts();invalidate();renderCharts();};return b;};
-            li.append(img,heading,meta,caption,move(-1,'↑ Move earlier'),move(1,'↓ Move later'));
+            li.append(img,heading,meta,zoom,caption,move(-1,'↑ Move earlier'),move(1,'↓ Move later'));
             const button = text('button', 'Remove');
             button.type = 'button';
             button.setAttribute('aria-label', `Remove ${chart.title}`);
@@ -199,15 +200,18 @@ function setupShiftReport(snapshot) {
         if (terminalMounts.get(node) !== chart || terminalState.rows !== rows || !terminalCurrent()) throw new Error('Guidance changed during capture. Try again.');
         return { id: `${id}:${manifest.rows_sha256}:${start}:${end}:${titanPreviewSettings().zone}`, title, image: imgURI, captured,
             context: `TITAN model guidance · valid ${start} to ${end} · collection ${manifest.as_of_utc}`,
-            source: 'TITAN model guidance', valid_start_utc: start, valid_end_utc: end,
+            source: 'TITAN model guidance', provider:'TITAN point guidance', kind:'Model guidance', section:'guidance', domain:'WAWP', product:id, unit:({'chart-wind':'kt','chart-rain':'mm','chart-temp':'°C','chart-clouds':'%'})[id], valid_start_utc: start, valid_end_utc: end,
             display_zone: titanPreviewSettings().zone, point: { as_of_utc: manifest.as_of_utc, rows_sha256: manifest.rows_sha256, models: manifest.models } };
     });
 
     const groupOf=c=>c.section||(c.point?'guidance':'diagnosis');
     const getPeriod=()=>evidence.period(el('report-period-start').value,el('report-period-end').value);
     const invalidate=()=>{frozenReport=null;el('shift-export-manifest').disabled=true;el('report-inline-preview').hidden=true;};
+    const periodKey='titan:wawp:report-period:v1';
+    const savePeriod=()=>{try{sessionStorage.setItem(periodKey,JSON.stringify({at:now(),preset:el('report-period-preset').value,start:el('report-period-start').value,end:el('report-period-end').value,layout:el('report-layout').value}));}catch(_){} };
     const setPreset=()=>{const t=Date.now(),p=el('report-period-preset').value;if(p==='custom')return;const [a,b]=p==='past12'?[-12,0]:p==='next12'?[0,12]:[-6,12];el('report-period-start').value=evidence.local(t+a*3600000);el('report-period-end').value=evidence.local(t+b*3600000);};
     setPreset();
+    try{const saved=JSON.parse(sessionStorage.getItem(periodKey));if(saved&&now()-saved.at>=0&&now()-saved.at<lifetime&&evidence.period(saved.start,saved.end)){el('report-period-preset').value=saved.preset;el('report-period-start').value=saved.start;el('report-period-end').value=saved.end;if(['single','side','sequence'].includes(saved.layout))el('report-layout').value=saved.layout;}}catch(_){}
     let catalog=null, loading=null, page=0, entries=[];
     const picker=el('report-evidence-picker'), grid=el('report-evidence-grid'), pickerStatus=el('report-picker-status');
     const filters=['product','model','domain','valid'].map(k=>el('report-filter-'+k));
@@ -235,8 +239,8 @@ function setupShiftReport(snapshot) {
     function enlarge(c){const d=el('report-image-inspector');el('report-inspector-title').textContent=c.title;el('report-inspector-meta').textContent=evidence.metadata(c);const im=el('report-inspector-image');im.src=previewImage(c);im.alt=c.title;d.showModal();}
     el('report-inspector-close').onclick=()=>el('report-image-inspector').close();
     function showSelection(){
-      const target=el('report-layout-preview'),layout=el('report-layout').value;target.replaceChildren();target.className='report-layout-preview '+layout;
-      let previous=null;
+      const target=el('report-layout-preview'),layout=el('report-layout').value;target.replaceChildren();target.className='report-layout-preview single';
+      let previous=null, group=null;
       for(const [i,c] of TitanShiftReport.orderCharts(charts).entries()){
         const card=text('article','');const im=document.createElement('img');im.src=c.image;im.alt=c.title;im.className='report-thumb';
         const warnings=previous&&groupOf(previous)===groupOf(c)&&layout!=='single'?evidence.comparison(previous,c,layout==='sequence'):[];
@@ -244,7 +248,7 @@ function setupShiftReport(snapshot) {
         if(c.caption)card.append(text('p',c.caption));
         if(warnings.length){const w=text('p','Comparison caution: '+warnings.join('; '));w.className='report-warning';card.append(w);}
         if(!evidence.overlaps(c,getPeriod())){const w=text('p','Outside period or unverified valid time');w.className='report-warning';card.append(w);}
-        target.append(card);previous=c;
+        if(!previous||groupOf(previous)!==groupOf(c)){group=text('section','');group.className='report-layout-preview '+layout;const h=text('h5',({diagnosis:'Atmospheric diagnosis',observations:'Observations and nowcast',guidance:'Model guidance'})[groupOf(c)]);h.style.gridColumn='1 / -1';group.append(h);target.append(group);}group.append(card);previous=c;
       }
     }
     async function select(c,button){
@@ -266,7 +270,7 @@ function setupShiftReport(snapshot) {
       for(const c of matching.slice(page*size,(page+1)*size)){
         const card=text('article','');const im=document.createElement('img');im.src=previewImage(c);im.alt=c.title;im.loading='lazy';im.className='report-thumb';im.onerror=()=>{im.hidden=true;card.append(text('small','Image unavailable from source'));};
         const add=makeButton('Select',()=>select(c,add));card.append(im,text('strong',c.title),text('small',evidence.metadata(c)),makeButton('Enlarge',()=>enlarge(c)),add);
-        if(c.external){const link=text('a','Original source');link.href=c.source;link.target='_blank';link.rel='noopener noreferrer';card.append(link);const time=document.createElement('input');time.type='datetime-local';time.setAttribute('aria-label','Verified printed valid time WITA for '+c.title);time.onchange=()=>{const parsed=evidence.period(time.value,evidence.local(Date.parse(time.value+'+08:00')+60000));if(parsed)c.valid_utc=parsed.start_utc;};card.append(text('small','Enter printed valid time in WITA before selecting, if known.'),time);}
+        if(c.external){const link=text('a','Original source');link.href=c.source;link.target='_blank';link.rel='noopener noreferrer';card.append(link);const time=document.createElement('input');time.type='datetime-local';time.setAttribute('aria-label','Verified printed valid time WITA for '+c.title);time.onchange=()=>{const epoch=Date.parse(time.value+'+08:00');if(Number.isFinite(epoch))c.valid_utc=new Date(epoch).toISOString();else delete c.valid_utc;};card.append(text('small','Enter printed valid time in WITA before selecting, if known.'),time);}
         grid.append(card);
       }
       el('report-picker-page').textContent=matching.length?'Page '+(page+1)+' / '+Math.ceil(matching.length/size)+' · '+matching.length+' results':'No matching evidence in published inventory';
@@ -277,9 +281,9 @@ function setupShiftReport(snapshot) {
     el('report-picker-refresh').onclick=async()=>{try{await reloadCatalog();}catch(e){pickerStatus.textContent=e.message;}refresh();};
     for(const f of [...filters,el('report-unknown-time')])f.onchange=()=>{page=0;draw();};
     el('report-picker-prev').onclick=()=>{page--;draw();};el('report-picker-next').onclick=()=>{page++;draw();};
-    el('report-period-preset').onchange=()=>{setPreset();invalidate();refresh();};
-    for(const id of ['report-period-start','report-period-end'])el(id).onchange=()=>{el('report-period-preset').value='custom';invalidate();refresh();};
-    el('report-layout').onchange=()=>{invalidate();showSelection();};
+    el('report-period-preset').onchange=()=>{setPreset();savePeriod();invalidate();refresh();};
+    for(const id of ['report-period-start','report-period-end'])el(id).onchange=()=>{el('report-period-preset').value='custom';savePeriod();invalidate();refresh();};
+    el('report-layout').onchange=()=>{savePeriod();invalidate();showSelection();};
     el('report-manual-add').onclick=async()=>{
       try{
         const file=el('report-manual-image').files[0],title=el('report-manual-title').value.trim(),provider=el('report-manual-source').value.trim(),time=el('report-manual-time').value;
@@ -323,5 +327,5 @@ function setupShiftReport(snapshot) {
         if (last) download(JSON.stringify(last, null, 2), 'application/json', `${last.report_id}.json`);
     };
     renderCharts();
-    return { clear() { charts = []; last = null; invalidate(); saveCharts(); renderCharts(); el('shift-export-manifest').disabled = true; status.textContent = ''; } };
+    return { clear() { charts = []; last = null; invalidate(); el('report-period-preset').value='shift';el('report-layout').value='single';setPreset();try{sessionStorage.removeItem(periodKey);}catch(_){}saveCharts(); renderCharts(); el('shift-export-manifest').disabled = true; status.textContent = ''; } };
 }
