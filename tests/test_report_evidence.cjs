@@ -19,4 +19,7 @@ const amend=parseTaf('TAF AMD WAWP 080500Z 0805/0900 27004KT 5000 RA SCT020=','2
 const taf=tafForPeriod([old,amend],p,Date.parse('2026-12-08T06:00:00Z'));
 assert.equal(taf.applicable.length,2);assert.equal(taf.segments[0].active.raw,old.raw);assert.equal(taf.segments.at(-1).active.raw,amend.raw);
 assert.equal(tafForPeriod([old,amend],p,Date.parse('2026-12-08T04:00:00Z')).applicable.length,1);
+const mirror='TAF WAWP 072300Z 0800/0900 27004KT 9999 FEW020|TEMPO 0807/0809 TS FEW018CB=';
+const imported=parseTaf(mirror,'2026-12-07','BMKG mirror fixture');
+assert.equal(imported.raw,mirror);assert.equal(imported.normalized,mirror.replace('|',' '));
 console.log('REPORT_EVIDENCE_PASS');
