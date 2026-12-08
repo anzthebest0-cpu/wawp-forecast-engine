@@ -17,8 +17,8 @@ const n=Date.parse("2026-11-27T03:00:00Z");assert.equal(age("2026-11-27T02:30",n
  assert.equal(await p.locator("#brief-history-tracks svg[aria-label*='WITA time axis']").count(),3);
  assert.equal(historyRequests,1,"Briefing should share the existing history request");
  const geometry=await p.evaluate(()=>Object.fromEntries([".brief-station",".brief-satellite",".brief-history",".brief-guidance"].map(s=>[s,Math.round(document.querySelector(s).getBoundingClientRect().top)])));
- assert(geometry[".brief-station"]<geometry[".brief-guidance"],JSON.stringify(geometry));
- assert(width===390?geometry[".brief-guidance"]<geometry[".brief-satellite"]:Math.abs(geometry[".brief-station"]-geometry[".brief-satellite"])<=1,JSON.stringify(geometry));
+ if(width===390)assert(geometry[".brief-station"]<geometry[".brief-guidance"]&&geometry[".brief-guidance"]<geometry[".brief-satellite"],JSON.stringify(geometry));
+ else assert(Math.abs(geometry[".brief-station"]-geometry[".brief-guidance"])<=1&&Math.abs(geometry[".brief-station"]-geometry[".brief-satellite"])<=1,JSON.stringify(geometry));
  assert(Math.max(geometry[".brief-guidance"],geometry[".brief-satellite"])<geometry[".brief-history"],JSON.stringify(geometry));
  console.log("TITAN_BRIEFING_GEOMETRY",width,JSON.stringify(geometry));
  if(width===1366)assert(geometry[".brief-guidance"]<768,"Compact comparison must start within duty laptop viewport");

@@ -104,7 +104,7 @@ async function render(browser, theme, width, height) {
     assert.equal(satelliteRequests,1,'Briefing must load the satellite without a launch action');
     assert.equal(await page.locator('.brief-satellite :is(a,button),#brief-satellite-dialog,.brief-shortcuts').count(),0);
     const bounds=await satellite.boundingBox();
-    assert(bounds.height>=245&&bounds.height<=520&&bounds.width>300,JSON.stringify(bounds));
+    assert(bounds.height>=245&&bounds.height<=390&&bounds.width>300,JSON.stringify(bounds));
     const choose=async id=>{const primary=id==='tab-observations'?'tab-intel':id;if(width===390)await page.locator('#mobile-section-select').selectOption(primary);else await page.locator('.nav-links [data-tab="'+primary+'"]').click();if(id==='tab-observations')await page.locator('#brief-station-details').click();};
     await choose('tab-observations');
     assert(!(await satellite.isVisible()));

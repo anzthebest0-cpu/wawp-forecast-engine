@@ -1902,10 +1902,11 @@ body:not(.point-active) .preview-controls{display:none;}
   .brief-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); }
   .brief-values { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
-@media (min-width: 1150px) {
-  .brief-guidance{grid-column:1;grid-row:2;}
-  .brief-satellite{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;}
-  #brief-satellite-map{flex:1;height:auto;min-height:clamp(300px,41dvh,380px);}
+@media (min-width: 1260px) {
+  .brief-grid{grid-template-columns:minmax(0,.82fr) minmax(0,1fr) minmax(0,1.16fr);}
+  .brief-satellite{grid-column:3;grid-row:1;align-self:start;}
+  #brief-satellite-map{height:clamp(300px,46dvh,390px);}
+  .brief-history{grid-row:2;}
 }
 @media (max-width: 900px) {
   .brief-grid .panel { padding: 9px; border-radius: 4px; }
