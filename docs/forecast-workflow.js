@@ -2,13 +2,13 @@
 (function(root){
 'use strict';
 const steps=[
- {id:'handover',title:'1 · Active TAF & handover',desc:'Check the issued TAF, warnings and amendment need.',field:'shift-active-taf'},
+ {id:'handover',title:'1 · Issued forecast',desc:'Review the WAWP TAF and BMKG Tanggetada forecast.',target:'forecast-references'},
  {id:'observe',title:'2 · Station conditions',desc:'Latest METAR/SPECI, AWOS trend and source times.',tab:'tab-observations'},
  {id:'nowcast',title:'3 · Nowcast',desc:'Cell location, growth, movement and near-term hazards.',tab:'tab-nowcast'},
  {id:'atmosphere',title:'4 · Atmospheric analysis',desc:'Regional drivers, local triggers and spatial maps.',tab:'tab-regional'},
  {id:'point',title:'5 · Airport guidance',desc:'Compare model timing, spread and matching valid times.',tab:'tab-meteogram'},
- {id:'prepare',title:'6 · Prepare TAF',desc:'Prevailing conditions, significant changes and evidence.',field:'shift-base-wind'},
- {id:'review',title:'7 · QC & monitor',desc:'Senior review, official issuance and amendment watch.',field:'shift-qc'}
+ {id:'consistency',title:'6 · Forecast consistency',desc:'Record differences between the issued TAF, observations and guidance.',field:'shift-models'},
+ {id:'review',title:'7 · Monitor & report',desc:'Record what to monitor and when to review it.',field:'shift-monitor'}
 ];
 function tafSchedule(now){
  const hour=3600000,cycle=6*hour,window=15*60000;
@@ -29,52 +29,123 @@ const api={steps,diagnostics,tafSchedule};if(typeof module!=='undefined'&&module
 let loadWorkflowReadiness=()=>{};
 function setupForecastWorkflow(){
  const el=id=>document.getElementById(id),root=el('workflow-steps');if(!root)return;
- const reviewed=new Set(),legacyFields=['period','evidence','drivers','models','uncertainty'],fields=[...legacyFields,'active-taf','nowcast','base-wind','base-vis','base-weather','base-cloud','base-evidence','monitor','qc'];
- const changeFields=[['window','UTC change window'],['wind','Wind'],['vis','Visibility'],['weather','Weather'],['cloud','Cloud'],['evidence','Evidence / reconsider if']];
- const changes=el('shift-changes'),maxChanges=12;
- const fieldLimit=k=>k==='period'?100:3000;
- // Tab-local manual draft, not an issued product. Fixed lifetime from first edit.
- const storageKey='titan:wawp:shift-draft:v1',maxAge=12*3600000;
- let started=null;
+ const reviewed = new Set();
+ const labels = {
+  period:'Review period', 'active-taf':'Issued TAF and warnings', evidence:'Observation evidence',
+  models:'Forecast consistency', monitor:'Monitoring and handover', nowcast:'Nowcast',
+  drivers:'Atmospheric drivers', uncertainty:'Uncertainty', qc:'QC and review reference'
+ };
+ const fields = Object.keys(labels);
+ const storageKey = 'titan:wawp:shift-draft:v1', maxAge = 12 * 3600000;
+ const fieldLimit = key => key === 'period' ? 100 : 3000;
+ let started = null, retainedNotes = '';
+ const text = (tag, value, cls) => { const element = document.createElement(tag); element.textContent = value; if(cls) element.className = cls; return element; };
+
  function loadDraft(){
-  try{
-   const raw=sessionStorage.getItem(storageKey);if(!raw)return null;
-   const d=JSON.parse(raw),age=Date.now()-d.started;
-   if(d.station!=='WAWP'||!Number.isFinite(age)||age<0||age>=maxAge||!Array.isArray(d.reviewed)||!d.fields||legacyFields.some(k=>typeof d.fields[k]!=='string'||d.fields[k].length>fieldLimit(k))||fields.some(k=>k in d.fields&&(typeof d.fields[k]!=='string'||d.fields[k].length>fieldLimit(k)))){
-    sessionStorage.removeItem(storageKey);return null;
+  try {
+   const draft = JSON.parse(sessionStorage.getItem(storageKey));
+   if(!draft) return null;
+   const age = Date.now() - draft.started;
+   if(draft.station !== 'WAWP' || !Number.isFinite(age) || age < 0 || age >= maxAge || !Array.isArray(draft.reviewed) || !draft.fields){
+    sessionStorage.removeItem(storageKey);
+    return null;
    }
-   return d;
-  }catch(_){return null;}
+   return draft;
+  } catch (_) { return null; }
  }
- function readChanges(){return [...changes.children].map(row=>Object.fromEntries(changeFields.map(([key])=>[key,row.querySelector('[data-change-field="'+key+'"]').value])));}
+
  function saveDraft(){
-  if(started===null)started=Date.now();
-  if(Date.now()-started>=maxAge){el('shift-note-status').textContent='Draft session expired. Export or clear before a new shift; reload will not restore it.';return;}
-  try{
-   sessionStorage.setItem(storageKey,JSON.stringify({station:'WAWP',started,version:2,reviewed:[...reviewed],fields:Object.fromEntries(fields.map(k=>[k,el('shift-'+k).value])),changes:readChanges()}));
-   el('shift-note-status').textContent='Draft saved in this browser tab for up to 12 hours from first edit. Export before handover.';
-  }catch(_){el('shift-note-status').textContent='Browser draft storage unavailable. Export before changing settings or refreshing.';}
+  started ??= Date.now();
+  const status = el('shift-note-status');
+  if(Date.now() - started >= maxAge){
+   status.textContent = 'Draft cache expired. Export or clear before refreshing.';
+   return;
+  }
+  try {
+   sessionStorage.setItem(storageKey, JSON.stringify({station:'WAWP', started, version:3, reviewed:[...reviewed],
+    fields:Object.fromEntries(fields.map(key => [key, el('shift-'+key).value])), retainedNotes}));
+   status.textContent = '';
+  } catch (_) { status.textContent = 'Draft cache unavailable. Export before refreshing.'; }
  }
- const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e;};
- function updateChangeButtons(){el('shift-add-change').disabled=changes.children.length>=maxChanges;[...changes.children].forEach((row,i)=>row.querySelector('legend').textContent='Change '+(i+1));}
- function addChange(values={}){
-  if(changes.children.length>=maxChanges)return;
-  const row=text('fieldset','','taf-change-row');row.append(text('legend','Change'));
-  const grid=text('div','','taf-change-grid');
-  for(const [key,label] of changeFields){const name=text('label',label),input=document.createElement(key==='evidence'?'textarea':'input');input.dataset.changeField=key;input.maxLength=key==='evidence'?3000:100;if(key==='evidence')input.rows=2;if(typeof values[key]==='string')input.value=values[key].slice(0,input.maxLength);input.addEventListener('input',saveDraft);name.append(input);grid.append(name);}
-  const remove=text('button','Remove change');remove.type='button';remove.onclick=()=>{row.remove();updateChangeButtons();saveDraft();};row.append(grid,remove);changes.append(row);updateChangeButtons();return row;
+
+ const saved = loadDraft();
+ if(saved){
+  started = saved.started;
+  for(const key of fields) if(typeof saved.fields[key] === 'string') el('shift-'+key).value = saved.fields[key].slice(0, fieldLimit(key));
+  for(const id of saved.reviewed) if(TitanWorkflow.steps.some(step => step.id === id)) reviewed.add(id);
+  if(typeof saved.retainedNotes === 'string') retainedNotes = saved.retainedNotes.slice(0, 40000);
+  if(saved.version === 2){
+   const oldFields = ['base-wind','base-vis','base-weather','base-cloud','base-evidence'];
+   const legacy = oldFields.filter(key => typeof saved.fields[key] === 'string' && saved.fields[key].trim())
+    .map(key => key.slice(5) + ' · ' + saved.fields[key].slice(0, 3000));
+   if(Array.isArray(saved.changes)) for(const [index, row] of saved.changes.slice(0, 12).entries()){
+    if(!row || typeof row !== 'object') continue;
+    const line = ['window','wind','vis','weather','cloud','evidence'].filter(key => typeof row[key] === 'string' && row[key].trim())
+     .map(key => key + ' · ' + row[key].slice(0, 3000)).join(' | ');
+    if(line) legacy.push('Change ' + (index+1) + ' · ' + line);
+   }
+   retainedNotes = legacy.join('\n').slice(0, 40000);
+  }
  }
- const saved=loadDraft();
- if(saved){started=saved.started;for(const k of fields)el('shift-'+k).value=saved.fields[k]||'';if(saved.version===2)for(const id of saved.reviewed)if(TitanWorkflow.steps.some(s=>s.id===id))reviewed.add(id);if(Array.isArray(saved.changes))for(const row of saved.changes.slice(0,maxChanges))if(row&&typeof row==='object')addChange(row);}
- for(const k of fields)el('shift-'+k).addEventListener('input',saveDraft);
- el('shift-add-change').onclick=()=>{const row=addChange();if(row){saveDraft();row.querySelector('input').focus();}};
- function openNotes(field){el('global-handover').click();el(field).focus();el(field).scrollIntoView({block:'nearest'});}
- el('open-taf-prep').onclick=()=>openNotes('shift-base-wind');
- const update=()=>el('workflow-count').textContent=reviewed.size+' / '+TitanWorkflow.steps.length+' reviewed';
- for(const s of TitanWorkflow.steps){const card=text('article','','workflow-step');card.append(text('h4',s.title),text('p',s.desc));const b=text('button',s.field?'Open notes':'Open workspace');b.type='button';b.dataset.workflowStep=s.id;b.onclick=()=>s.field?openNotes(s.field):switchTab(s.tab);const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.review=s.id;c.checked=reviewed.has(s.id);c.onchange=()=>{c.checked?reviewed.add(s.id):reviewed.delete(s.id);update();saveDraft();};l.append(c,document.createTextNode('Reviewed'));card.append(b,l);root.append(card);}
- update();if(saved)el('shift-note-status').textContent='Restored this tab’s WAWP draft. Confirm it belongs to the current shift.';
- el('shift-reset').onclick=()=>{try{sessionStorage.removeItem(storageKey);}catch(_){}started=null;reviewed.clear();root.querySelectorAll('input').forEach(x=>x.checked=false);fields.forEach(k=>el('shift-'+k).value='');changes.replaceChildren();updateChangeButtons();update();el('shift-note-status').textContent='Review and notes cleared.';};
- el('shift-export').onclick=()=>{const note=['WAWP / TITAN — manual review notes (not an issued forecast)','Exported UTC: '+new Date().toISOString(),'Reviewed: '+TitanWorkflow.steps.filter(s=>reviewed.has(s.id)).map(s=>s.title).join(', '),...fields.map(k=>'\n'+k.toUpperCase()+':\n'+el('shift-'+k).value),...readChanges().map((row,i)=>'\nCHANGE '+(i+1)+'\n'+changeFields.map(([key,label])=>label+': '+row[key]).join('\n')),'\nAutomated TAF withheld. Verify sources and validity independently.'].join('\n');const url=URL.createObjectURL(new Blob([note],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='WAWP-shift-review-'+new Date().toISOString().slice(0,10)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);el('shift-note-status').textContent='Local text export requested; nothing was uploaded.';};
+ for(const key of fields) el('shift-'+key).addEventListener('input', saveDraft);
+ function openNotes(field){
+  el('global-handover').click();
+  el(field).focus();
+  el(field).scrollIntoView({block:'nearest'});
+ }
+ el('open-consistency').onclick = () => openNotes('shift-models');
+ const update = () => el('workflow-count').textContent = reviewed.size+' / '+TitanWorkflow.steps.length+' reviewed';
+ for(const step of TitanWorkflow.steps){
+  const card = text('article', '', 'workflow-step');
+  card.append(text('h4', step.title), text('p', step.desc));
+  const button = text('button', step.target ? 'Open references' : step.field ? 'Open notes' : 'Open workspace');
+  button.type = 'button';
+  button.dataset.workflowStep = step.id;
+  button.onclick = () => {
+   if(step.target) el(step.target).focus();
+   else if(step.field) openNotes(step.field);
+   else switchTab(step.tab);
+  };
+  const label = document.createElement('label');
+  const checkbox = document.createElement('input');
+  checkbox.type = 'checkbox';
+  checkbox.dataset.review = step.id;
+  checkbox.checked = reviewed.has(step.id);
+  checkbox.onchange = () => {
+   if(checkbox.checked) reviewed.add(step.id);
+   else reviewed.delete(step.id);
+   update();
+   saveDraft();
+  };
+  label.append(checkbox, document.createTextNode('Reviewed'));
+  card.append(button, label);
+  root.append(card);
+ }
+ update();
+ if(saved) el('shift-note-status').textContent = 'Shift draft restored.';
+ const references = setupForecastReferences();
+ const read = id => el(id)?.textContent?.trim() || '—';
+ const report = setupShiftReport(now => {
+  const notes = Object.fromEntries(fields.map(key => [labels[key], el('shift-'+key).value]));
+  if(retainedNotes) notes['Prior preparation notes'] = retainedNotes;
+  return {
+   sources: { ...references.snapshot(now), bmkgPage:TitanForecastReference.BMKG_PAGE, bmkgUrl:TitanForecastReference.BMKG_API },
+   observations: { metar:read('obs-metar-text'), metarTime:read('brief-report-time'), awosTime:read('brief-awos-time'),
+    wind:read('brief-wind'), temperature:read('brief-tt'), status:read('brief-source-status') },
+   notes, reviewed:TitanWorkflow.steps.filter(step => reviewed.has(step.id)).map(step => step.title)
+  };
+ });
+ el('shift-reset').onclick = () => {
+  try { sessionStorage.removeItem(storageKey); } catch (_) { /* cache disabled */ }
+  started = null;
+  retainedNotes = '';
+  reviewed.clear();
+  root.querySelectorAll('input').forEach(input => { input.checked = false; });
+  fields.forEach(key => { el('shift-'+key).value = ''; });
+  report.clear();
+  update();
+  el('shift-note-status').textContent = 'Shift notes and report charts cleared.';
+ };
  const stats=(target,items)=>{const grid=text('div','','evidence-status-grid');for(const [name,value] of items){const card=text('div','','evidence-stat');card.append(text('span',name),text('strong',value==null?'Unavailable':String(value)));grid.append(card);}target.append(grid);};
  const run=(target,name,r)=>{const row=text('div','','evidence-run');row.append(text('span',name));if(r&&Number.isSafeInteger(r.id)&&r.id>0){const stamp=Date.parse(r.updated_at||'');const a=text('a',(r.conclusion||r.status)+(Number.isFinite(stamp)?' · '+TitanPreview.label(stamp,'WITA'):''));a.href='https://github.com/anzthebest0-cpu/wawp-forecast-engine/actions/runs/'+r.id;a.target='_blank';a.rel='noopener noreferrer';row.append(a);}else row.append(text('span','Not observed'));target.append(row);};
  async function status(){

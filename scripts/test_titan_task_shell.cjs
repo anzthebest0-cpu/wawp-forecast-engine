@@ -22,11 +22,11 @@ await selectSection(p,'tab-nowcast');assert(await p.locator('#remote-title').isV
 await selectSection(p,'tab-meteogram');assert(await p.locator('.preview-controls').isVisible());for(const id of ['tab-spread','tab-matrix','tab-models','tab-meteogram']){await p.locator('[data-workspace-view="'+id+'"]').click();assert(await p.locator('#'+id).isVisible());}
 await p.locator('#global-handover').click();assert(await p.locator('#handover-dialog').evaluate(x=>x.open));await p.locator('#shift-evidence').fill('Local test');await p.locator('#handover-close').click();
 await selectSection(p,'tab-intel');assert.equal(await p.locator('#shift-evidence').inputValue(),'Local test');assert(!(await p.locator('#taf-text-display').isVisible()));
-assert.deepEqual(await p.locator('[data-workflow-step]').evaluateAll(xs=>xs.map(x=>x.dataset.workflowStep)),['handover','observe','nowcast','atmosphere','point','prepare','review']);
+assert.deepEqual(await p.locator('[data-workflow-step]').evaluateAll(xs=>xs.map(x=>x.dataset.workflowStep)),['handover','observe','nowcast','atmosphere','point','consistency','review']);
 await p.locator('[data-workflow-step="nowcast"]').click();assert(await p.locator('#tab-nowcast').isVisible());await selectSection(p,'tab-intel');
-await p.locator('#open-taf-prep').click();assert(await p.locator('#handover-dialog').evaluate(x=>x.open));assert(await p.locator('#shift-base-wind').isVisible());await p.locator('#shift-base-wind').fill('120 / 7 kt');await p.locator('#shift-add-change').click();await p.locator('[data-change-field="window"]').fill('06 Dec 06–09 UTC');await p.locator('[data-change-field="weather"]').fill('SHRA');assert(await p.locator('#handover-dialog').evaluate(x=>x.scrollWidth<=x.clientWidth+1));await p.locator('#handover-close').click();
+await p.locator('#open-consistency').click();assert(await p.locator('#handover-dialog').evaluate(x=>x.open));assert(await p.locator('#shift-models').isVisible());await p.locator('#shift-models').fill('Compare SHRA timing in 06–09 UTC window.');assert(await p.locator('#handover-dialog').evaluate(x=>x.scrollWidth<=x.clientWidth+1));await p.locator('#handover-close').click();
 if(width===1366){
- await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('[data-workflow-step="observe"]',{state:'attached'});assert.equal(await p.locator('#shift-base-wind').inputValue(),'120 / 7 kt');assert.equal(await p.locator('[data-change-field="window"]').inputValue(),'06 Dec 06–09 UTC');
+ await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('[data-workflow-step="observe"]',{state:'attached'});assert.equal(await p.locator('#shift-models').inputValue(),'Compare SHRA timing in 06–09 UTC window.');
  await p.clock.setFixedTime(Date.parse('2026-12-06T05:01:00Z'));await p.waitForFunction(()=>document.getElementById('shift-countdown').textContent==='closes in 00:14:00');assert.match(await p.locator('#next-taf-issuance-label').textContent(),/13:00 WITA.*13:15 WITA/);assert.match(await p.locator('#taf-cycle-validity').textContent(),/2026-12-06 06:00 UTC.*2026-12-07 06:00 UTC/);
  await selectSection(p,'tab-meteogram');
  await p.evaluate(()=>window.__titanSettingsProof='same document');await p.locator('#preview-hours').selectOption('12');await p.waitForURL(u=>u.searchParams.get('hours')==='12');
@@ -39,7 +39,7 @@ if(width===1366){
  await p.locator('#global-handover').click();await p.locator('#shift-reset').click();await p.locator('#handover-close').click();
  await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('[data-workflow-step="observe"]',{state:'attached'});
  assert.equal(await p.locator('#shift-evidence').inputValue(),'');
- assert.equal(await p.locator('#shift-base-wind').inputValue(),'');assert.equal(await p.locator('.taf-change-row [data-change-field]').count(),0);
+ assert.equal(await p.locator('#shift-models').inputValue(),'');assert.equal(await p.locator('#open-taf-prep').count(),0);
  await p.locator('#global-handover').click();await p.locator('#shift-evidence').fill('Prior shift');await p.locator('#handover-close').click();
  await p.evaluate(()=>{const k='titan:wawp:shift-draft:v1',d=JSON.parse(sessionStorage.getItem(k));d.started=Date.now()-13*3600000;sessionStorage.setItem(k,JSON.stringify(d));});
  await p.reload({waitUntil:'domcontentloaded'});await p.waitForSelector('[data-workflow-step="observe"]',{state:'attached'});
