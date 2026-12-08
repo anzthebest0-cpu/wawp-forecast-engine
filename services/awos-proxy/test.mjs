@@ -41,7 +41,7 @@ test('BMKG airport relay is authorized separately, bound to WAWP and cached for 
  const cache={async match(){return cached?.clone();},async put(_request,response){cached=response;}};
  const handler=makeHandler(async(url,options)=>{
    calls++;assert.equal(url,'https://api.bmkg.go.id/cuaca-bandara?icao=WAWP');
-   assert.equal(options.headers['X-API-KEY'],'test-key');assert.equal(options.redirect,'error');
+   assert.equal(options.headers['X-API-KEY'],'test-key');assert.equal(options.redirect,'manual');
    return Response.json({icao_id:station,last_forecast:taf,last_observation:observation,
      data:[{datetime:'2026-01-02 11:50:00',time_zone:'WITA'}],private_metadata:'omit'});
  },()=>time,cache);
