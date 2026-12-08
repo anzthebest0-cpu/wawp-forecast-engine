@@ -15,9 +15,9 @@
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
     <script src="forecast-reference.js?v=5"></script>
-    <script src="report-evidence.js?v=1"></script>
-    <script src="shift-report.js?v=4"></script>
-    <script src="forecast-workflow.js?v=p20-evidence-period"></script>
+    <script src="report-evidence.js?v=2"></script>
+    <script src="shift-report.js?v=5"></script>
+    <script src="forecast-workflow.js?v=p21-brief-report"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
@@ -27,7 +27,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p22-evidence-picker">
+    <link rel="stylesheet" href="style.css?v=p23-brief-report">
 </head>
 <body>
 
@@ -182,18 +182,10 @@
   <label>Uncertainty<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
   <label>QC / review reference<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
- <div class="shift-report-evidence"><div class="shift-actions"><strong id="shift-report-chart-count">0 charts</strong><button id="report-capture-spatial" type="button">Browse visual evidence</button><span id="report-spatial-status" role="status"></span></div>
- <section id="report-evidence-picker" hidden aria-label="Evidence picker"><p class="section-note">Select published charts by valid time. External diagnostics with unknown printed times are optional; research products are not observations.</p>
- <div class="report-period-controls"><label>Diagnostic<select id="report-filter-product"></select></label><label>Model<select id="report-filter-model"></select></label><label>Region<select id="report-filter-domain"></select></label><label>Valid time (WITA)<select id="report-filter-valid"></select></label></div>
- <div class="shift-actions"><label><input type="checkbox" id="report-unknown-time"> Include unknown valid time</label><button id="report-picker-refresh" type="button">Refresh inventory</button></div>
- <p id="report-picker-status" role="status" class="section-note"></p><div id="report-evidence-grid" class="report-evidence-grid"></div>
- <div class="shift-actions"><button type="button" id="report-picker-prev">Previous</button><span id="report-picker-page"></span><button type="button" id="report-picker-next">Next</button></div>
- <details><summary>Import verified source image (if unavailable for embedding)</summary><div class="report-period-controls">
- <label>Image<input id="report-manual-image" type="file" accept="image/png,image/jpeg,image/webp"></label><label>Title<input id="report-manual-title"></label><label>Source / URL<input id="report-manual-source"></label><label>Printed valid time WITA<input id="report-manual-time" type="datetime-local"></label><label>Evidence type<select id="report-manual-kind"><option>Observation</option><option>Model guidance</option><option>Simulated model product</option><option>External diagnostic</option></select></label><label>Diagnostic<input id="report-manual-product"></label><label>Region<input id="report-manual-domain"></label><label>Units<input id="report-manual-unit"></label><label>Printed scale<input id="report-manual-scale"></label></div><button id="report-manual-add" type="button">Add verified image</button></details>
- </section><h4>Selected figures</h4><p class="section-note">Reorder within each report section. Original raster legends and extents are retained; unverified comparisons are flagged.</p><ul id="shift-report-charts"></ul>
- <label>Visualization<select id="report-layout"><option value="single">Single figure</option><option value="side">Side-by-side comparison</option><option value="sequence">Time sequence</option></select></label><div id="report-layout-preview" class="report-layout-preview" aria-label="Selected visualization preview"></div>
- <iframe id="report-inline-preview" title="Report export preview" sandbox hidden></iframe></div>
- <div class="shift-actions"><button id="shift-preview-report" type="button">Preview / Print PDF</button><button id="shift-export" type="button">Download report</button><button id="shift-export-manifest" type="button" disabled>Manifest</button><button id="shift-reset" type="button">Clear shift</button></div>
+   <div class="report-period-controls"><label>Optional model disagreement visualization<select id="report-visualization"><option value="none">None · brief numerical report</option><option value="rain">Hourly rainfall</option><option value="wind">Wind speed</option><option value="gust">Wind gust</option><option value="temp">Temperature</option></select></label></div>
+  <p class="section-note">Guidance and same-valid-time model disagreement populate automatically. No chart attachments. Missing model values remain missing.</p>
+  <iframe id="report-inline-preview" title="Report export preview" sandbox hidden></iframe>
+  <div class="shift-actions"><button id="shift-preview-report" type="button">Preview report</button><button id="shift-print-report" type="button">Print / Save PDF</button><button id="shift-export" type="button">Download report</button><button id="shift-export-manifest" type="button" disabled>Manifest</button><button id="shift-reset" type="button">Clear shift</button></div>
  <p class="section-note">Draft and charts cached in this tab for up to 12 hours. Save the report and manifest to the station archive.</p>
  <p id="shift-note-status" role="status" class="section-note"></p><p id="shift-report-status" role="status" class="section-note"></p></details>
  </div>
@@ -240,7 +232,6 @@
  <details class="panel" id="forecast-only-detail"><summary>Detailed model-only forecast · hourly inspection, barbs and additional diagnostics</summary>
  <div class="panel terminal-cursor" id="terminal-cursor"><div class="cursor-toolbar"><label for="terminal-time">Selected valid time</label><button id="terminal-prev" type="button" aria-label="Previous forecast hour">‹</button><select id="terminal-time"></select><button id="terminal-next" type="button" aria-label="Next forecast hour">›</button><button id="terminal-map" type="button">Spatial rain map</button></div><input id="terminal-slider" type="range" aria-label="Forecast valid hour" min="0" max="0" value="0"><div id="terminal-readout" class="cursor-values" role="status"></div><p class="section-note">Select an hour, or move the pointer over a plot to inspect the same hour across tracks. Rain is per output hour; spatial accumulation windows may differ.</p></div>
  <div class="panel meteogram-stack" aria-label="Aligned core forecast plots">
-  <div class="shift-actions chart-report-actions"><label for="report-point-chart">Chart for report</label><select id="report-point-chart"><option value="chart-wind">Wind and gust</option><option value="chart-rain">Hourly model precipitation</option><option value="chart-temp">Temperature and dewpoint</option><option value="chart-clouds">Model cloud cover</option></select><button id="report-capture-point" type="button">Add chart</button><span id="report-point-status" role="status"></span></div>
   <div class="chart-track" id="chart-wind"></div>
   <div class="wind-barb-track" id="chart-wind-dir"></div>
   <div class="chart-track" id="chart-rain"></div>
@@ -993,7 +984,7 @@
     <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="report-image-inspector" aria-labelledby="report-inspector-title"><div class="handover-header"><h3 id="report-inspector-title"></h3><button id="report-inspector-close" type="button">Close</button></div><p id="report-inspector-meta"></p><img id="report-inspector-image" alt=""></dialog><dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
+    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p20-station-details"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 
