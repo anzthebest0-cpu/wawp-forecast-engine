@@ -36,6 +36,10 @@ async function fixture(browser,mode,viewport){
     }
     if(u.hostname==='ncics.org'||u.hostname==='cews.bmkg.go.id'||/\/model\/highsigwx\//.test(u.pathname)){chartRequests.push(u.href);return route.abort();}
     if(u.origin!==root)return route.abort();
+    if(u.pathname==='/titan/catalog.js'){
+      const catalog={labels:{ifs:'Fixture IFS',gfs:'Fixture GFS'},products:{rain:{title:'Fixture rainfall',unit:'mm'}},comparisons:[1,2,3,4].map((h,i)=>({product:'rain',domain:'kolaka',valid_utc:iso(hour+h*3600000),window_utc:[iso(hour+(h-1)*3600000),iso(hour+h*3600000)],panels:[{model:i%2?'gfs':'ifs',init_utc:iso(hour-3600000),path:'fixture-map.png?frame='+i,scale:i%2?'0–50 mm':'0–100 mm',legend:'fixture',extent:[120,123,-5,-2]}]}))};
+      return route.fulfill({contentType:'application/javascript',body:'window.TITAN_CATALOG='+JSON.stringify(catalog)});
+    }
     if(u.pathname==='/titan/fixture-map.png')return route.fulfill({contentType:'image/png',body:Buffer.from(mapFixture,'base64')});
     if(u.pathname==='/titan/')return route.fulfill({contentType:'text/html',body:'<p id="map-window">06–09 UTC</p><p id="freshness-status">Fixture cycle</p><div id="panels"><article><p class="map-model-meta">Init 00 UTC · H+9</p><button class="map"><img alt="Fixture map · Kolaka" src="fixture-map.png"></button></article></div>'});
     if(u.pathname==='/'){documentRequests++;const body=fs.readFileSync(path.join('docs','index.html'),'utf8').replace(/name="titan-awos-proxy" content="[^"]*"/,'name="titan-awos-proxy" content="'+(mode==='mismatch'?proxy:'')+'"');return route.fulfill({body,contentType:'text/html'});}
@@ -78,14 +82,31 @@ async function fixture(browser,mode,viewport){
     await loc('#forecast-only-detail > summary').click();
     await loc('#chart-temp .apexcharts-svg').first().waitFor({timeout:15000});
     if(mode==='fresh'){
-      await loc('#report-point-chart').selectOption('chart-temp');
-      await loc('#report-capture-point').click();
-      await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='1 / 3 charts');
-      await open('tab-spatial');
-      await page.frameLocator('#spatial-viewer').locator('#panels img').waitFor();
       await loc('#global-handover').click();
       await loc('#report-capture-spatial').click();
-      await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='2 / 3 charts');
+      await loc('#report-evidence-grid article').first().waitFor();
+      await loc('#report-evidence-grid article').filter({hasText:'Temperature and dewpoint'}).getByRole('button',{name:'Select',exact:true}).click();
+      await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='1 charts');
+      await loc('#report-filter-product').selectOption('rain');
+      await loc('#report-evidence-grid article').first().locator('img').evaluate(img=>img.decode());
+      await loc('#report-evidence-grid article').first().getByRole('button',{name:'Enlarge'}).click();
+      assert(await loc('#report-image-inspector').evaluate(d=>d.open));
+      await loc('#report-inspector-close').click();
+      for(let i=0;i<4;i++){
+        await loc('#report-evidence-grid article').nth(i).getByRole('button',{name:'Select',exact:true}).click();
+        await page.waitForFunction(n=>document.getElementById('shift-report-chart-count').textContent===n+' charts',i+2);
+      }
+      await loc('#shift-report-charts textarea').first().fill('Fixture caption: moisture and rain evidence.');
+      await loc('#report-layout').selectOption('side');
+      assert.match(await loc('#report-layout-preview').textContent(),/Valid time differs/);
+      assert.match(await loc('#report-layout-preview').textContent(),/Color \/ axis scale differs/);
+      assert.match(await loc('#report-layout-preview').textContent(),/Accumulation window differs/);
+      await loc('#shift-report-charts li').nth(1).getByRole('button',{name:'↑ Move earlier'}).click();
+      await page.setViewportSize({width:390,height:844});
+      assert(await loc('#handover-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'Report dialog must fit on mobile');
+      assert(await loc('#report-layout-preview').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'Comparison preview must fit on mobile');
+      await page.screenshot({path:'browser-audit/report-evidence-mobile.png'});
+      await page.setViewportSize(viewport);
       await loc('#handover-close').click();
       await open('tab-intel');
       assert.match(await loc('#bmkg-tanggetada-next').textContent(), /^Next · \d{1,2} [A-Za-z]+,? \d{2}:\d{2} WITA · Berawan · 30 °C$/);
@@ -115,19 +136,20 @@ async function fixture(browser,mode,viewport){
       await loc('#shift-models').fill('Compare the expected wind and timing.');
       await loc('#shift-drivers').fill('Moisture advection overlaps low-level convergence near the coast.');
       await loc('#shift-synthesis').fill('Compare the developing cells with the local wind trend.');
+      const popup=page.waitForEvent('popup');await loc('#shift-preview-report').click();const preview=await popup;await preview.waitForLoadState();await loc('#report-inline-preview').waitFor({state:'visible'});await preview.close();
       const downloading=page.waitForEvent('download');
       await loc('#shift-export').click();
       const report=await downloading;
       const html=fs.readFileSync(await report.path(),'utf8');
       assert.match(html, /<img src="data:image\/png;base64,/);
-      assert(html.includes(mapFixture)&&html.includes('Fixture map · Kolaka')&&html.includes('06–09 UTC'));
+      assert(html.includes(mapFixture)&&html.includes('Fixture rainfall')&&html.includes('Fixture caption: moisture and rain evidence.')&&html.includes('Comparison caution')&&html.includes('review_period'));
       assert(html.includes(taf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
       assert(html.includes('4 kt NW')&&html.includes('Inisialisasi penyedia'));
       assert(html.indexOf('Diagnosis atmosfer')<html.indexOf('TAF terakhir diterima'));
       assert(html.includes('Moisture advection overlaps')&&html.includes('Compare the developing cells'));
       const reportPage=await browser.newPage({viewport});
       await reportPage.setContent(html);
-      assert.deepEqual(await reportPage.locator('figure img').evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();return img.naturalWidth>0;}))),[true,true]);
+      assert.deepEqual(await reportPage.locator('figure img').evaluateAll(images=>Promise.all(images.map(async img=>{await img.decode();return img.naturalWidth>0;}))),[true,true,true,true,true]);
       await reportPage.screenshot({path:'browser-audit/shift-report-'+viewport.width+'.png',fullPage:true});
       await reportPage.close();
       await loc('#handover-close').click();
