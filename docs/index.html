@@ -171,7 +171,7 @@
   <label>Uncertainty<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
   <label>QC / review reference<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
- <div class="shift-report-evidence"><strong id="shift-report-chart-count">0 / 3 charts</strong><ul id="shift-report-charts"></ul></div>
+ <div class="shift-report-evidence"><div class="shift-actions"><strong id="shift-report-chart-count">0 / 3 charts</strong><button id="report-capture-spatial" type="button" title="Use Focus in the spatial viewer to choose the model">Add last viewed map</button><span id="report-spatial-status" role="status"></span></div><ul id="shift-report-charts"></ul></div>
  <div class="shift-actions"><button id="shift-preview-report" type="button">Preview / Print PDF</button><button id="shift-export" type="button">Download report</button><button id="shift-export-manifest" type="button" disabled>Manifest</button><button id="shift-reset" type="button">Clear shift</button></div>
  <p class="section-note">Draft and charts cached in this tab for up to 12 hours. Save the report and manifest to the station archive.</p>
  <p id="shift-note-status" role="status" class="section-note"></p><p id="shift-report-status" role="status" class="section-note"></p></details>
@@ -412,9 +412,8 @@
 <section id="tab-spatial" class="tab-pane" aria-labelledby="spatial-heading">
             <div class="spatial-toolbar">
                 <div class="spatial-title"><h2 id="spatial-heading">Spatial Forecast</h2><span>Kolaka · Sulawesi · Regional</span></div>
-                <div class="spatial-actions" role="group" aria-label="Spatial forecast actions"><button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><button id="report-capture-spatial" type="button" title="Add the first displayed map; use Focus to choose its model">Add map to report</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a></div>
+                <div class="spatial-actions" role="group" aria-label="Spatial forecast actions"><button type="button" id="spatial-analysis-link" data-open-tab="tab-regional">Atmospheric diagnostics</button><a id="spatial-fullscreen" href="./titan/?ui=spatial-desk-v4" target="_blank" rel="noopener">Full-screen viewer <span aria-hidden="true">↗</span></a></div>
             </div>
-            <p id="report-spatial-status" role="status" class="section-note"></p>
             <iframe id="spatial-viewer" data-src="./titan/?embedded=1&amp;ui=spatial-desk-v4" title="TITAN spatial forecast maps" class="spatial-viewer"></iframe>
         </section>
         <section id="tab-regional" class="tab-pane" aria-labelledby="analysis-heading">

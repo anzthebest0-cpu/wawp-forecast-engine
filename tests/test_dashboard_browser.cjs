@@ -83,8 +83,10 @@ async function fixture(browser,mode,viewport){
       await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='1 / 3 charts');
       await open('tab-spatial');
       await page.frameLocator('#spatial-viewer').locator('#panels img').waitFor();
+      await loc('#global-handover').click();
       await loc('#report-capture-spatial').click();
       await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='2 / 3 charts');
+      await loc('#handover-close').click();
       await open('tab-intel');
       await loc('#bmkg-tanggetada-detail > summary').click();
       await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();

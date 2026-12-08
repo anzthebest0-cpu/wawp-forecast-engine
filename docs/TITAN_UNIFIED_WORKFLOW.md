@@ -10,8 +10,8 @@ BMKG village forecast slots (ADM4 74.01.18.2002) with TITAN rows at matching val
 times. Use Forecast consistency to record the forecaster assessment.
 
 Add up to three chart snapshots from the detailed meteogram or the spatial
-viewer. Use Focus in the spatial viewer to select a map's model. Open Shift
-report to preview and print to PDF, or download the self-contained HTML. The
+viewer. Use Focus to select a map's model, then use Add last viewed map in the
+Shift report. Preview and print to PDF, or download the self-contained HTML. The
 JSON manifest pairs with the export by report ID and records its forecast
 sources, times and chart metadata. Save the finalized report and manifest in
 the station's private archive. Notes, imported messages and chart bytes use
