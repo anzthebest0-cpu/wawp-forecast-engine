@@ -25,7 +25,7 @@ const n=Date.parse("2026-11-27T03:00:00Z");assert.equal(age("2026-11-27T02:30",n
  assert.equal(await p.locator('.brief-guidance-detail').evaluate(e=>e.open),false);
  await p.waitForFunction(()=>document.getElementById('brief-compare-sensor-time').textContent.includes('WITA'));
  await p.evaluate(()=>{const now=Date.now(),h=3600000,nearest=Math.round(now/h)*h,next=(Math.floor(now/h)+1)*h;setLiveObservationContext({...obsContext.sample,at:now});const times=[...new Set([nearest,next,next+h,next+2*h])];const rows=times.map(t=>({Datetime:new Date(t+8*h).toISOString().slice(0,19).replace('T',' '),Temperature:26,Dewpoint:25,Rain:t===next+h?1.2:0}));setObservationModelContext(rows,{contract:'raw-model-preview-v1',status:'model_only',as_of_utc:new Date(now-60000).toISOString(),expires_at_utc:new Date(now+h).toISOString()});});
- await p.waitForFunction(()=>document.getElementById('brief-compare-context').textContent.includes('future model outputs include rain'));
+ await p.waitForFunction(()=>document.getElementById('brief-compare-context').textContent.includes('Model shows rain ahead'));
  if(width===390){
   const firstScreen=await p.evaluate(()=>{window.scrollTo(0,0);return Object.fromEntries(['#brief-awos-time','#brief-wind','#brief-rain','#brief-compare-model-rain-2','.brief-guidance','.brief-satellite'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [s,{top:r.top,bottom:r.bottom}];}));});
   assert(firstScreen['#brief-compare-model-rain-2'].bottom<=844,JSON.stringify(firstScreen));

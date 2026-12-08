@@ -144,6 +144,11 @@ function setupObservationPanel(){
     const stop=()=>{generation++;clearTimeout(timer);timer=null;controller?.abort();controller=null;};
     const fields=[['wind_speed_kt',' kt'],['wind_direction_deg','°'],['gust_kt',' kt'],['temperature_c',' °C'],['dewpoint_c',' °C'],['qnh_hpa',' hPa'],['altimeter_setting_hpa',' hPa'],['temperature_10min_c',' °C'],['dewpoint_10min_c',' °C'],['relative_humidity_pct','%'],['rain_current_hour_mm',' mm'],['solar_wm2',' W/m²'],['density_altitude_ft',' ft']];
     const stamp=t=>new Date(t).toISOString().slice(0,19)+'Z';
+    const writeTime=(id,at,label)=>{
+        const node=el(id),utc=at===null?'':stamp(at);
+        node.dataset.utc=utc;
+        node.textContent=label+': '+(utc||'—');
+    };
     const render=()=>{
         const now=Date.now(),a=sample?TitanObservation.age(sample.at,now,5):null;
         const autoRecent=liveMetar&&TitanObservation.age(liveMetar.at,now,60).state==='recent';
@@ -156,7 +161,7 @@ function setupObservationPanel(){
         const current=reports[0]?.report??metar;
         const r=current?TitanObservation.age(current.at,now,60):null;
         el('obs-status').textContent=sourceError||(!sample?(endpoint?'Not connected — awaiting verified snapshot':'Not connected — live AWOSnet is not configured'):a.state==='recent'?'Recent proxy snapshot · '+a.minutes+' min old':'Stale or invalid snapshot — values withheld');
-        el('obs-time').textContent=sample?'Confirmed source display clock: '+stamp(sample.at):'Sensor observation time: —';
+        writeTime('obs-time',sample?.at??null,sample?'Confirmed source display clock':'Sensor observation time');
         el('obs-retrieved').textContent=retrievedAt!==null?'Retrieved at: '+stamp(retrievedAt):'';
         el('obs-poll-status').textContent=!endpoint?'Live AWOSnet unavailable in TITAN; a permitted HTTPS relay is required.':!enabled?'Automatic retrieval paused':document.visibilityState!=='visible'?'Paused while browser tab is hidden':'Automatic retrieval every 60 s while visible';
         el('obs-epoch-note').textContent=sample&&sample.epochOffset!==null?'Raw XML epoch offset from display clock: '+sample.epochOffset+' s. Not used as UTC observation time.':'';
@@ -166,7 +171,7 @@ function setupObservationPanel(){
         }
         const conflict=current&&reports.some(({report})=>report.at===current.at&&report.text!==current.text);
         el('obs-metar-status').textContent=conflict?'Same-time report conflict — check original providers':(!current?(metarError||'No recent report received'):r.state==='recent'?'Recent '+reports[0].source+' report · '+r.minutes+' min old':'Historical/stale report — not current');
-        el('obs-metar-time').textContent=current?'Report observation time: '+stamp(current.at):'Report observation time: —';
+        writeTime('obs-metar-time',current?.at??null,'Report observation time');
         el('obs-metar-text').textContent=current&&r.state==='recent'&&!conflict?current.text:'—';
         // All visual fields share the existing freshness gate; report groups
         // retain their own timestamp and are never promoted to sensor values.

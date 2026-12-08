@@ -55,6 +55,7 @@ async function render(browser, theme, width, height) {
     if(url.hostname==='embed.windy.com'){
       satelliteRequests++;
       assert.equal(url.searchParams.get('overlay'),'satellite');
+      assert.equal(url.searchParams.has('marker'),false);
       return route.fulfill({contentType:'text/html',body:'<button>Playback fixture</button>'});
     }
     return route.abort();
@@ -98,6 +99,15 @@ async function render(browser, theme, width, height) {
   console.log('TITAN_FLIGHT_DESK',key,JSON.stringify(screen),JSON.stringify(contrast));
   await page.screenshot({path:out+'/'+key+'.png',animations:'disabled'});
   {
+    const station=page.locator('.brief-station'),guidance=page.locator('.brief-guidance'),satelliteCard=page.locator('.brief-satellite');
+    assert.equal(await page.locator('#brief-awos-time').textContent(),'18:33 WITA');
+    assert.equal(await page.locator('#brief-awos-time').getAttribute('datetime'),stamp(now-120000));
+    assert.equal(await page.locator('#brief-report-time').textContent(),'18:25 WITA');
+    assert.equal(await page.locator('#brief-tt').textContent(),'28 / 24\u00a0°C');
+    if(width>=1260){
+      const cards=await Promise.all([station,guidance,satelliteCard].map(card=>card.boundingBox()));
+      assert(cards.every(card=>Math.abs(card.y-cards[0].y)<=1&&Math.abs(card.height-cards[0].height)<=1),JSON.stringify(cards));
+    }
     const satellite=page.locator('#brief-satellite-map');
     const map=page.frameLocator('#brief-satellite-map');
     await map.getByRole('button',{name:'Playback fixture'}).waitFor();
