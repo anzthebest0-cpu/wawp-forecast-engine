@@ -20,9 +20,39 @@ const base='http://127.0.0.1:8765';
   await page.waitForFunction(()=>document.querySelectorAll('#awos-history-meteogram .unified-track').length===10);assert(await page.locator('#awos-history-meteogram .unified-track').first().isVisible());assert(!(await page.locator('#forecast-only-detail').getAttribute('open')));await page.locator('#forecast-only-detail > summary').click();
   if(rows.some(r=>numeric(r.Wind)!==null)){
    await page.waitForSelector('#chart-wind .apexcharts-canvas',{state:'visible',timeout:25000});assert(await page.locator('#chart-wind .apexcharts-series path').count()>0,'Wind chart missing actual series');
-   await page.locator('#report-capture-point').click();await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='1 / 3 charts');
-   await page.locator('#global-handover').click();const download=page.waitForEvent('download');await page.locator('#shift-export').click();
-   const report=await download;const html=require('node:fs').readFileSync(await report.path(),'utf8');assert.match(html,/<img src="data:image\/png;base64,/);assert(html.includes(m.rows_sha256));
+   assert.equal(await page.locator('#report-capture-point').count(),0,'Legacy attachment control must not return');
+   await page.locator('#global-handover').click();
+   assert.equal(await page.locator('#report-visualization').inputValue(),'none');
+   const local=t=>new Date(t+8*3600000).toISOString().slice(0,16);
+   const start=epoch(rows[0].Datetime),end=epoch(rows.at(-1).Datetime);
+   await page.locator('#report-period-start').fill(local(Math.floor(start/60000)*60000));
+   await page.locator('#report-period-end').fill(local(Math.ceil(end/60000)*60000+60000));
+   await page.locator('#shift-preview-report').click();
+   const brief=await page.locator('#report-inline-preview').getAttribute('srcdoc');
+   assert(brief.includes('Sebaran terlebar pada jam sama')&&!brief.includes('<figure')&&!brief.includes('data:image/'));
+   const extract=html=>JSON.parse(html.match(/<script type="application\/json" id="titan-report-manifest">([\s\S]*?)<\/script>/)[1]);
+   const snapshot=extract(brief),g=snapshot.guidance_summary;
+   assert(g&&g.rows_sha256===m.rows_sha256,'Report must reference the gated guidance payload');
+   assert.equal(g.slots,rows.length);
+   const wind=g.points.find(p=>p.id==='wind');
+   const matched=JSON.stringify(models.Preview_Manifest)===JSON.stringify(m);
+   for(let i=0;i<rows.length;i++){
+    const row=rows[i],s=wind.series[i],expected=matched?Object.keys(m.models).flatMap(k=>{const v=numeric(models['Wind Speed']?.[k]?.[row.Datetime]);return v===null?[]:[v];}):[];
+    assert.equal(Date.parse(s.valid_utc),epoch(row.Datetime));
+    assert.equal(s.guidance,numeric(row.Wind));
+    assert.equal(s.count,expected.length);
+    assert.equal(s.min,expected.length>=2?Math.min(...expected):null);
+    assert.equal(s.max,expected.length>=2?Math.max(...expected):null);
+   }
+   await page.locator('#report-visualization').selectOption('wind');
+   await page.locator('#shift-preview-report').click();
+   const visual=await page.locator('#report-inline-preview').getAttribute('srcdoc');
+   assert(visual.includes('<svg')&&!visual.includes('data:image/'));
+   const download=page.waitForEvent('download');await page.locator('#shift-export').click();
+   const report=await download;const html=require('node:fs').readFileSync(await report.path(),'utf8');
+   assert.equal(html,visual,'Export must match the frozen preview');
+   assert.equal(extract(html).visualization,'wind');
+   assert(html.includes(m.rows_sha256));
    await page.locator('#handover-close').click();
   }
   if(rows.some(r=>numeric(r.Rain)!==null)){await page.waitForSelector('#chart-rain .apexcharts-canvas',{state:'visible',timeout:25000});assert(await page.locator('#chart-rain .apexcharts-series').count()>0);}
