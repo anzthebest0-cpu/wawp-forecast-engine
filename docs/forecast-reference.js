@@ -109,6 +109,9 @@ function setupForecastReferences() {
     let request = null;
     const iso = epoch => new Date(epoch).toISOString();
     const label = (epoch, zone) => TitanPreview.label(epoch, zone);
+    const slotTime = new Intl.DateTimeFormat('en-GB', {
+        timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
+    });
     const value = (number, unit) => number == null ? '—' : `${number} ${unit}`;
     const text = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
 
@@ -181,7 +184,7 @@ function setupForecastReferences() {
         const view = comparison(now);
         const next = view.rows[0];
         el('bmkg-tanggetada-next').textContent = next ?
-            `Next · ${label(next.valid, 'WITA', true)} WITA · ${next.weather || '—'} · ${value(next.temperature, '°C')}` : '';
+            `Next · ${slotTime.format(next.valid)} WITA · ${next.weather || '—'} · ${value(next.temperature, '°C')}` : '';
         if (!request) el('bmkg-tanggetada-status').textContent = view.analysis === null ?
             'BMKG forecast unavailable' : `BMKG · updated ${label(view.analysis, 'WITA')}${next ? '' : ' · no current slots'}`;
         const table = el('bmkg-tanggetada-table');
@@ -191,12 +194,12 @@ function setupForecastReferences() {
         el('bmkg-tanggetada-empty').hidden = Boolean(next);
         el('bmkg-tanggetada-comparison').hidden = !matched.length;
         renderTable(table, ['WITA', 'Cuaca', 'Suhu', 'Angin'], view.rows.map(row => [
-            label(row.valid, 'WITA', true), row.weather || '—', value(row.temperature, '°C'),
+            slotTime.format(row.valid), row.weather || '—', value(row.temperature, '°C'),
             row.wind == null ? '—' : `${value(row.wind, 'km/h')} ${row.direction}`.trim()
         ]));
         renderTable(titanTable, ['WITA', 'Suhu', 'Angin', 'Hujan'], matched.map(row => [
-            label(row.valid, 'WITA', true), value(row.model.temperature, '°C'), value(row.model.wind, 'kt'),
-            value(row.model.rain, 'mm/output h')
+            slotTime.format(row.valid), value(row.model.temperature, '°C'), value(row.model.wind, 'kt'),
+            value(row.model.rain, 'mm')
         ]));
     }
 

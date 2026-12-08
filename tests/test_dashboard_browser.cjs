@@ -88,14 +88,14 @@ async function fixture(browser,mode,viewport){
       await page.waitForFunction(()=>document.getElementById('shift-report-chart-count').textContent==='2 / 3 charts');
       await loc('#handover-close').click();
       await open('tab-intel');
-      assert.match(await loc('#bmkg-tanggetada-next').textContent(), /WITA · Berawan · 30 °C/);
+      assert.match(await loc('#bmkg-tanggetada-next').textContent(), /^Next · \d{1,2} [A-Za-z]+,? \d{2}:\d{2} WITA · Berawan · 30 °C$/);
       await loc('#bmkg-tanggetada-detail > summary').click();
       await loc('#bmkg-tanggetada-table tbody tr').first().waitFor();
       assert.deepEqual(await loc('#bmkg-tanggetada-table td').allTextContents().then(cells=>cells.slice(1)), ['Berawan','30 °C','7 km/h NW']);
       const comparison=loc('#bmkg-tanggetada-comparison');
       assert.equal(await comparison.getAttribute('open'),null);
       await comparison.locator('summary').click();
-      assert.deepEqual(await loc('#bmkg-tanggetada-titan td').allTextContents().then(cells=>cells.slice(1)), ['29 °C','6 kt','1 mm/output h']);
+      assert.deepEqual(await loc('#bmkg-tanggetada-titan td').allTextContents().then(cells=>cells.slice(1)), ['29 °C','6 kt','1 mm']);
       await page.setViewportSize({width:390,height:844});
       for(const id of ['#bmkg-tanggetada-table','#bmkg-tanggetada-titan']){
         assert(await loc(id).evaluate(table=>table.scrollWidth<=table.clientWidth),'Forecast table must fit at 390px');
