@@ -158,7 +158,7 @@ function setupObservationPanel(){
         el('obs-status').textContent=sourceError||(!sample?(endpoint?'Not connected — awaiting verified snapshot':'Not connected — live AWOSnet is not configured'):a.state==='recent'?'Recent proxy snapshot · '+a.minutes+' min old':'Stale or invalid snapshot — values withheld');
         el('obs-time').textContent=sample?'Confirmed source display clock: '+stamp(sample.at):'Sensor observation time: —';
         el('obs-retrieved').textContent=retrievedAt!==null?'Retrieved at: '+stamp(retrievedAt):'';
-        el('obs-poll-status').textContent=!endpoint?'Live AWOSnet relay unavailable.':!enabled?'Automatic retrieval paused':document.visibilityState!=='visible'?'Paused while browser tab is hidden':'Automatic retrieval every 60 s while visible';
+        el('obs-poll-status').textContent=!endpoint?'Live AWOSnet unavailable in TITAN; a permitted HTTPS relay is required.':!enabled?'Automatic retrieval paused':document.visibilityState!=='visible'?'Paused while browser tab is hidden':'Automatic retrieval every 60 s while visible';
         el('obs-epoch-note').textContent=sample&&sample.epochOffset!==null?'Raw XML epoch offset from display clock: '+sample.epochOffset+' s. Not used as UTC observation time.':'';
         for(const [key,unit] of fields){
             const v=sample&&a.state==='recent'?sample.values[key]:null;
