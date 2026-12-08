@@ -1362,7 +1362,11 @@ body.spatial-active{height:100dvh;min-height:0;overflow:hidden;}
 .forecast-reference pre,#issued-taf-history li{white-space:pre-wrap;overflow-wrap:anywhere;font:.79rem/1.45 ui-monospace,monospace;background:var(--bg-tertiary);border-radius:5px;padding:7px;margin:6px 0;}
 #issued-taf-history,#shift-report-charts{padding:0;list-style:none;margin:4px 0;}
 #issued-taf-import .shift-actions{grid-column:1/-1;}
-.reference-table-wrap{overflow:auto;}
+.tanggetada-next{font-size:.93rem;font-weight:600;margin:6px 0 2px;}
+.brief-table.tanggetada-table{width:100%;table-layout:fixed;margin:3px 0 7px;font-size:.77rem;}
+.brief-table.tanggetada-table th,.brief-table.tanggetada-table td{text-align:start;padding:5px 4px;white-space:normal;overflow-wrap:anywhere;}
+.tanggetada-table th:nth-child(2){width:34%;}
+#bmkg-tanggetada-titan th:nth-child(2){width:auto;}
 .shift-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0;}
 .shift-actions button,.shift-actions select,.forecast-reference button,#shift-report-charts button{font:inherit;font-size:.79rem;color:var(--text-primary);background:var(--bg-tertiary);border:1px solid var(--border-glass);border-radius:6px;padding:6px 9px;min-height:34px;}
 .shift-actions button,.forecast-reference button,#shift-report-charts button{cursor:pointer;}
