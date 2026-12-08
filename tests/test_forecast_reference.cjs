@@ -1,8 +1,25 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseTaf, tafAt, parseBmkg, knots, rounded, rain } = require('../docs/forecast-reference.js');
+const { parseAirport, parseTaf, tafAt, parseBmkg, knots, rounded, rain } = require('../docs/forecast-reference.js');
 const { manifestFor, renderReport } = require('../docs/shift-report.js');
 const ms = Date.parse;
+
+test('automatic TAF resolves a recent UTC issue date, retains the original and expires', () => {
+    const checked = '2027-01-01T00:05:00.000Z';
+    const raw = 'TAF WAWP 312300Z 0100/0200 12007KT 9999 SCT020|TEMPO 0103/0106 4000 SHRA=';
+    const payload = { schema:'titan-bmkg-aviation-v1', station:'WAWP', checked_at_utc:checked, taf:raw };
+    const now = ms(checked);
+    const {taf} = parseAirport(payload, now);
+    assert.equal(taf.issueDate, '2026-12-31');
+    assert.equal(taf.raw, raw);
+    assert.equal(taf.via_api, true);
+    const copied = parseTaf(raw.replace('|',' '), '2026-12-31', 'Manual fixture');
+    assert.equal(tafAt([taf,copied], now).active, taf);
+    assert.equal(tafAt([taf], ms('2027-01-02T00:00:00Z')).active, null);
+    assert.equal(parseAirport({...payload,taf:raw.replace('312300Z','012300Z')},now).taf,null);
+    assert.throws(() => parseAirport(payload, now + 300000), /Invalid/);
+    assert.throws(() => parseAirport({...payload,station:'WAAA'}, now), /Invalid/);
+});
 
 test('WAWP TAF retains TAC and UTC validity across month rollover', () => {
     const raw = 'TAF WAWP 312300Z 0100/0124 12007KT 9999 SCT020\nTEMPO 0103/0106 4000 SHRA=';

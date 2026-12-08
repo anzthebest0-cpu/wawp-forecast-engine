@@ -18,6 +18,7 @@ function manifestFor(report) {
         report_id: report.id, implementation: 'titan-shift-report-brief-v1',
         review_period: report.period ?? null, visualization: report.visualization || 'none',
         issued_taf: sources.taf, issued_taf_history: sources.tafHistory ?? [],
+        bmkg_aviation_snapshot: sources.airport ?? null,
         observation_snapshot: report.observations,
         bmkg: { adm4: '74.01.18.2002', source: sources.bmkgUrl, analysis_utc: iso(sources.bmkg.analysis),
             retrieved_utc: iso(sources.bmkg.readAt), comparison_slots: sources.bmkg.rows },
@@ -41,7 +42,7 @@ function renderReport(report) {
         return value ? `<p class="analysis"><b>${escape(label)}</b><br>${escape(value)}</p>` : '';
     };
     const tafBlock = (message, label) => message ? `<p><b>${escape(label)}</b> · ${escape(message.kind)} · ${escape(message.source)}</p>
-<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}${message.received_utc ? ' · Imported '+escape(evidence.wita(message.received_utc)) : ' · Receipt time unknown'}</small><pre>${escape(message.raw)}</pre>` : '';
+<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}${message.received_utc ? (message.via_api ? ' · Diperiksa ' : ' · Diimpor ') + escape(evidence.wita(message.received_utc)) : ' · Waktu penerimaan tidak tersedia'}</small><pre>${escape(message.raw)}</pre>` : '';
     const tableRows = sources.bmkg.rows.slice(0,4).map(row => `<tr><td>${escape(pretty(row.valid, 8, 'WITA'))}</td><td>${escape(row.weather || '—')} · ${escape(rounded(row.temperature, '°C'))} · ${escape(rounded(knots(row.wind), 'kt'))} ${escape(row.direction)}</td><td>${row.model ? `${escape(rounded(row.model.temperature, '°C'))} · ${escape(rounded(row.model.wind, 'kt'))} · ${escape(rain(row.model.rain))}` : '—'}</td></tr>`).join('');
     const names=Object.keys(point?.models??{});
     const g=report.guidance;
@@ -62,6 +63,7 @@ ${note('Atmospheric drivers','Pola regional, kelembapan, stabilitas, dan pemicu 
 <section><h2>2. Pengamatan terakhir dan nowcast</h2>
 <dl>${line('METAR / SPECI', observations.metarTime)}${line('AWOS', observations.awosTime)}${line('Angin AWOS', observations.wind)}${line('Suhu / titik embun', observations.temperature)}</dl>
 <pre>${escape(observations.metar)}</pre>
+${sources.airport?.observation ? `<p><b>BMKG API METAR / SPECI</b> · ${escape(evidence.wita(sources.airport.observation.observed_at_utc))}</p><pre>${escape(sources.airport.observation.raw)}</pre>` : ''}
 <dl>${line('Jarak pandang', observations.visibility)}${line('Cuaca', observations.weather)}${line('Awan', observations.sky)}${line('QNH', observations.qnh)}</dl>
 <small>${escape(observations.status)}</small>
 <p><small>Snapshot pengamatan terakhir pada saat pembuatan; bukan rekonstruksi historis.</small></p>${note('Observation evidence','Perubahan yang teramati')}${note('Nowcast','Perkembangan jangka pendek')}</section>

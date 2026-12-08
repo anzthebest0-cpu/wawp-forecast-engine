@@ -14,11 +14,12 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-reference.js?v=5"></script>
+    <script src="forecast-reference.js?v=6-bmkg-aviation"></script>
     <script src="report-evidence.js?v=2"></script>
-    <script src="shift-report.js?v=6-brief-release"></script>
+    <script src="shift-report.js?v=7-bmkg-aviation"></script>
     <script src="forecast-workflow.js?v=p21-brief-report"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
+    <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
     <script src="observation-ui.js?v=9-unified"></script>
     <script src="brief-comparison.js?v=1"></script>
     <script src="awos-history-ui.js?v=p11-mobile"></script>
@@ -127,9 +128,11 @@
  <div class="forecast-reference" id="issued-taf-reference-panel">
   <div class="brief-heading"><h3>WAWP issued TAF</h3><a href="https://web-aviation.bmkg.go.id/web/taf.php" target="_blank" rel="noopener noreferrer">BMKG Aviation ↗</a></div>
   <p id="issued-taf-status" class="section-note" role="status">No issued TAF imported</p>
-  <p class="section-note"><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG Sultan Bantilan · WAWP TAF mirror ↗</a> · Confirm original code with station OPMET; automatic retrieval not verified.</p><p id="issued-taf-validity" class="section-note"></p><p id="issued-taf-source" class="section-note"></p>
+  <p class="section-note"><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG Sultan Bantilan · WAWP TAF mirror ↗</a></p>
+  <p id="issued-taf-api-status" class="section-note" role="status"></p><p id="issued-taf-validity" class="section-note"></p><p id="issued-taf-source" class="section-note"></p>
   <details id="issued-taf-original" hidden><summary>Original TAF code</summary><pre id="issued-taf-code"></pre></details>
-  <details id="issued-taf-previous" hidden><summary>Other imported messages</summary><ul id="issued-taf-history"></ul></details>
+  <details id="issued-taf-api-observation" hidden><summary>BMKG METAR / SPECI</summary><pre id="issued-taf-api-metar"></pre></details>
+  <details id="issued-taf-previous" hidden><summary>Other available messages</summary><ul id="issued-taf-history"></ul></details>
   <details><summary>Import issued message</summary>
    <p class="section-note">Copy the WAWP message from BMKG Aviation or the station archive. The import stays in this tab for up to 12 hours.</p>
    <form id="issued-taf-import" class="shift-note-grid">

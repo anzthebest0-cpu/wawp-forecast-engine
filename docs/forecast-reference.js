@@ -8,6 +8,8 @@ const LOCATION = '74.01.18.2002';
 const BMKG_API = `https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${LOCATION}`;
 const BMKG_PAGE = `https://www.bmkg.go.id/cuaca/prakiraan-cuaca/${LOCATION}`;
 const TAF_PAGE = 'https://web-aviation.bmkg.go.id/web/taf.php';
+const AVIATION_SOURCE = 'BMKG Aviation API';
+const AVIATION_CACHE = 300000;
 
 function utc(text) {
     if (typeof text !== 'string') return NaN;
@@ -59,6 +61,33 @@ function parseTaf(raw, issueDate, source) {
     return { raw, normalized, source, issueDate, issued, kind, ...windows[0], cancelled: tokens.length === 1 && tokens[0] === 'CNL' };
 }
 
+function parseAirport(payload, now) {
+    const checked = Date.parse(payload?.checked_at_utc);
+    if (payload?.schema !== 'titan-bmkg-aviation-v1' || payload.station !== 'WAWP' ||
+        !Number.isFinite(checked) || checked > now || now - checked >= AVIATION_CACHE) throw new Error('Invalid BMKG aviation snapshot.');
+    let taf = null;
+    if (typeof payload.taf === 'string') {
+        const issue = /^TAF\s+(?:(?:AMD|COR)\s+)?WAWP\s+(\d\d)\d{4}Z(?:\s|\|)/i.exec(payload.taf);
+        if (issue) {
+            const date = [0, 1, 2, 3].map(day => new Date(checked - day * DAY).toISOString().slice(0, 10))
+                .find(candidate => candidate.slice(-2) === issue[1]);
+            if (date) {
+                try {
+                    const record = parseTaf(payload.taf, date, AVIATION_SOURCE);
+                    if (record.issued <= checked && checked - record.issued <= 72 * HOUR) {
+                        taf = { ...record, received_utc: payload.checked_at_utc, via_api: true };
+                    }
+                } catch (_) { /* The observation has independent validation. */ }
+            }
+        }
+    }
+    const report = payload.observation;
+    const at = Date.parse(report?.observed_at_utc);
+    const observation = typeof report?.raw === 'string' && report.raw.length <= 400 &&
+        /^(METAR|SPECI)(?: COR)? WAWP /.test(report.raw) && at <= checked && now - at <= HOUR ? report : null;
+    return { checked, taf, observation };
+}
+
 function tafAt(records, at) {
     const ranked = [...records].sort((a, b) => b.issued - a.issued || Number(b.kind === 'COR') - Number(a.kind === 'COR'));
     const latest = ranked.find(record => record.issued <= at) || null;
@@ -66,7 +95,9 @@ function tafAt(records, at) {
     const applicable = ranked.filter(record => record.issued <= at && record.start <= at && at < record.end);
     const selected = applicable[0];
     if (latest.nil && (!selected || latest.issued >= selected.issued)) return { status: 'Latest message NIL · confirm with source', active: null, latest };
-    if (selected && applicable.some(record => record.issued === selected.issued && (record.kind === 'COR') === (selected.kind === 'COR') && record.raw !== selected.raw)) {
+    if (selected && applicable.some(record =>
+        record.issued === selected.issued && (record.kind === 'COR') === (selected.kind === 'COR') &&
+        (record.normalized ?? record.raw) !== (selected.normalized ?? selected.raw))) {
         return { status: 'Conflicting imports · confirm with source', active: null, latest };
     }
     if (selected?.cancelled) return { status: 'Cancelled for this window', active: null, latest: selected };
@@ -85,7 +116,7 @@ function tafForPeriod(records, period, created) {
     const breaks=[...new Set([start,end,...eligible.flatMap(r=>[r.issued,r.start,r.end]).filter(t=>Number.isFinite(t)&&t>start&&t<end)])].sort((a,b)=>a-b);
     const segments=breaks.slice(0,-1).map((t,i)=>{const state=tafAt(eligible,t);return {start_utc:new Date(t).toISOString(),end_utc:new Date(breaks[i+1]).toISOString(),status:state.status,active:state.active};});
     const applicable=[...new Set(segments.map(s=>s.active).filter(Boolean))];
-    return {status:applicable.length?(segments.some(s=>!s.active)?'Partial TAF coverage in review period — inspect uncovered intervals':'Applicable TAF evidence for review period'):'No imported TAF applicable to review period',latest,active:applicable.at(-1)||null,applicable,segments};
+    return {status:applicable.length?(segments.some(s=>!s.active)?'Partial TAF coverage in review period — inspect uncovered intervals':'Applicable TAF evidence for review period'):'No issued TAF applicable to review period',latest,active:applicable.at(-1)||null,applicable,segments};
 }
 
 function parseBmkg(payload) {
@@ -112,7 +143,7 @@ const knots = kmh => Number.isFinite(kmh) ? kmh / 1.852 : null;
 const rounded = (number, unit) => Number.isFinite(number) ? `${Math.round(number)} ${unit}` : '—';
 const rain = number => Number.isFinite(number) ?
     number > 0 && number < .1 ? '<0.1 mm' : `${Math.round(number * 10) / 10} mm` : '—';
-const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, parseTaf, tafAt, tafForPeriod, parseBmkg, knots, rounded, rain };
+const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, AVIATION_CACHE, parseAirport, parseTaf, tafAt, tafForPeriod, parseBmkg, knots, rounded, rain };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.TitanForecastReference = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -126,6 +157,16 @@ function setupForecastReferences() {
     let started = null;
     let bmkg = null;
     let request = null;
+    let airportUrl;
+    try {
+        const url = new URL(document.querySelector('meta[name="titan-bmkg-aviation-proxy"]')?.content);
+        if (url.protocol === 'https:' && url.pathname === '/bmkg-aviation' && !url.search && !url.hash &&
+            !url.username && !url.password) airportUrl = url.href;
+    } catch (_) { /* API not configured */ }
+    let airport = null;
+    let airportRequest = null;
+    let airportAttempt = -Infinity;
+    let airportFailed = false;
     const iso = epoch => new Date(epoch).toISOString();
     const label = (epoch, zone) => TitanPreview.label(epoch, zone);
     const slotTime = new Intl.DateTimeFormat('en-GB', {
@@ -148,9 +189,15 @@ function setupForecastReferences() {
         } else clear();
     } catch (_) { clear(); }
 
-    function taf(now) {
+    function currentAirport(now) {
+        return !airportFailed && airport && now >= airport.checked && now - airport.checked < reference.AVIATION_CACHE ? airport : null;
+    }
+
+    function availableTafs(now) {
         if (started !== null && now - started >= lifetime) clear();
-        return reference.tafAt(records, now);
+        const automatic = currentAirport(now)?.taf;
+        return automatic ? [automatic, ...records.filter(record => record.issued !== automatic.issued ||
+            record.normalized !== automatic.normalized)] : records;
     }
 
     function comparison(now,period) {
@@ -190,7 +237,8 @@ function setupForecastReferences() {
 
     function render() {
         const now = Date.now();
-        const state = taf(now);
+        const available = availableTafs(now);
+        const state = reference.tafAt(available, now);
         const shown = state.active || state.latest;
         el('issued-taf-status').textContent = state.status + (shown ? ` · ${shown.kind} · issued ${label(shown.issued, 'UTC')}` : '');
         el('issued-taf-validity').textContent = shown?.start === undefined ? '' : `${label(shown.start, 'UTC')} → ${label(shown.end, 'UTC')}`;
@@ -199,9 +247,20 @@ function setupForecastReferences() {
         el('issued-taf-original').hidden = !shown;
         const history = el('issued-taf-history');
         history.replaceChildren();
-        const others = [...records].filter(record => record !== shown).sort((a, b) => b.issued - a.issued);
+        const others = available.filter(record => record !== shown).sort((a, b) => b.issued - a.issued);
         el('issued-taf-previous').hidden = !others.length;
         for (const record of others) history.append(text('li', `${record.kind} · ${label(record.issued, 'UTC')} · ${record.source}\n${record.raw}`));
+
+        const live = currentAirport(now);
+        const checked = airport ? ` · Last successful check ${label(airport.checked, 'WITA')}` : '';
+        const feedStatus = live ? (live.taf ? 'BMKG API · TAF received' : 'BMKG API · no usable TAF') :
+            airportRequest ? 'Checking BMKG API…' : 'BMKG API unavailable';
+        el('issued-taf-api-status').textContent = airportUrl ? feedStatus + checked : '';
+        const observation = live?.observation;
+        const showObservation = observation && now - Date.parse(observation.observed_at_utc) <= 3600000;
+        el('issued-taf-api-observation').hidden = !showObservation;
+        el('issued-taf-api-metar').textContent = showObservation ?
+            `${label(Date.parse(observation.observed_at_utc), 'WITA')}\n${observation.raw}` : '';
 
         const view = comparison(now);
         const next = view.rows[0];
@@ -230,7 +289,7 @@ function setupForecastReferences() {
         const result = el('issued-taf-import-status');
         try {
             const now = Date.now();
-            taf(now);
+            availableTafs(now);
             const record = {...reference.parseTaf(el('issued-taf-input').value, el('issued-taf-date').value, el('issued-taf-reference').value), received_utc:iso(now)};
             if (record.issued > now || now - record.issued > 72 * 3600000) throw new Error('Use an issued message from the last 72 hours.');
             if (!records.some(other => other.raw === record.raw && other.issued === record.issued)) {
@@ -255,6 +314,17 @@ function setupForecastReferences() {
         return request;
     }
 
+    function refreshAirport() {
+        const now = Date.now();
+        if (!airportUrl || airportRequest || document.hidden || now - airportAttempt < reference.AVIATION_CACHE) return;
+        airportAttempt = now;
+        airportRequest = fetch(airportUrl, { credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(8000) })
+            .then(response => { if (!response.ok) throw new Error('BMKG aviation unavailable'); return response.json(); })
+            .then(payload => { airport = reference.parseAirport(payload, Date.now()); airportFailed = false; })
+            .catch(() => { airportFailed = true; })
+            .finally(() => { airportRequest = null; render(); });
+    }
+
     el('bmkg-tanggetada-refresh').addEventListener('click', refresh);
     el('issued-taf-clear').addEventListener('click', () => {
         clear();
@@ -264,6 +334,19 @@ function setupForecastReferences() {
     el('bmkg-tanggetada-detail').addEventListener('toggle', render);
     render();
     refresh();
-    setInterval(render, 30000);
-    return { snapshot: (now,period) => { taf(now); return { taf: period?reference.tafForPeriod(records,period,now):taf(now), tafHistory: [...records], bmkg: comparison(now,period) }; } };
+    refreshAirport();
+    setInterval(() => { refreshAirport(); render(); }, 30000);
+    document.addEventListener('visibilitychange', refreshAirport);
+    return { snapshot: (now, period) => {
+        const entries = availableTafs(now);
+        const live = currentAirport(now);
+        const observation = live?.observation;
+        return {
+            taf: period ? reference.tafForPeriod(entries, period, now) : reference.tafAt(entries, now),
+            tafHistory: [...entries],
+            airport: { checked_at_utc: airport ? iso(airport.checked) : null, current: Boolean(live),
+                observation: observation && now - Date.parse(observation.observed_at_utc) <= 3600000 ? observation : null },
+            bmkg: comparison(now, period)
+        };
+    } };
 }
