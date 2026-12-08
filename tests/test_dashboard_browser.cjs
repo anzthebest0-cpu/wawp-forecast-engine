@@ -16,7 +16,7 @@ const values=Object.fromEntries(rows.map((r,i)=>[r.Datetime,i===2?null:i%4]));
 const individual={Preview_Manifest:manifest,Temperature:{ECMWF_HRES:Object.fromEntries(rows.map(r=>[r.Datetime,r.Temperature]))},Dewpoint:{ECMWF_HRES:Object.fromEntries(rows.map(r=>[r.Datetime,r.Dewpoint]))},'Wind Speed':{ECMWF_HRES:Object.fromEntries(rows.map(r=>[r.Datetime,r.Wind]))},Rainfall:{ECMWF_HRES:values,GFS_GLOBAL:values},Model_Metadata:{}};
 const archive={metrics:{Month:{Temperature:{overall:{ECMWF_HRES:{MAE:1,RMSE:1.2,Bias:0.2}}},Rainfall:{overall:{ECMWF_HRES:{HSS:.3,CSI:.4}},significance:{fused:{dm_stat:1,p_value:.01,nw_bandwidth:4}}}}}};
 async function fixture(browser,mode,viewport){
-  const page=await browser.newPage({viewport});
+  const page=await browser.newPage({viewport,hasTouch:mode==='fresh'});
   const errors=[],requested=[];let documentRequests=0,releaseMembers;const memberGate=new Promise(resolve=>releaseMembers=resolve);
   let awosRequests=0,chartRequests=[];
   const proxy='https://awos-fixture.invalid/awos';
@@ -257,6 +257,41 @@ async function fixture(browser,mode,viewport){
   await open('tab-verify');assert.equal(requested.filter(x=>x==='latest_performance.json').length,1);
   if(mode==='fresh'){
     await open('tab-spread');
+    const plot=loc('#trace-chart'),grid=plot.locator('.apexcharts-grid');
+    const guide=plot.locator('.terminal-crosshair'),time=loc('#trace-time');
+    await loc('#trace-param').selectOption('Rainfall');
+    await guide.waitFor({state:'visible'});
+    const pointAt=async index=>{
+      await grid.scrollIntoViewIfNeeded();
+      return plot.evaluate((mount,i)=>{
+        const grid=gridRect(mount),bounds=terminalBounds(terminalState.rows);
+        const epoch=previewValidEpoch(terminalState.rows[i].Datetime);
+        return {epoch,x:grid.left+grid.width*(epoch-bounds.min)/(bounds.max-bounds.min),
+          y:grid.top+grid.height/2,top:grid.top,bottom:grid.bottom};
+      },index);
+    };
+    const selected=async point=>{
+      await page.waitForFunction(epoch=>document.getElementById('trace-time').dateTime===new Date(epoch).toISOString(),point.epoch);
+      const box=await guide.boundingBox();
+      assert(Math.abs(box.x-point.x)<=2&&Math.abs(box.y-point.top)<=2&&Math.abs(box.y+box.height-point.bottom)<=2,
+        'Selected hour guide must be aligned to the plotted hour and contained by the plot');
+    };
+    const desktopPoint=await pointAt(1);
+    await page.mouse.move(desktopPoint.x,desktopPoint.y);
+    await selected(desktopPoint);
+    assert.match(await time.textContent(),/UTC$/);
+    assert.deepEqual(await loc('#trace-values strong').allTextContents(),['1.0 mm','1.0 mm']);
+    assert.equal(await plot.locator('.apexcharts-tooltip.apexcharts-active').count(),0);
+    await plot.press('ArrowRight');
+    await selected(await pointAt(2));
+    assert.deepEqual(await loc('#trace-values strong').allTextContents(),['—','—']);
+    await page.setViewportSize({width:390,height:844});
+    await page.waitForFunction(()=>document.querySelector('#trace-chart .apexcharts-svg')?.getBoundingClientRect().width<=390);
+    const phonePoint=await pointAt(3);
+    await page.touchscreen.tap(phonePoint.x,phonePoint.y);
+    await selected(phonePoint);
+    assert(await loc('#trace-readout').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.setViewportSize(viewport);
     const trace=loc('#trace-models input[data-trace-model="ECMWF_HRES"]');
     await trace.waitFor();await trace.uncheck();
     await loc('#preview-zone').selectOption('WITA');

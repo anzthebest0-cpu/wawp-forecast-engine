@@ -1470,6 +1470,16 @@ body:not(.point-active) .preview-controls{display:none;}
 .chart-track:last-child{border-bottom:0;}
 .terminal-crosshair{position:absolute;border-left:1.5px solid var(--cyan);pointer-events:none;z-index:2;width:0;}
 .terminal-crosshair[hidden]{display:none;}
+#trace-chart{position:relative;min-width:0;}
+#trace-chart[tabindex="0"]{cursor:crosshair;}
+#trace-chart:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+#trace-chart .terminal-crosshair{border-left:1px dashed var(--cyan);}
+#trace-readout{display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 14px;padding:7px 9px;background:var(--bg-tertiary);border-radius:5px;font-size:.76rem;line-height:1.35;}
+#trace-readout[hidden]{display:none;}
+#trace-time{color:var(--text-primary);font-weight:650;font-variant-numeric:tabular-nums;}
+#trace-values{display:flex;flex-wrap:wrap;gap:5px 12px;margin:0;padding:0;list-style:none;}
+#trace-values li{display:flex;align-items:center;gap:5px;color:var(--text-secondary);}
+#trace-values strong{color:var(--text-primary);font-variant-numeric:tabular-nums;white-space:nowrap;}
 .wind-barb-track{border-bottom:1px solid var(--border-glass);padding:5px 0;}
 .wind-barb-track .wind-barb-cell{background:transparent;border:0;border-right:1px solid var(--border-glass);border-radius:0;cursor:pointer;font:inherit;width:70px;}
 .wind-barb-track .wind-barb-cell.chosen{background:var(--cyan-glow);outline:1px solid var(--cyan);outline-offset:-1px;}
