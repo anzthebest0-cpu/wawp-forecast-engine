@@ -21,7 +21,7 @@ assert.ok(html.includes('Automated TAF withheld'));
 assert.ok(a.aviationSources.some(x=>x.url.endsWith('sigwx_medium_level.php')));
 assert.ok(a.aviationSources.some(x=>x.url.endsWith('sigwx_high_level.php')));
 assert.ok(!a.aviationSources.some(x=>x.id==='sigmet'));assert.ok(html.includes('BMKG SIGMET'));
-assert.ok(html.includes('Official aviation observations'));
+assert.ok(!html.includes('Manual observations and official source links'));
 assert.ok(!html.includes('rason_wind_streamlines'));
 for(const id of ['enso','iod','sst','mjo','waves','kelvin','regional-olr'])assert.ok(a.sources.find(x=>x.id===id).image);
 const aviation=id=>a.aviationSources.find(x=>x.id===id);

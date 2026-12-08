@@ -14,13 +14,13 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-reference.js?v=6-bmkg-aviation"></script>
+    <script src="forecast-reference.js?v=7-latest-taf"></script>
     <script src="report-evidence.js?v=2"></script>
-    <script src="shift-report.js?v=7-bmkg-aviation"></script>
-    <script src="forecast-workflow.js?v=p21-brief-report"></script>
+    <script src="shift-report.js?v=8-single-metar"></script>
+    <script src="forecast-workflow.js?v=p22-single-metar"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
-    <script src="observation-ui.js?v=9-unified"></script>
+    <script src="observation-ui.js?v=10-single-metar"></script>
     <script src="brief-comparison.js?v=1"></script>
     <script src="awos-history-ui.js?v=p11-mobile"></script>
     <script src="remote-observations.js?v=7-map-desk"></script>
@@ -28,7 +28,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p23-brief-report">
+    <link rel="stylesheet" href="style.css?v=p24-latest-taf">
 </head>
 <body>
 
@@ -127,21 +127,9 @@
 <section class="panel forecast-references" id="forecast-references" tabindex="-1" aria-label="Issued and official forecasts">
  <div class="forecast-reference" id="issued-taf-reference-panel">
   <div class="brief-heading"><h3>WAWP issued TAF</h3><a href="https://web-aviation.bmkg.go.id/web/taf.php" target="_blank" rel="noopener noreferrer">BMKG Aviation ↗</a></div>
-  <p id="issued-taf-status" class="section-note" role="status">No issued TAF imported</p>
-  <p class="section-note"><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG Sultan Bantilan · WAWP TAF mirror ↗</a></p>
+  <p id="issued-taf-status" class="section-note" role="status">Awaiting issued TAF</p>
   <p id="issued-taf-api-status" class="section-note" role="status"></p><p id="issued-taf-validity" class="section-note"></p><p id="issued-taf-source" class="section-note"></p>
-  <details id="issued-taf-original" hidden><summary>Original TAF code</summary><pre id="issued-taf-code"></pre></details>
-  <details id="issued-taf-api-observation" hidden><summary>BMKG METAR / SPECI</summary><pre id="issued-taf-api-metar"></pre></details>
-  <details id="issued-taf-previous" hidden><summary>Other available messages</summary><ul id="issued-taf-history"></ul></details>
-  <details><summary>Import issued message</summary>
-   <p class="section-note">Copy the WAWP message from BMKG Aviation or the station archive. The import stays in this tab for up to 12 hours.</p>
-   <form id="issued-taf-import" class="shift-note-grid">
-    <label>Original WAWP TAF<textarea id="issued-taf-input" rows="2" maxlength="4000" required></textarea></label>
-    <label>Issue date (UTC)<input id="issued-taf-date" type="date" required></label>
-    <label>Official source / issue reference<input id="issued-taf-reference" maxlength="160" required></label>
-    <div class="shift-actions"><button type="submit">Import TAF</button><button id="issued-taf-clear" type="button">Clear imports</button><span id="issued-taf-import-status" role="status"></span></div>
-   </form>
-  </details>
+  <pre id="issued-taf-code" aria-label="Latest issued WAWP TAF code" hidden></pre>
  </div>
  <div class="forecast-reference">
   <div class="brief-heading"><h3>Desa Tanggetada</h3><a href="https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.01.18.2002" target="_blank" rel="noopener noreferrer">BMKG ↗</a></div>
@@ -332,7 +320,7 @@
         <!-- Tab 5: Regional Charts -->
         <section id="tab-observations" class="tab-pane" aria-labelledby="station-heading">
  <div class="header-bar"><div><h2 id="station-heading">Station Observations</h2><p class="section-note">WAWP · live surface conditions, aviation reports and recent evolution</p></div><div class="observation-links"><button type="button" data-open-tab="tab-nowcast">Nowcast &amp; remote sensing</button></div></div>
- <details class="panel station-detail" open><summary>Station observations · live AWOSnet and manual inputs</summary>            <div class="panel observation-overview" aria-labelledby="observation-title">
+ <details class="panel station-detail" open><summary>Station observations · AWOSnet and aviation reports</summary>            <div class="panel observation-overview" aria-labelledby="observation-title">
 
 <div class="obs-station-head">
  <div><h3 id="observation-title">WAWP · Sangia Nibandera Airport</h3><p id="obs-status" role="status" class="section-note">AWOSnet — awaiting validated snapshot</p>
@@ -376,21 +364,6 @@
  <div class="obs-grid"><div><span>QNH · independent sensor field</span><strong id="obs-qnh_hpa">—</strong></div><div><span>10-min temperature</span><strong id="obs-temperature_10min_c">—</strong></div><div><span>10-min dewpoint</span><strong id="obs-dewpoint_10min_c">—</strong></div><div><span>Solar radiation</span><strong id="obs-solar_wm2">—</strong></div></div>
  <p id="obs-epoch-note" class="section-note"></p>
  <p class="section-note">AWOS display labels wind magnetic; XML reference is not independently reconciled. No runway-relative calculation. METAR group reference: FEW 1–2 oktas; SCT 3–4; BKN 5–7; OVC 8. Missing groups and slash codes are not inferred. Visibility, weather and sky are report-derived, not validated direct sensors.</p>
-</details>
-<details class="obs-support"><summary>Manual observations and official source links</summary>
-                <details class="obs-manual"><summary>Import a locally prepared AWOSnet snapshot (JSON)</summary>
-                  <p class="section-note">Authorized, manually normalized snapshot only. Confirm UTC timestamp, units and wind reference. File stays in browser memory; not uploaded or archived. Values withheld after 5 minutes (internal display policy).</p>
-                  <label for="obs-file">Local snapshot file</label> <input id="obs-file" type="file" accept=".json,application/json">
-                </details>
-                  <details class="obs-manual"><summary>Paste a report from an authorized source</summary>
-                    <label for="obs-metar-date">Full UTC report date</label><input id="obs-metar-date" type="date">
-                    <label for="obs-metar-input">WAWP METAR / SPECI (one line)</label><textarea id="obs-metar-input" rows="2" maxlength="400"></textarea>
-                    <button id="obs-metar-apply" type="button">Display report</button>
-                  </details>
-
- <div class="observation-links"><button id="obs-clear" type="button">Clear local observations</button></div>
- <p class="section-note">Station and report times are checked, not full code validity or authenticity. Supplemental guidance; reports withheld after 60 minutes. A new AWOS snapshot can replace manual input.</p>
-                <div class="observation-links"><a href="http://wawp.awosnet.com/" target="_blank" rel="noopener noreferrer">Open AWOSnet</a><a href="https://www.bmkg.go.id/cuaca/bandara/WAWP" target="_blank" rel="noopener noreferrer">BMKG WAWP weather</a><a href="https://stamet-tolitoli.bmkg.go.id/cuaca/penerbangan?icao=WAWP" target="_blank" rel="noopener noreferrer">BMKG METAR mirror</a><a href="https://web-aviation.bmkg.go.id/web/observation.php" target="_blank" rel="noopener noreferrer">Official aviation observations</a><button type="button" data-open-tab="tab-persistency">Observation archive</button></div>
 </details>
                 <p class="observation-note">AWOSnet is retrieved through the configured HTTPS relay. The upstream source uses unauthenticated HTTP. Automatic retrieval runs every 60 seconds while the browser tab is visible; values older than 5 minutes or failed retrievals are withheld. Source clock and redistribution are gated by the relay operator. The legacy AWOS screen labels wind magnetic; the XML bearing reference has not been independently reconciled. No observation archive is created.</p>
             </div>

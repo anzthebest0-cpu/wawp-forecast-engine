@@ -25,7 +25,7 @@ function snapshot(data,now){
 }
 function report(raw,date,now){
     if(typeof raw!=='string'||raw.length>400||/[\x00-\x1f\x7f]/.test(raw.trim()))throw Error('Enter one METAR/SPECI line only.');
-    const text=raw.trim().toUpperCase().replace(/\s+/g,' ').replace(/=$/,'').trim();
+    const text=raw.trim().toUpperCase().replace(/[\s|]+/g,' ').replace(/=$/,'').trim();
     const m=/^(METAR|SPECI)(?: COR)? WAWP (\d{2})(\d{2})(\d{2})Z(?: |$)/.exec(text);
     if(!m||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date.slice(8)!==m[2])throw Error('WAWP METAR/SPECI and matching full UTC report date required.');
     if(/\bNIL\b/.test(text))throw Error('NIL report has no observation.');
@@ -131,8 +131,8 @@ function renderObservationModelContext(){
 }
 function setupObservationPanel(){
     const el=id=>document.getElementById(id);
-    if(!el('obs-file'))return;
-    let sample=null,metar=null,importVersion=0,sourceError='',metarError='',reportSource='manually entered',sampleSource='manually imported',retrievedAt=null;
+    if(!el('obs-status'))return;
+    let sample=null,metar=null,bmkgMetar=null,sourceError='',metarError='',retrievedAt=null;
     let endpoint=null;try{const raw=document.querySelector('meta[name="titan-awos-proxy"]')?.content;if(raw){const url=new URL(raw,location.origin);const local=url.protocol==='http:'&&url.hostname==='127.0.0.1'&&url.origin===location.origin&&location.hostname==='127.0.0.1';if((url.protocol==='https:'||local)&&!url.username&&!url.password&&!url.search&&!url.hash&&url.pathname==='/awos')endpoint=url.href;}}catch(_){}
     let metarEndpoint=null;
     try{const raw=document.querySelector('meta[name="titan-metar-proxy"]')?.content;if(raw){const u=new URL(raw);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash&&u.pathname==='/metar')metarEndpoint=u.href;}}catch(_){}
@@ -147,19 +147,25 @@ function setupObservationPanel(){
     const render=()=>{
         const now=Date.now(),a=sample?TitanObservation.age(sample.at,now,5):null;
         const autoRecent=liveMetar&&TitanObservation.age(liveMetar.at,now,60).state==='recent';
-        const useAuto=autoRecent&&(!metar||liveMetar.at>metar.at);
-        const current=useAuto?liveMetar:metar,currentSource=useAuto?'NOAA AWC relay':reportSource,r=current?TitanObservation.age(current.at,now,60):null;
-        el('obs-status').textContent=sourceError||(!sample?(endpoint?'Not connected — awaiting verified snapshot':'Not connected — live AWOSnet is not configured'):a.state==='recent'?'Recent '+sampleSource+' snapshot · '+a.minutes+' min old':'Stale or invalid snapshot — values withheld');
+        const reports=[
+            {report:metar,source:'AWOSnet snapshot'},
+            {report:liveMetar,source:'NOAA AWC relay'},
+            {report:bmkgMetar,source:'BMKG Aviation API'}
+        ].filter(x=>x.report&&TitanObservation.age(x.report.at,now,60).state==='recent')
+            .sort((x,y)=>y.report.at-x.report.at);
+        const current=reports[0]?.report??metar;
+        const r=current?TitanObservation.age(current.at,now,60):null;
+        el('obs-status').textContent=sourceError||(!sample?(endpoint?'Not connected — awaiting verified snapshot':'Not connected — live AWOSnet is not configured'):a.state==='recent'?'Recent proxy snapshot · '+a.minutes+' min old':'Stale or invalid snapshot — values withheld');
         el('obs-time').textContent=sample?'Confirmed source display clock: '+stamp(sample.at):'Sensor observation time: —';
         el('obs-retrieved').textContent=retrievedAt!==null?'Retrieved at: '+stamp(retrievedAt):'';
-        el('obs-poll-status').textContent=!endpoint?'Live feed unavailable in TITAN: AWOSnet serves HTTP; a permitted HTTPS relay is required. Open AWOSnet directly or import a local snapshot.':!enabled?'Automatic retrieval paused':document.visibilityState!=='visible'?'Paused while browser tab is hidden':'Automatic retrieval every 60 s while visible';
+        el('obs-poll-status').textContent=!endpoint?'Live AWOSnet unavailable in TITAN; a permitted HTTPS relay is required.':!enabled?'Automatic retrieval paused':document.visibilityState!=='visible'?'Paused while browser tab is hidden':'Automatic retrieval every 60 s while visible';
         el('obs-epoch-note').textContent=sample&&sample.epochOffset!==null?'Raw XML epoch offset from display clock: '+sample.epochOffset+' s. Not used as UTC observation time.':'';
         for(const [key,unit] of fields){
             const v=sample&&a.state==='recent'?sample.values[key]:null;
             el('obs-'+key).textContent=v===null?'—':String(v)+unit;
         }
-        const conflict=autoRecent&&metar&&liveMetar.at===metar.at&&liveMetar.text!==metar.text;
-        el('obs-metar-status').textContent=conflict?'Same-time report conflict — check original providers':(!current?(metarError||'No manually entered report'):r.state==='recent'?'Recent '+currentSource+' report · '+r.minutes+' min old':'Historical/stale report — not current');
+        const conflict=current&&reports.some(({report})=>report.at===current.at&&report.text!==current.text);
+        el('obs-metar-status').textContent=conflict?'Same-time report conflict — check original providers':(!current?(metarError||'No recent report received'):r.state==='recent'?'Recent '+reports[0].source+' report · '+r.minutes+' min old':'Historical/stale report — not current');
         el('obs-metar-time').textContent=current?'Report observation time: '+stamp(current.at):'Report observation time: —';
         el('obs-metar-text').textContent=current&&r.state==='recent'&&!conflict?current.text:'—';
         // All visual fields share the existing freshness gate; report groups
@@ -173,17 +179,29 @@ function setupObservationPanel(){
         put('obs-report-visibility',groups.visibility);put('obs-report-weather',groups.weather);put('obs-report-sky',groups.sky);
         put('obs-report-qnh',groups.qnh);put('obs-report-variable',groups.variable);put('obs-report-wind',groups.wind);
         put('obs-report-group-time',validReport?'Report groups · '+stamp(current.at):'Report groups · unavailable');
-        setLiveObservationContext(recent&&sampleSource==='proxy'?sample:null);
+        setLiveObservationContext(recent?sample:null);
         const fresh=el('obs-live-indicator');if(fresh){fresh.dataset.state=recent?'recent':'unavailable';fresh.textContent=recent?'Recent snapshot':'No current snapshot';}
         const state=el('obs-metar-live-status');
         if(state)state.textContent=!metarEndpoint?'Independent METAR relay not configured.':!metarEnabled?'Independent METAR retrieval paused.':document.visibilityState!=='visible'?'Independent METAR retrieval paused while hidden.':liveError|| (autoRecent?'Independent NOAA AWC report received · '+stamp(liveMetar.at):'Awaiting a recent WAWP report.');
     };
-    const ingest=(data,source)=>{sample=TitanObservation.snapshot(data,Date.now());sampleSource=source;retrievedAt=null;metar=null;metarError='';if(source==='proxy'){const t=TitanObservation.utc(data.retrieved_at_utc);if(!Number.isFinite(t)||t>Date.now()||Date.now()-t>120000||t<sample.at)throw Error('Invalid retrieval timestamp');retrievedAt=t;}if(data.metar_text&&data.metar_date_utc){try{metar=TitanObservation.report(data.metar_text,data.metar_date_utc,Math.min(Date.now(),sample.at));reportSource='AWOSnet snapshot';}catch(err){metarError='Embedded report rejected: '+err.message;}}};
+    const ingest=data=>{
+        const now=Date.now();
+        sample=TitanObservation.snapshot(data,now);
+        const t=TitanObservation.utc(data.retrieved_at_utc);
+        if(!Number.isFinite(t)||t>now||now-t>120000||t<sample.at)throw Error('Invalid retrieval timestamp');
+        retrievedAt=t;
+        metar=null;
+        metarError='';
+        if(data.metar_text&&data.metar_date_utc){
+            try{metar=TitanObservation.report(data.metar_text,data.metar_date_utc,sample.at);}
+            catch(err){metarError='Embedded report rejected: '+err.message;}
+        }
+    };
     const poll=async()=>{
         if(!visible()||controller)return;
         clearTimeout(timer);timer=null;const token=++generation,abort=new AbortController();controller=abort;
         const deadline=setTimeout(()=>abort.abort(),9000);
-        try{const response=await fetch(endpoint,{cache:'no-store',credentials:'omit',redirect:'error',signal:abort.signal});if(!response.ok)throw Error('Proxy unavailable');const data=await response.json();if(token!==generation||!visible())return;ingest(data,'proxy');sourceError='';}
+        try{const response=await fetch(endpoint,{cache:'no-store',credentials:'omit',redirect:'error',signal:abort.signal});if(!response.ok)throw Error('Proxy unavailable');const data=await response.json();if(token!==generation||!visible())return;ingest(data);sourceError='';}
         catch(_){if(token===generation){sample=null;metar=null;retrievedAt=null;sourceError='AWOSnet proxy unavailable — values withheld';}}
         finally{clearTimeout(deadline);if(token===generation){controller=null;render();if(visible())timer=setTimeout(poll,60000);}}
     };
@@ -199,34 +217,24 @@ function setupObservationPanel(){
         }catch(_){if(token===metarGeneration){liveMetar=null;liveError='Independent METAR relay unavailable or invalid — live report withheld.';}}
         finally{clearTimeout(deadline);if(token===metarGeneration){metarController=null;render();if(metarVisible())metarTimer=setTimeout(pollMetar,300000);}}
     };
-    const pause=()=>{enabled=false;stop();render();};
     const auto=el('obs-metar-auto');
     if(auto){auto.checked=metarEnabled;auto.disabled=!metarEndpoint;el('obs-metar-live-controls').hidden=!metarEndpoint;
         auto.addEventListener('change',()=>{metarEnabled=auto.checked;stopMetar();if(!metarEnabled)liveMetar=null;render();if(metarVisible())pollMetar();});
     }
     el('obs-live-controls').hidden=!endpoint;el('obs-refresh').disabled=!endpoint;el('obs-auto').disabled=!endpoint;
-    el('obs-refresh').addEventListener('click',()=>{if(!endpoint)return;++importVersion;enabled=true;el('obs-auto').checked=true;stop();poll();});
-    el('obs-auto').checked=enabled;el('obs-auto').addEventListener('change',()=>{enabled=el('obs-auto').checked;if(enabled)++importVersion;stop();render();if(visible())poll();});
+    el('obs-refresh').addEventListener('click',()=>{if(!endpoint)return;enabled=true;el('obs-auto').checked=true;stop();poll();});
+    el('obs-auto').checked=enabled;el('obs-auto').addEventListener('change',()=>{enabled=el('obs-auto').checked;stop();render();if(visible())poll();});
     document.addEventListener('visibilitychange',()=>{stop();stopMetar();render();if(visible())poll();if(metarVisible())pollMetar();});
     window.addEventListener('pagehide',()=>{stop();stopMetar();});window.addEventListener('pageshow',e=>{if(e.persisted){if(visible())poll();if(metarVisible())pollMetar();}});
-    el('obs-file').addEventListener('change',async e=>{
-        pause();el('obs-auto').checked=false;const version=++importVersion,f=e.target.files[0];sample=null;retrievedAt=null;sourceError='';metar=null;metarError='';reportSource='manually entered';render();
-        if(!f)return;
-        try{
-            if(f.size>16384)throw Error('Snapshot exceeds 16 KB.');
-            const data=JSON.parse(await f.text());
-            if(version!==importVersion)return;
-            ingest(data,'manually imported');
-        }catch(err){if(version!==importVersion)return;sourceError='Import rejected: '+err.message;sample=null;}
+    document.addEventListener('titan:bmkg-observation',({detail})=>{
+        bmkgMetar=null;
+        if(detail){
+            try{
+                const report=TitanObservation.report(detail.raw,detail.observed_at_utc.slice(0,10),Date.now());
+                if(report.at===Date.parse(detail.observed_at_utc))bmkgMetar=report;
+            }catch(_){ /* Invalid BMKG report is ineligible. */ }
+        }
         render();
     });
-    el('obs-metar-date').value=new Date().toISOString().slice(0,10);
-    el('obs-metar-apply').addEventListener('click',()=>{
-        metarError='';metar=null;reportSource='manually entered';
-        try{metar=TitanObservation.report(el('obs-metar-input').value,el('obs-metar-date').value,Date.now());}
-        catch(err){metarError='Report rejected: '+err.message;}
-        render();
-    });
-    el('obs-clear').addEventListener('click',()=>{metarEnabled=false;stopMetar();liveMetar=null;liveError='';if(auto)auto.checked=false;pause();el('obs-auto').checked=false;++importVersion;sample=null;metar=null;retrievedAt=null;sourceError='';metarError='';el('obs-file').value='';el('obs-metar-input').value='';render();});
     render();setInterval(render,10000);if(visible())poll();if(metarVisible())pollMetar();
 }
