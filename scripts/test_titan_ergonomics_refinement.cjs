@@ -63,7 +63,8 @@ async function fixture(browser,width,height,expiryMs=H){
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  await p.screenshot({animations:'disabled',path:'titan-review-screenshots/nowcast-workspace-'+width+'.png'});
  await p.locator('#tab-nowcast [data-open-tab="tab-observations"]').click();assert(await p.locator('#obs-status').isVisible());
- await selectSection(p,'tab-intel');await p.locator('[data-brief-product="ir"]').click();
+ await selectSection(p,'tab-intel');await p.locator('.brief-nowcast [data-open-tab="tab-nowcast"]').click();
+ if(width<=900)await p.locator('#remote-product-select').selectOption('ir');else await p.locator('[data-product="ir"]').click();
  await p.locator('#remote-media img').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert.equal(remoteRequests.length,2);
  if(width<=900){
   const image=await p.locator('#remote-media img').boundingBox(),status=await p.locator('#remote-status').boundingBox(),quick=await p.locator('.remote-quick').boundingBox();
