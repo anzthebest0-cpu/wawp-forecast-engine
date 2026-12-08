@@ -116,6 +116,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/titan_workflow_readiness.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/workflow-readiness.json"
+      - name: Retrieve validated BMKG Tanggetada snapshot (optional public reference)
+        run: python scripts/fetch_bmkg_tanggetada.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/bmkg-tanggetada.json"
       - name: Verify TITAN mobile and desktop controls including hash navigation before deployment
         run: |
           set -euo pipefail

@@ -30,7 +30,9 @@ async function fixture(browser,width,height,expiryMs=H){
  assert.match(await p.locator('#preview-safety-banner').textContent(),/^CURRENT POINT PREVIEW/);
  assert.match(await p.locator('#point-expiry').textContent(),/^Expires /);
  assert.equal(await p.locator('#mobile-section-select').isVisible(),width<=900);
- assert(requests.every(x=>['/data/taf_guidance.json','/data/individual_models.json'].includes(x)),'Reference exports must remain lazy');
+ // The inline BMKG reference is intentionally eager; historical exports remain lazy.
+ assert(requests.every(x=>['/data/taf_guidance.json','/data/individual_models.json','/data/bmkg-tanggetada.json'].includes(x)),'Historical reference exports must remain lazy');
+ assert(requests.filter(x=>x==='/data/bmkg-tanggetada.json').length<=1,'Do not duplicate the inline BMKG snapshot request');
  if(expiryMs!==H){
    await selectSection(p,'tab-meteogram');
    await p.waitForFunction(()=>document.getElementById('pull-status').textContent==='Expired',{},{timeout:15000});

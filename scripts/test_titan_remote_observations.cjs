@@ -16,26 +16,21 @@ const n=Date.parse("2026-11-27T03:00:00Z");assert.equal(age("2026-11-27T02:30",n
  assert.match(await p.locator("#brief-history-status").textContent(),/6 h window · 2 samples/);
  assert.equal(await p.locator("#brief-history-tracks svg[aria-label*='WITA time axis']").count(),3);
  assert.equal(historyRequests,1,"Briefing should share the existing history request");
- const geometry=await p.evaluate(()=>Object.fromEntries([".brief-station",".brief-satellite",".brief-history",".brief-guidance"].map(s=>[s,Math.round(document.querySelector(s).getBoundingClientRect().top)])));
- if(width===390)assert(geometry[".brief-station"]<geometry[".brief-guidance"]&&geometry[".brief-guidance"]<geometry[".brief-satellite"],JSON.stringify(geometry));
- else assert(Math.abs(geometry[".brief-station"]-geometry[".brief-guidance"])<=1&&Math.abs(geometry[".brief-station"]-geometry[".brief-satellite"])<=1,JSON.stringify(geometry));
- assert(Math.max(geometry[".brief-guidance"],geometry[".brief-satellite"])<geometry[".brief-history"],JSON.stringify(geometry));
+ const geometry=await p.evaluate(()=>Object.fromEntries([".brief-station",".brief-satellite",".brief-history"].map(s=>[s,Math.round(document.querySelector(s).getBoundingClientRect().top)])));
+ assert.equal(await p.locator('#tab-intel #brief-comparison').count(),0);
+ if(width===390)assert(geometry[".brief-station"]<geometry[".brief-satellite"],JSON.stringify(geometry));
+ else assert(Math.abs(geometry[".brief-station"]-geometry[".brief-satellite"])<=1,JSON.stringify(geometry));
+ assert(geometry[".brief-satellite"]<geometry[".brief-history"],JSON.stringify(geometry));
  console.log("TITAN_BRIEFING_GEOMETRY",width,JSON.stringify(geometry));
- if(width===1366)assert(geometry[".brief-guidance"]<768,"Compact comparison must start within duty laptop viewport");
- assert.equal(await p.locator('.brief-guidance-detail').evaluate(e=>e.open),false);
- await p.waitForFunction(()=>document.getElementById('brief-compare-sensor-time').textContent.includes('WITA'));
- await p.evaluate(()=>{const now=Date.now(),h=3600000,nearest=Math.round(now/h)*h,next=(Math.floor(now/h)+1)*h;setLiveObservationContext({...obsContext.sample,at:now});const times=[...new Set([nearest,next,next+h,next+2*h])];const rows=times.map(t=>({Datetime:new Date(t+8*h).toISOString().slice(0,19).replace('T',' '),Temperature:26,Dewpoint:25,Rain:t===next+h?1.2:0}));setObservationModelContext(rows,{contract:'raw-model-preview-v1',status:'model_only',as_of_utc:new Date(now-60000).toISOString(),expires_at_utc:new Date(now+h).toISOString()});});
- await p.waitForFunction(()=>document.getElementById('brief-compare-context').textContent.includes('Model shows rain ahead'));
+ if(width===1366)assert(geometry[".brief-satellite"]<768,"Satellite must start within duty laptop viewport");
  if(width===390){
-  const firstScreen=await p.evaluate(()=>{window.scrollTo(0,0);return Object.fromEntries(['#brief-awos-time','#brief-wind','#brief-rain','#brief-compare-model-rain-2','.brief-guidance','.brief-satellite'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [s,{top:r.top,bottom:r.bottom}];}));});
-  assert(firstScreen['#brief-compare-model-rain-2'].bottom<=844,JSON.stringify(firstScreen));
-  assert(firstScreen['.brief-guidance'].top<firstScreen['.brief-satellite'].top);
+  const firstScreen=await p.evaluate(()=>{window.scrollTo(0,0);return Object.fromEntries(['#brief-awos-time','#brief-wind','#brief-rain','#brief-qnh','.brief-satellite'].map(s=>{const r=document.querySelector(s).getBoundingClientRect();return [s,{top:r.top,bottom:r.bottom}];}));});
+  assert(firstScreen['#brief-qnh'].bottom<=844,JSON.stringify(firstScreen));
   console.log('TITAN_MOBILE_FIRST_SCREEN',JSON.stringify(firstScreen));
   await p.screenshot({path:'titan-review-screenshots/mobile-first-screen-390.png',animations:'disabled'});
  }
- assert.equal(await p.locator('#brief-compare-model-rain-1').textContent(),'1.2 mm');assert.equal(await p.locator('#brief-compare-temp').textContent(),'+2.0 °C');assert.equal(await p.locator('#brief-compare-dew').textContent(),'-1.0 °C');assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await p.locator('.brief-guidance-detail>summary').click();assert.equal(await p.locator('.brief-guidance-detail').evaluate(e=>e.open),true);await p.locator('.brief-guidance-detail>summary').click();
- assert.equal(await p.locator('#brief-compare-rain').textContent(),'0.0 mm');assert(await p.locator('#brief-satellite-map[src]').isVisible());
+ assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ assert(await p.locator('#brief-satellite-map[src]').isVisible());
  require("node:fs").mkdirSync("titan-review-screenshots",{recursive:true});
  await p.screenshot({path:"titan-review-screenshots/briefing-station-"+width+".png",animations:"disabled"});
  await selectSection(p,'tab-observations');

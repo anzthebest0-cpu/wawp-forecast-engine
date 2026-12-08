@@ -6,6 +6,7 @@ const HOUR = 3600000;
 const DAY = 24 * HOUR;
 const LOCATION = '74.01.18.2002';
 const BMKG_API = `https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=${LOCATION}`;
+const BMKG_SNAPSHOT = 'data/bmkg-tanggetada.json';
 const BMKG_PAGE = `https://www.bmkg.go.id/cuaca/prakiraan-cuaca/${LOCATION}`;
 const TAF_PAGE = 'https://web-aviation.bmkg.go.id/web/taf.php';
 const AVIATION_SOURCE = 'BMKG Aviation API';
@@ -139,11 +140,21 @@ function parseBmkg(payload) {
     return { analysis, rows: [...unique.values()] };
 }
 
+function parseBmkgSnapshot(payload, now) {
+    const retrieved = Date.parse(payload?.retrieved_at_utc);
+    if (payload?.schema !== 'titan-bmkg-tanggetada-v1' ||
+        payload.source !== BMKG_API || !Number.isFinite(retrieved) ||
+        retrieved > now || now - retrieved > DAY) throw new Error('Invalid or expired BMKG snapshot.');
+    const result = parseBmkg(payload.forecast);
+    if (result.analysis > retrieved || now - result.analysis > DAY) throw new Error('Expired BMKG analysis.');
+    return { ...result, readAt: retrieved };
+}
+
 const knots = kmh => Number.isFinite(kmh) ? kmh / 1.852 : null;
 const rounded = (number, unit) => Number.isFinite(number) ? `${Math.round(number)} ${unit}` : '—';
 const rain = number => Number.isFinite(number) ?
     number > 0 && number < .1 ? '<0.1 mm' : `${Math.round(number * 10) / 10} mm` : '—';
-const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, AVIATION_CACHE, parseAirport, parseTaf, tafAt, tafForPeriod, parseBmkg, knots, rounded, rain };
+const api = { BMKG_API, BMKG_SNAPSHOT, parseBmkgSnapshot, BMKG_PAGE, TAF_PAGE, AVIATION_CACHE, parseAirport, parseTaf, tafAt, tafForPeriod, parseBmkg, knots, rounded, rain };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.TitanForecastReference = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -263,7 +274,7 @@ function setupForecastReferences() {
         const view = comparison(now);
         const hasSlots = view.rows.length > 0;
         if (!request) el('bmkg-tanggetada-status').textContent = view.analysis === null ?
-            'BMKG forecast unavailable' : `Updated ${label(view.analysis, 'WITA')}${hasSlots ? '' : ' · no current slots'}`;
+            'BMKG forecast unavailable' : `Updated ${label(view.analysis, 'WITA')}${!view.fresh ? ' · expired' : hasSlots ? '' : ' · no current slots'}`;
         const table = el('bmkg-tanggetada-table');
         const titanTable = el('bmkg-tanggetada-titan');
         const matched = view.rows.filter(row => row.model);
@@ -284,9 +295,9 @@ function setupForecastReferences() {
     function refresh() {
         if (request) return request;
         el('bmkg-tanggetada-status').textContent = 'Checking BMKG forecast…';
-        request = fetch(reference.BMKG_API, { credentials: 'omit', signal: AbortSignal.timeout(8000) })
+        request = fetch(reference.BMKG_SNAPSHOT, { credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(8000) })
             .then(response => { if (!response.ok) throw new Error('BMKG fetch failed'); return response.json(); })
-            .then(payload => { bmkg = { ...reference.parseBmkg(payload), readAt: Date.now() }; })
+            .then(payload => { const next = reference.parseBmkgSnapshot(payload, Date.now()); if (!bmkg || next.analysis >= bmkg.analysis) bmkg = next; })
             .catch(() => { /* retain a prior eligible snapshot and its timestamp */ })
             .finally(() => { request = null; render(); });
         return request;
