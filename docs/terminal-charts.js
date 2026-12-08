@@ -17,6 +17,10 @@ function resetPointCharts(){
  for(const cleanup of cursorCleanup.values())cleanup();cursorCleanup.clear();terminalMounts.clear();
  for(const chart of pointCharts){try{chart.destroy();}catch(_){}}pointCharts.clear();traceChart=null;
  const advanced=terminalEl('advanced-meteogram');if(advanced)advanced.ontoggle=null;
+ terminalEl('trace-readout').hidden=true;
+ const trace=terminalEl('trace-chart');
+ trace.ontracehour=null;
+ trace.tabIndex=-1;
  for(const id of ['chart-wind','chart-wind-dir','chart-rain','chart-temp','chart-clouds','chart-pressure','chart-ttd','chart-rain-cumulative','spread-temp','spread-t-td','spread-wind','spread-rain','trace-chart','trace-models']){
   const m=terminalEl(id);if(m){delete m.dataset.rendered;m.replaceChildren();}
  }
@@ -42,6 +46,7 @@ function selectTerminalHour(i){
  for(const [label,key,unit] of [['Wind','Wind','kt'],['Direction','Wind Dir.','°'],['Gust','Gust','kt'],['Rain','Rain','mm/output h'],['Temp','Temperature','°C'],['Td','Dewpoint','°C']]){
   const b=document.createElement('span'),v=TitanPreview.numeric(row[key]);b.textContent=label+' '+(v===null?'—':v.toFixed(key==='Wind Dir.'?0:1)+' '+unit);root.append(b);}
  terminalEl('terminal-timeline')?.onterminalselect?.(i);
+ terminalEl('trace-chart')?.ontracehour?.(t);
  if(typeof syncUnifiedForecastTime==='function')syncUnifiedForecastTime(t);
  updateTerminalCrosshairs();
 }
@@ -119,6 +124,16 @@ function initAlignedTerminalCharts(data,rows,manifest){
 }
 function setupModelTraces(models,times){
  const root=terminalEl('trace-models'),param=terminalEl('trace-param'),mount=terminalEl('trace-chart'),note=terminalEl('trace-note');if(!root||!param||!mount)return;
+ const readout=terminalEl('trace-readout'),timeLabel=terminalEl('trace-time'),values=terminalEl('trace-values');
+ const units={'Wind Speed':'kt','Wind Gust':'kt',Rainfall:'mm',Temperature:'°C',Dewpoint:'°C',Pressure:'hPa'};
+ mount.onkeydown=event=>{
+  if(readout.hidden||!terminalCurrent()||event.altKey||event.ctrlKey||event.metaKey)return;
+  const last=terminalState.rows.length-1,index=terminalState.index;
+  const hours={ArrowLeft:Math.max(0,index-1),ArrowRight:Math.min(last,index+1),Home:0,End:last};
+  if(!Object.hasOwn(hours,event.key))return;
+  event.preventDefault();
+  selectTerminalHour(hours[event.key]);
+ };
  const keys=[...new Set(['Wind Speed','Wind Gust','Rainfall','Temperature','Dewpoint','Pressure'].flatMap(k=>Object.keys(models[k]||{})))];
  const ordered=[...Object.keys(TERMINAL_MODEL_STYLE).filter(k=>keys.includes(k)),...keys.filter(k=>!TERMINAL_MODEL_STYLE[k])];
  // Keep model identity across display settings reloads; preferences do not
@@ -131,12 +146,48 @@ function setupModelTraces(models,times){
  const dash=k=>Math.max(0,Object.keys(TERMINAL_MODEL_STYLE).indexOf(k))%3===1?4:Math.max(0,Object.keys(TERMINAL_MODEL_STYLE).indexOf(k))%3===2?7:0;
  const style=k=>TERMINAL_MODEL_STYLE[k]||[k,'#64748b'];
  for(const k of ordered){const l=document.createElement('label'),c=document.createElement('input'),sw=document.createElement('span');c.type='checkbox';c.checked=selected.has(k);c.dataset.traceModel=k;sw.className='model-swatch';sw.style.backgroundColor=style(k)[1];l.append(c,sw,document.createTextNode(style(k)[0]));root.append(l);c.onchange=()=>{if(c.checked){selected.add(k);hidden.delete(k);}else{selected.delete(k);hidden.add(k);}save();draw();};}
- function draw(){const gen=++traceGeneration;if(traceChart){pointCharts.delete(traceChart);traceChart.destroy();traceChart=null;}mount.replaceChildren();if(!terminalCurrent())return;
+ function draw(){
+  const gen=++traceGeneration;
+  if(traceChart){pointCharts.delete(traceChart);traceChart.destroy();traceChart=null;}
+  mount.replaceChildren();
+  mount.ontracehour=null;
+  mount.tabIndex=-1;
+  readout.hidden=true;
+  if(!terminalCurrent())return;
   const k=param.value,series=[],colors=[],dashes=[];
-  for(const m of ordered.filter(x=>selected.has(x))){const values=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!values.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data:values});colors.push(style(m)[1]);dashes.push(dash(m));}
+  for(const m of ordered.filter(x=>selected.has(x))){const data=times.map(t=>[previewValidEpoch(t),TitanPreview.numeric(models[k]?.[m]?.[t])]);if(!data.some(x=>x[1]!==null))continue;series.push({name:style(m)[0],data});colors.push(style(m)[1]);dashes.push(dash(m));}
   note.textContent=series.length+' displayed model traces. Missing values remain gaps. Colors identify models, not relative skill.';
   if(!series.length){mount.textContent='No matching values in the selected models.';return;}
-  const b=terminalBounds(terminalState.rows);const chart=new ApexCharts(mount,{...TITAN_BASE,chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false},events:{mounted:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);},updated:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);}}},series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},xaxis:{...previewXAxis(),min:b.min,max:b.max},yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},legend:{show:false},tooltip:{...TITAN_BASE.tooltip,shared:true}});
+  mount.ontracehour=epoch=>{
+   timeLabel.dateTime=new Date(epoch).toISOString();
+   timeLabel.textContent=titanPreviewLabel(epoch);
+   values.replaceChildren(...series.map(({name,data},i)=>{
+    const item=document.createElement('li');
+    const swatch=document.createElement('span');
+    swatch.className='model-swatch';
+    swatch.style.backgroundColor=colors[i];
+    swatch.setAttribute('aria-hidden','true');
+    const reading=document.createElement('strong');
+    const number=data.find(([valid])=>valid===epoch)?.[1];
+    reading.textContent=number==null?'—':(k==='Rainfall'&&number>0&&number<.1?'<0.1':number.toFixed(1))+' '+units[k];
+    item.append(swatch,document.createTextNode(name),reading);
+    return item;
+   }));
+  };
+  mount.ontracehour(previewValidEpoch(terminalState.rows[terminalState.index].Datetime));
+  mount.tabIndex=0;
+  readout.hidden=false;
+  const b=terminalBounds(terminalState.rows);
+  const chart=new ApexCharts(mount,{
+   ...TITAN_BASE,
+   chart:{...TITAN_BASE.chart,id:'titan-model-trace',type:'line',height:250,redrawOnParentResize:false,redrawOnWindowResize:false,animations:{enabled:false},
+    events:{mounted:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);},
+     updated:ctx=>{if(gen===traceGeneration)attachTerminalCursor(mount,terminalState.rows,ctx);}}},
+   series,colors,dataLabels:{enabled:false},stroke:{curve:'straight',width:2,dashArray:dashes},
+   xaxis:{...previewXAxis(),min:b.min,max:b.max,crosshairs:{show:false},tooltip:{enabled:false}},
+   yaxis:{labels:{formatter:v=>Number.isFinite(v)?v.toFixed(1):'—'},...(k==='Rainfall'||k.startsWith('Wind')?{min:0}:{})},
+   legend:{show:false},tooltip:{enabled:false}
+  });
   traceChart=chart;pointCharts.add(chart);chart.render().then(()=>{if(gen===traceGeneration&&terminalCurrent())attachTerminalCursor(mount,terminalState.rows,chart);}).catch(e=>{if(gen===traceGeneration){mount.textContent='Model trace unavailable; use individual model table.';console.error(e);}});
  }
  param.onchange=draw;draw();
