@@ -8,45 +8,83 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 const imagePattern = /^data:image\/(?:png|webp|jpeg);base64,[a-zA-Z0-9+/]+={0,2}$/;
 const iso = value => Number.isFinite(value) ? new Date(value).toISOString() : null;
 const pretty = (value, offset, zone) => Number.isFinite(value) ? `${new Date(value + offset * 3600000).toISOString().slice(0, 16).replace('T', ' ')} ${zone}` : '—';
+const utc = value => pretty(Date.parse(value), 0, 'UTC');
+const reference = typeof module !== 'undefined' && module.exports ? require('./forecast-reference.js') : root.TitanForecastReference;
+const orderCharts = charts => [...charts].sort((a, b) => Boolean(a.point) - Boolean(b.point));
 
 function manifestFor(report) {
     const { sources, charts } = report;
     return {
-        schema: 'wawp-shift-report-v1', station: 'WAWP', created_utc: iso(report.created),
-        report_id: report.id, implementation: 'titan-shift-report-v1',
-        issued_taf: sources.taf, issued_taf_import_history: sources.tafHistory,
+        schema: 'wawp-shift-report-v2', station: 'WAWP', created_utc: iso(report.created),
+        report_id: report.id, implementation: 'titan-shift-report-v2',
+        issued_taf: sources.taf,
         observation_snapshot: report.observations,
         bmkg: { adm4: '74.01.18.2002', source: sources.bmkgUrl, analysis_utc: iso(sources.bmkg.analysis),
             retrieved_utc: iso(sources.bmkg.readAt), comparison_slots: sources.bmkg.rows },
         point_guidance: sources.bmkg.point,
-        charts: charts.map(({ image, ...metadata }) => metadata),
+        charts: orderCharts(charts).map(({ image, ...metadata }) => metadata),
+        forecaster_notes: report.notes,
         reviewed: report.reviewed
     };
 }
 
 function renderReport(report) {
     const { sources, observations } = report;
-    const taf = sources.taf.active || sources.taf.latest;
-    const notes = Object.entries(report.notes).filter(([, note]) => note.trim());
+    const { active, latest } = sources.taf;
+    const point = sources.bmkg.point;
+    const { rounded, knots, rain } = reference;
+    const notes = new Map(Object.entries(report.notes).filter(([, note]) => note.trim()));
     const line = (label, value) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`;
-    const tableRows = sources.bmkg.rows.map(row => `<tr><td>${escape(pretty(row.valid, 8, 'WITA'))}</td><td>${escape(row.weather || '—')} · ${escape(row.temperature ?? '—')} °C · ${escape(row.wind ?? '—')} km/h ${escape(row.direction)}</td><td>${row.model ? `${escape(row.model.temperature ?? '—')} °C · ${escape(row.model.wind ?? '—')} kt · ${escape(row.model.rain ?? '—')} mm/output h` : '—'}</td></tr>`).join('');
-    const charts = report.charts.filter(chart => imagePattern.test(chart.image));
+    const note = (key, label, fallback = '') => {
+        const value = notes.get(key) || fallback;
+        notes.delete(key);
+        return value ? `<p class="analysis"><b>${escape(label)}</b><br>${escape(value)}</p>` : '';
+    };
+    const tafBlock = (message, label) => message ? `<p><b>${escape(label)}</b> · ${escape(message.kind)} · ${escape(message.source)}</p>
+<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}</small><pre>${escape(message.raw)}</pre>` : '';
+    const tableRows = sources.bmkg.rows.map(row => `<tr><td>${escape(pretty(row.valid, 8, 'WITA'))}</td><td>${escape(row.weather || '—')} · ${escape(rounded(row.temperature, '°C'))} · ${escape(rounded(knots(row.wind), 'kt'))} ${escape(row.direction)}</td><td>${row.model ? `${escape(rounded(row.model.temperature, '°C'))} · ${escape(rounded(row.model.wind, 'kt'))} · ${escape(rain(row.model.rain))}` : '—'}</td></tr>`).join('');
+    const models = Object.entries(point?.models ?? {}).map(([name, model]) =>
+        `<tr><td>${escape(name)}</td><td>${escape(utc(model?.scraped_at_utc))}</td><td>${escape(point.provider_initialization_available ? utc(model?.provider_run_init_utc) : '—')}</td></tr>`).join('');
+    const chartOrder = orderCharts(report.charts.filter(chart => imagePattern.test(chart.image)));
+    const figures = pointCharts => chartOrder.filter(chart => Boolean(chart.point) === pointCharts)
+        .map(chart => `<figure><img src="${chart.image}" alt="${escape(chart.title)}"><figcaption><b>Gambar ${chartOrder.indexOf(chart) + 1}. ${escape(chart.title)}</b><br>${escape(chart.context)} · Diambil ${escape(pretty(chart.captured, 0, 'UTC'))}</figcaption></figure>`).join('');
+    const atmosphericFigures = figures(false);
+    const pointFigures = figures(true);
     const embeddedManifest = JSON.stringify(manifestFor(report)).replaceAll('<', '\\u003c');
-    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.id)}</title>
+    return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.id)}</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:14px/1.45 system-ui,sans-serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1rem;border-bottom:1px solid #cedbe5;margin:16px 0 6px;padding-bottom:4px}p{margin:4px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}figure{margin:9px 0 18px;break-inside:avoid}figure img{display:block;width:auto;max-width:100%;max-height:175mm;object-fit:contain;margin:6px auto}figcaption{overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}section{break-inside:auto}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:10pt}button{display:none}.appendix{break-before:page}figure{break-inside:avoid}}
-</style><body class="wawp-report"><header><button type="button" onclick="window.print()">Print / Save PDF</button><h1>Laporan Analisis Cuaca WAWP</h1><p>Sangia Nibandera · TITAN shift review</p><small>${escape(pretty(report.created, 8, 'WITA'))} · ${escape(pretty(report.created, 0, 'UTC'))} · ${escape(report.id)}</small></header>
-<main><section><h2>Issued TAF &amp; station snapshot</h2><p>${escape(sources.taf.status)}${taf ? ` · ${escape(taf.kind)} · ${escape(taf.source)}` : ''}</p>
-${taf ? `<small>Issued ${escape(pretty(taf.issued, 0, 'UTC'))}${taf.start === undefined ? '' : ` · Valid ${escape(pretty(taf.start, 0, 'UTC'))} → ${escape(pretty(taf.end, 0, 'UTC'))}`}</small><pre>${escape(taf.raw)}</pre>` : ''}
-<p>${escape(observations.metarTime)} · ${escape(observations.metar)}</p><p>${escape(observations.awosTime)} · ${escape(observations.wind)} · T/Td ${escape(observations.temperature)}</p><small>${escape(observations.status)}</small></section>
-<section><h2>Shift assessment</h2>${notes.length ? `<dl>${notes.map(([name, note]) => line(name, note)).join('')}</dl>` : '<p>No shift notes recorded.</p>'}<small>Reviewed: ${escape(report.reviewed.join(' · ') || '—')}</small></section>
-<section><h2>BMKG Tanggetada and TITAN guidance</h2><p><a href="${escape(sources.bmkgPage)}">BMKG Desa Tanggetada</a> · updated ${escape(pretty(sources.bmkg.analysis, 8, 'WITA'))}</p>
-${tableRows ? `<table><thead><tr><th>Valid WITA</th><th>BMKG village forecast</th><th>TITAN model guidance · exact valid hour</th></tr></thead><tbody>${tableRows}</tbody></table>` : '<p>No current Tanggetada comparison slots.</p>'}</section>
-${charts.length ? `<section class="appendix"><h2>Chart appendix</h2>${charts.map(chart => `<figure><strong>${escape(chart.title)}</strong><img src="${chart.image}" alt="${escape(chart.title)}"><figcaption>${escape(chart.context)} · captured ${escape(pretty(chart.captured, 0, 'UTC'))}</figcaption></figure>`).join('')}</section>` : ''}
+*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:15px/1.5 Georgia,serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1.08rem;border-bottom:1px solid #cedbe5;margin:18px 0 7px;padding-bottom:4px;break-after:avoid}p{margin:5px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}.analysis,pre{white-space:pre-wrap;overflow-wrap:anywhere}.analysis{margin:7px 0 10px}pre{background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}caption{text-align:left;font-weight:bold;margin-bottom:4px}figure{margin:9px 0 18px;break-inside:avoid}figure img{display:block;width:auto;max-width:100%;max-height:155mm;object-fit:contain;margin:6px auto}figcaption{overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:11pt}button{display:none}}
+</style><body class="wawp-report"><header><button type="button" onclick="window.print()">Cetak / Simpan PDF</button><h1>Laporan Analisis Cuaca WAWP</h1><p>Stasiun Meteorologi Sangia Nibandera</p><small>${escape(pretty(report.created, 8, 'WITA'))} · ${escape(pretty(report.created, 0, 'UTC'))} · ${escape(report.id)}</small>
+${note('Review period','Periode analisis')}</header>
+<main><section><h2>1. Diagnosis atmosfer</h2>
+${note('Atmospheric drivers','Pola regional, kelembapan, stabilitas, dan pemicu lokal','[Uraikan bagaimana kondisi atmosfer mendukung atau membatasi perkembangan cuaca di WAWP.]')}
+${atmosphericFigures || '<p>Grafik diagnosis belum dipilih.</p>'}</section>
+<section><h2>2. Pengamatan terakhir dan nowcast</h2>
+<dl>${line('METAR / SPECI', observations.metarTime)}${line('AWOS', observations.awosTime)}${line('Angin AWOS', observations.wind)}${line('Suhu / titik embun', observations.temperature)}</dl>
+<pre>${escape(observations.metar)}</pre>
+<dl>${line('Jarak pandang', observations.visibility)}${line('Cuaca', observations.weather)}${line('Awan', observations.sky)}${line('QNH', observations.qnh)}</dl>
+<small>${escape(observations.status)}</small>
+${note('Observation evidence','Perubahan yang teramati')}${note('Nowcast','Perkembangan jangka pendek')}</section>
+<section><h2>3. Panduan model terkini</h2>
+${point ? `<p>Panduan titik WAWP, snapshot ${escape(utc(point.as_of_utc))}. Berlaku ${escape(utc(point.valid_start_utc))}–${escape(utc(point.valid_end_utc))}.</p>
+${models ? `<table><caption>Tabel 1. Sumber panduan titik WAWP</caption><thead><tr><th>Model</th><th>Diambil pada</th><th>Inisialisasi penyedia</th></tr></thead><tbody>${models}</tbody></table>` : ''}
+${point.provider_initialization_available ? '' : '<p><small>Waktu inisialisasi penyedia belum tersedia untuk panduan titik. Tanggal pengambilan ditampilkan pada tabel.</small></p>'}` : '<p>Panduan titik WAWP yang masih berlaku belum tersedia.</p>'}
+${pointFigures}</section>
+<section><h2>4. TAF terakhir dan pembanding</h2><p>${escape(sources.taf.status)}</p>
+${tafBlock(latest, 'TAF terakhir diterima')}${active && latest?.raw !== active.raw ? tafBlock(active, 'TAF yang berlaku saat analisis') : ''}
+${note('Issued TAF and warnings','Catatan TAF dan peringatan')}
+<p><a href="${escape(sources.bmkgPage)}">BMKG Desa Tanggetada</a> · Diperbarui ${escape(pretty(sources.bmkg.analysis, 8, 'WITA'))}</p>
+${tableRows ? `<table><caption>Tabel ${models ? 2 : 1}. Perbandingan pada jam valid yang sama</caption><thead><tr><th>Valid WITA</th><th>BMKG Desa Tanggetada</th><th>Panduan titik WAWP</th></tr></thead><tbody>${tableRows}</tbody></table><small>Angin dalam knot. Hujan TITAN per jam keluaran.</small>` : '<p>Slot perbandingan Tanggetada belum tersedia.</p>'}
+${note('Forecast consistency','Kesesuaian TAF, pengamatan, dan panduan')}</section>
+<section><h2>5. Analisis forecaster dan pemantauan</h2>
+${note('Forecaster synthesis','Sintesis', '[Hubungkan pemicu, pengamatan, dan panduan. Tulis kondisi yang paling mungkin, jendela waktu, dan tingkat keyakinan di WAWP.]')}
+${note('Uncertainty','Ketidakpastian')}${note('Monitoring and handover','Pemantauan dan serah terima')}${note('QC and review reference','Catatan penelaahan')}
+${[...notes].map(([key, value]) => `<dl>${line(key, value)}</dl>`).join('')}
+<small>Ditelaah: ${escape(report.reviewed.join(' · ') || '—')}</small></section>
 </main><script type="application/json" id="titan-report-manifest">${embeddedManifest}</script></body></html>`;
 }
 
-const api = { manifestFor, renderReport, imagePattern };
+const api = { manifestFor, renderReport, imagePattern, orderCharts };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.TitanShiftReport = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -83,12 +121,12 @@ function setupShiftReport(snapshot) {
         charts = charts.filter(chart => now() - chart.captured < lifetime);
         const list = el('shift-report-charts');
         list.replaceChildren();
-        for (const [index, chart] of charts.entries()) {
-            const li = text('li', chart.title);
+        for (const [index, chart] of TitanShiftReport.orderCharts(charts).entries()) {
+            const li = text('li', `Gambar ${index + 1}. ${chart.title}`);
             const button = text('button', 'Remove');
             button.type = 'button';
             button.setAttribute('aria-label', `Remove ${chart.title}`);
-            button.onclick = () => { charts.splice(index, 1); saveCharts(); renderCharts(); };
+            button.onclick = () => { charts = charts.filter(item => item !== chart); saveCharts(); renderCharts(); };
             li.append(button);
             list.append(li);
         }

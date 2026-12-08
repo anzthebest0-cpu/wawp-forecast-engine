@@ -93,7 +93,11 @@ function parseBmkg(payload) {
     return { analysis, rows: [...unique.values()] };
 }
 
-const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, parseTaf, tafAt, parseBmkg };
+const knots = kmh => Number.isFinite(kmh) ? kmh / 1.852 : null;
+const rounded = (number, unit) => Number.isFinite(number) ? `${Math.round(number)} ${unit}` : '—';
+const rain = number => Number.isFinite(number) ?
+    number > 0 && number < .1 ? '<0.1 mm' : `${Math.round(number * 10) / 10} mm` : '—';
+const api = { BMKG_API, BMKG_PAGE, TAF_PAGE, parseTaf, tafAt, parseBmkg, knots, rounded, rain };
 if (typeof module !== 'undefined' && module.exports) module.exports = api;
 else root.TitanForecastReference = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
@@ -112,7 +116,7 @@ function setupForecastReferences() {
     const slotTime = new Intl.DateTimeFormat('en-GB', {
         timeZone: 'Asia/Makassar', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'
     });
-    const value = (number, unit) => number == null ? '—' : `${number} ${unit}`;
+    const { rounded, rain, knots } = reference;
     const text = (tag, content) => Object.assign(document.createElement(tag), { textContent: content });
 
     function clear() {
@@ -148,7 +152,10 @@ function setupForecastReferences() {
         }) : [];
         return { rows, fresh: Boolean(fresh), analysis: bmkg?.analysis ?? null, readAt: bmkg?.readAt ?? null,
             point: point ? { as_of_utc: point.manifest.as_of_utc, expires_at_utc: point.manifest.expires_at_utc,
-                rows_sha256: point.manifest.rows_sha256, models: point.manifest.models } : null };
+                rows_sha256: point.manifest.rows_sha256, models: point.manifest.models,
+                provider_initialization_available: point.manifest.provider_initialization_available === true,
+                valid_start_utc: iso(previewValidEpoch(point.rows[0].Datetime)),
+                valid_end_utc: iso(previewValidEpoch(point.rows.at(-1).Datetime)) } : null };
     }
 
     function renderTable(table, headings, rows) {
@@ -184,7 +191,7 @@ function setupForecastReferences() {
         const view = comparison(now);
         const next = view.rows[0];
         el('bmkg-tanggetada-next').textContent = next ?
-            `Next · ${slotTime.format(next.valid)} WITA · ${next.weather || '—'} · ${value(next.temperature, '°C')}` : '';
+            `Next · ${slotTime.format(next.valid)} WITA · ${next.weather || '—'} · ${rounded(next.temperature, '°C')}` : '';
         if (!request) el('bmkg-tanggetada-status').textContent = view.analysis === null ?
             'BMKG forecast unavailable' : `BMKG · updated ${label(view.analysis, 'WITA')}${next ? '' : ' · no current slots'}`;
         const table = el('bmkg-tanggetada-table');
@@ -194,12 +201,11 @@ function setupForecastReferences() {
         el('bmkg-tanggetada-empty').hidden = Boolean(next);
         el('bmkg-tanggetada-comparison').hidden = !matched.length;
         renderTable(table, ['WITA', 'Cuaca', 'Suhu', 'Angin'], view.rows.map(row => [
-            slotTime.format(row.valid), row.weather || '—', value(row.temperature, '°C'),
-            row.wind == null ? '—' : `${value(row.wind, 'km/h')} ${row.direction}`.trim()
+            slotTime.format(row.valid), row.weather || '—', rounded(row.temperature, '°C'),
+            row.wind == null ? '—' : `${rounded(knots(row.wind), 'kt')} ${row.direction}`.trim()
         ]));
         renderTable(titanTable, ['WITA', 'Suhu', 'Angin', 'Hujan'], matched.map(row => [
-            slotTime.format(row.valid), value(row.model.temperature, '°C'), value(row.model.wind, 'kt'),
-            value(row.model.rain, 'mm')
+            slotTime.format(row.valid), rounded(row.model.temperature, '°C'), rounded(row.model.wind, 'kt'), rain(row.model.rain)
         ]));
     }
 

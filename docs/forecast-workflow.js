@@ -33,7 +33,7 @@ function setupForecastWorkflow(){
  const labels = {
   period:'Review period', 'active-taf':'Issued TAF and warnings', evidence:'Observation evidence',
   models:'Forecast consistency', monitor:'Monitoring and handover', nowcast:'Nowcast',
-  drivers:'Atmospheric drivers', uncertainty:'Uncertainty', qc:'QC and review reference'
+  drivers:'Atmospheric drivers', synthesis:'Forecaster synthesis', uncertainty:'Uncertainty', qc:'QC and review reference'
  };
  const fields = Object.keys(labels);
  const storageKey = 'titan:wawp:shift-draft:v1', maxAge = 12 * 3600000;
@@ -131,7 +131,8 @@ function setupForecastWorkflow(){
   return {
    sources: { ...references.snapshot(now), bmkgPage:TitanForecastReference.BMKG_PAGE, bmkgUrl:TitanForecastReference.BMKG_API },
    observations: { metar:read('obs-metar-text'), metarTime:read('brief-report-time'), awosTime:read('brief-awos-time'),
-    wind:read('brief-wind'), temperature:read('brief-tt'), status:read('brief-source-status') },
+    wind:read('brief-wind'), temperature:read('brief-tt'), status:read('brief-source-status'),
+    visibility:read('brief-vis'), weather:read('brief-weather'), sky:read('brief-sky'), qnh:read('brief-qnh') },
    notes, reviewed:TitanWorkflow.steps.filter(step => reviewed.has(step.id)).map(step => step.title)
   };
  });

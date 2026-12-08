@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { parseTaf, tafAt, parseBmkg } = require('../docs/forecast-reference.js');
+const { parseTaf, tafAt, parseBmkg, knots, rounded, rain } = require('../docs/forecast-reference.js');
 const { manifestFor, renderReport } = require('../docs/shift-report.js');
 const ms = Date.parse;
 
@@ -40,6 +40,9 @@ test('BMKG comparison uses the current cycle, exact UTC time and original units'
     const result = parseBmkg(payload);
     assert.equal(result.rows.length, 1);
     assert.equal(result.rows[0].wind, 8.1);
+    assert.equal(rounded(knots(result.rows[0].wind), 'kt'), '4 kt');
+    assert.equal(rounded(knots(null), 'kt'), '—');
+    assert.equal(rain(0.04), '<0.1 mm');
     assert.equal(result.rows[0].valid, ms('2026-12-08T01:00:00Z'));
     assert.equal(result.analysis, ms('2026-12-07T12:00:00Z'));
     assert.throws(() => parseBmkg({...payload, lokasi:{adm4:'74.01.18.2001'}}), /Unexpected/);
@@ -49,15 +52,18 @@ test('report incorporates chart bytes and preserves a safely encoded evidence ma
     const created = ms('2026-12-08T11:20:00Z');
     const raw = 'TAF WAWP 080500Z 0806/0906 12007KT 9999 SCT020=';
     const taf = parseTaf(raw, '2026-12-08', 'Station archive fixture');
-    const report = { created, id:'sample', observations:{}, reviewed:[], notes:{Summary:'<img onerror=alert(1)>'},
+    const report = { created, id:'sample', observations:{}, reviewed:[], notes:{'Forecaster synthesis':'<img onerror=alert(1)>'},
         sources:{taf:tafAt([taf], created), tafHistory:[taf], bmkg:{analysis:null, readAt:null, rows:[], point:null},
             bmkgPage:'https://www.bmkg.go.id/cuaca/prakiraan-cuaca/74.01.18.2002'},
         charts:[{id:'chart', captured:created, title:'Hourly rain', image:'data:image/png;base64,iVBORw0KGgo=', context:'Valid 11 UTC'}] };
     const html = renderReport(report);
     assert.match(html, /data:image\/png;base64,iVBORw0KGgo=/);
     assert(html.includes(raw));
+    assert(html.indexOf('Diagnosis atmosfer') < html.indexOf('TAF terakhir diterima'));
+    assert.match(html, /Gambar 1\. Hourly rain/);
     assert(html.includes('&lt;img onerror=alert(1)&gt;'));
     assert(!html.includes('<img onerror='));
     assert.equal(manifestFor(report).charts[0].image, undefined);
     assert.equal(manifestFor(report).issued_taf.active.raw, raw);
+    assert.equal(manifestFor(report).forecaster_notes['Forecaster synthesis'], '<img onerror=alert(1)>');
 });
