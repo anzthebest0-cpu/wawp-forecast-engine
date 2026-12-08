@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const steps=[
- {id:'handover',title:'1 · Active TAF & handover',desc:'Check the issued TAF, warnings and amendment need.',field:'shift-active-taf'},
+ {id:'handover',title:'1 · Issued forecast',desc:'Review the WAWP TAF and BMKG Tanggetada forecast.',target:'forecast-references'},
  {id:'observe',title:'2 · Station conditions',desc:'Latest METAR/SPECI, AWOS trend and source times.',tab:'tab-observations'},
  {id:'nowcast',title:'3 · Nowcast',desc:'Cell location, growth, movement and near-term hazards.',tab:'tab-nowcast'},
  {id:'atmosphere',title:'4 · Atmospheric analysis',desc:'Regional drivers, local triggers and spatial maps.',tab:'tab-regional'},
@@ -98,10 +98,14 @@ function setupForecastWorkflow(){
  for(const step of TitanWorkflow.steps){
   const card = text('article', '', 'workflow-step');
   card.append(text('h4', step.title), text('p', step.desc));
-  const button = text('button', step.field ? 'Open notes' : 'Open workspace');
+  const button = text('button', step.target ? 'Open references' : step.field ? 'Open notes' : 'Open workspace');
   button.type = 'button';
   button.dataset.workflowStep = step.id;
-  button.onclick = () => step.field ? openNotes(step.field) : switchTab(step.tab);
+  button.onclick = () => {
+   if(step.target) el(step.target).focus();
+   else if(step.field) openNotes(step.field);
+   else switchTab(step.tab);
+  };
   const label = document.createElement('label');
   const checkbox = document.createElement('input');
   checkbox.type = 'checkbox';

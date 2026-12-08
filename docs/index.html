@@ -100,7 +100,29 @@
                 </div>
             </div>
             
-<section class="panel forecast-references" aria-label="Issued and official forecasts">
+<div class="brief-grid">
+ <section class="panel brief-panel brief-station" aria-label="Current station observations">
+  <div class="brief-heading"><h3>Station now</h3><button type="button" id="brief-station-details" data-open-tab="tab-observations">Detailed observations</button></div>
+  <div class="brief-source-group"><p id="brief-awos-time" class="section-note">Sensor observation time: —</p><div class="brief-values"><div><span>AWOS wind · 2 min</span><strong id="brief-wind">—</strong></div><div><span>T / Td</span><strong id="brief-tt">—</strong></div><div><span>Current-hour rain</span><strong id="brief-rain">—</strong></div><div><span>Altimeter</span><strong id="brief-altimeter">—</strong></div></div></div>
+  <div class="brief-source-group"><p id="brief-report-time" class="section-note">Report observation time: —</p><div class="brief-values"><div><span>Visibility · report</span><strong id="brief-vis">—</strong></div><div><span>Weather · report</span><strong id="brief-weather">—</strong></div><div><span>Sky · report</span><strong id="brief-sky">—</strong></div><div><span>Report QNH</span><strong id="brief-qnh">—</strong></div></div></div>
+  <p id="brief-source-status" class="section-note" role="status">AWOS not connected · no local METAR report</p>
+ </section>
+ <section class="panel brief-panel brief-nowcast" aria-label="Nowcast and official products"><h3>Nowcast &amp; official sources</h3><div class="brief-shortcuts">
+  <button type="button" data-brief-product="ir">Himawari IR</button><button type="button" data-brief-product="wv">Water vapor</button>
+  <a href="https://www.bmkg.go.id/cuaca/radar" target="_blank" rel="noopener noreferrer">Radar ↗</a><a href="https://lightning.bmkg.go.id/map/monitoring" target="_blank" rel="noopener noreferrer">Lightning ↗</a>
+  <a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">SIGMET ↗</a><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">SIGWX ↗</a></div>
+  <p class="section-note">Check original scan / valid times and coverage. Links do not imply active hazards.</p><button type="button" data-open-tab="tab-nowcast">Open nowcast workspace</button><button type="button" data-open-tab="tab-spatial">Spatial forecast</button>
+ </section>
+ <section class="panel brief-panel brief-guidance" id="brief-comparison" aria-label="Forecast versus observation"><div class="brief-heading"><h3>Forecast vs. observation</h3><button type="button" id="brief-review-ir">Review Himawari IR</button></div>
+  <div class="brief-compare-grid">
+   <div><span class="brief-compare-label">AWOS · current-hour rain so far</span><strong id="brief-compare-rain">—</strong><small id="brief-compare-sensor-time">No recent live AWOS snapshot</small></div>
+   <div><span class="brief-compare-label">Model mean · next three output hours (WITA)</span><div class="brief-compare-hours"><div><small id="brief-compare-model-time-0">—</small><strong id="brief-compare-model-rain-0">—</strong></div><div><small id="brief-compare-model-time-1">—</small><strong id="brief-compare-model-rain-1">—</strong></div><div><small id="brief-compare-model-time-2">—</small><strong id="brief-compare-model-rain-2">—</strong></div></div><small id="brief-compare-model-state">Current point guidance unavailable</small></div>
+   <div><span class="brief-compare-label">Near-hour surface difference · obs − model</span><div class="brief-compare-deltas"><span>T <strong id="brief-compare-temp">—</strong></span><span>Td <strong id="brief-compare-dew">—</strong></span></div><small id="brief-compare-match-time">No eligible near-hour match</small></div>
+  </div><p id="brief-compare-context" class="brief-compare-context" role="status">Checking available rainfall context…</p><p class="section-note">Different rain periods; not a forecast-error test. IR imagery requires manual scan-time review. No hazard probability or warning inferred.</p>
+  <details class="brief-guidance-detail"><summary>Hourly guidance · six outputs</summary><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p><button type="button" data-open-tab="tab-meteogram">Full guidance</button></details></section>
+ <section class="panel brief-panel brief-history" aria-label="Recent station evolution"><div class="brief-heading"><h3>Recent evolution</h3><button type="button" data-open-tab="tab-observations">All station tracks</button></div><p id="brief-history-status" class="section-note" role="status">Retrieving rolling AWOS history…</p><div id="brief-history-tracks" class="brief-trend-grid"></div></section>
+</div>
+<section class="panel forecast-references" id="forecast-references" tabindex="-1" aria-label="Issued and official forecasts">
  <div class="forecast-reference" id="issued-taf-reference-panel">
   <div class="brief-heading"><h3>WAWP issued TAF</h3><a href="https://web-aviation.bmkg.go.id/web/taf.php" target="_blank" rel="noopener noreferrer">BMKG Aviation ↗</a></div>
   <p id="issued-taf-status" class="section-note" role="status">No issued TAF imported</p>
@@ -126,28 +148,6 @@
   </details>
  </div>
 </section>
-<div class="brief-grid">
- <section class="panel brief-panel brief-station" aria-label="Current station observations">
-  <div class="brief-heading"><h3>Station now</h3><button type="button" id="brief-station-details" data-open-tab="tab-observations">Detailed observations</button></div>
-  <div class="brief-source-group"><p id="brief-awos-time" class="section-note">Sensor observation time: —</p><div class="brief-values"><div><span>AWOS wind · 2 min</span><strong id="brief-wind">—</strong></div><div><span>T / Td</span><strong id="brief-tt">—</strong></div><div><span>Current-hour rain</span><strong id="brief-rain">—</strong></div><div><span>Altimeter</span><strong id="brief-altimeter">—</strong></div></div></div>
-  <div class="brief-source-group"><p id="brief-report-time" class="section-note">Report observation time: —</p><div class="brief-values"><div><span>Visibility · report</span><strong id="brief-vis">—</strong></div><div><span>Weather · report</span><strong id="brief-weather">—</strong></div><div><span>Sky · report</span><strong id="brief-sky">—</strong></div><div><span>Report QNH</span><strong id="brief-qnh">—</strong></div></div></div>
-  <p id="brief-source-status" class="section-note" role="status">AWOS not connected · no local METAR report</p>
- </section>
- <section class="panel brief-panel brief-nowcast" aria-label="Nowcast and official products"><h3>Nowcast &amp; official sources</h3><div class="brief-shortcuts">
-  <button type="button" data-brief-product="ir">Himawari IR</button><button type="button" data-brief-product="wv">Water vapor</button>
-  <a href="https://www.bmkg.go.id/cuaca/radar" target="_blank" rel="noopener noreferrer">Radar ↗</a><a href="https://lightning.bmkg.go.id/map/monitoring" target="_blank" rel="noopener noreferrer">Lightning ↗</a>
-  <a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">SIGMET ↗</a><a href="https://web-aviation.bmkg.go.id/web/sigwx_medium_level.php" target="_blank" rel="noopener noreferrer">SIGWX ↗</a></div>
-  <p class="section-note">Check original scan / valid times and coverage. Links do not imply active hazards.</p><button type="button" data-open-tab="tab-nowcast">Open nowcast workspace</button><button type="button" data-open-tab="tab-spatial">Spatial forecast</button>
- </section>
- <section class="panel brief-panel brief-guidance" id="brief-comparison" aria-label="Forecast versus observation"><div class="brief-heading"><h3>Forecast vs. observation</h3><button type="button" id="brief-review-ir">Review Himawari IR</button></div>
-  <div class="brief-compare-grid">
-   <div><span class="brief-compare-label">AWOS · current-hour rain so far</span><strong id="brief-compare-rain">—</strong><small id="brief-compare-sensor-time">No recent live AWOS snapshot</small></div>
-   <div><span class="brief-compare-label">Model mean · next three output hours (WITA)</span><div class="brief-compare-hours"><div><small id="brief-compare-model-time-0">—</small><strong id="brief-compare-model-rain-0">—</strong></div><div><small id="brief-compare-model-time-1">—</small><strong id="brief-compare-model-rain-1">—</strong></div><div><small id="brief-compare-model-time-2">—</small><strong id="brief-compare-model-rain-2">—</strong></div></div><small id="brief-compare-model-state">Current point guidance unavailable</small></div>
-   <div><span class="brief-compare-label">Near-hour surface difference · obs − model</span><div class="brief-compare-deltas"><span>T <strong id="brief-compare-temp">—</strong></span><span>Td <strong id="brief-compare-dew">—</strong></span></div><small id="brief-compare-match-time">No eligible near-hour match</small></div>
-  </div><p id="brief-compare-context" class="brief-compare-context" role="status">Checking available rainfall context…</p><p class="section-note">Different rain periods; not a forecast-error test. IR imagery requires manual scan-time review. No hazard probability or warning inferred.</p>
-  <details class="brief-guidance-detail"><summary>Hourly guidance · six outputs</summary><p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p><div id="brief-hourly" role="status">Checking point forecast availability…</div><p class="section-note">First available hourly raw-model values. Not TAF or hazard probabilities.</p><button type="button" data-open-tab="tab-meteogram">Full guidance</button></details></section>
- <section class="panel brief-panel brief-history" aria-label="Recent station evolution"><div class="brief-heading"><h3>Recent evolution</h3><button type="button" data-open-tab="tab-observations">All station tracks</button></div><p id="brief-history-status" class="section-note" role="status">Retrieving rolling AWOS history…</p><div id="brief-history-tracks" class="brief-trend-grid"></div></section>
-</div>
             <div id="shift-status-banner" class="taf-cycle-banner">
                 <div><strong id="next-taf-issuance-label">Checking TAF schedule…</strong><div class="section-note" id="taf-cycle-validity"></div></div>
                 <div id="shift-countdown">—</div>
