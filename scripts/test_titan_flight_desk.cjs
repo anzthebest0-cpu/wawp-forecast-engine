@@ -62,8 +62,8 @@ async function render(browser, theme, width, height) {
   });
   await page.goto(base+'/?hours=24&tz=WITA',{waitUntil:'domcontentloaded'});
   await page.waitForFunction(()=>document.getElementById('pull-status').textContent==='Current'&&document.getElementById('brief-qnh').textContent==='1010 hPa'&&document.querySelectorAll('#brief-history-tracks .awos-history-track').length===3);
-  await page.waitForFunction(()=>document.getElementById('brief-compare-model-rain-1').textContent==='1.2 mm');
-  assert.equal(await page.locator('#brief-compare-rain').textContent(),'0.0 mm');
+  assert.equal(await page.locator('#tab-intel #brief-comparison').count(),0);
+  assert.equal(await page.locator('#brief-rain').textContent(),'0 mm');
   assert.equal(await page.locator('#design-review').count(),0);
   if(theme==='light')await page.locator('#theme-toggle').click();
   assert.equal(await page.locator('html').evaluate(el=>el.classList.contains('light-mode')),theme==='light');
@@ -84,10 +84,10 @@ async function render(browser, theme, width, height) {
   const screen = await page.evaluate(()=>{
     const box = id=>{const r=document.getElementById(id).getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
     return {rain:box('brief-rain'),wind:box('brief-wind'),sensor:box('brief-awos-time'),
-      model:box('brief-compare-model-rain-2'),satellite:box('brief-satellite-map'),overflow:document.documentElement.scrollWidth>innerWidth+1};
+      report:box('brief-qnh'),satellite:box('brief-satellite-map'),overflow:document.documentElement.scrollWidth>innerWidth+1};
   });
   assert(!screen.overflow,JSON.stringify(screen));
-  if(width===390)assert(screen.model.bottom<=height&&screen.satellite.bottom<=height*1.65,JSON.stringify(screen));
+  if(width===390)assert(screen.report.bottom<=height&&screen.satellite.bottom<=height*1.65,JSON.stringify(screen));
   else assert(screen.satellite.bottom<=height,JSON.stringify(screen));
   if(width===1366){
     const utility=await page.locator('[data-tab="tab-health"]').boundingBox();
@@ -99,13 +99,13 @@ async function render(browser, theme, width, height) {
   console.log('TITAN_FLIGHT_DESK',key,JSON.stringify(screen),JSON.stringify(contrast));
   await page.screenshot({path:out+'/'+key+'.png',animations:'disabled'});
   {
-    const station=page.locator('.brief-station'),guidance=page.locator('.brief-guidance'),satelliteCard=page.locator('.brief-satellite');
+    const station=page.locator('.brief-station'),satelliteCard=page.locator('.brief-satellite');
     assert.equal(await page.locator('#brief-awos-time').textContent(),'18:33 WITA');
     assert.equal(await page.locator('#brief-awos-time').getAttribute('datetime'),stamp(now-120000));
     assert.equal(await page.locator('#brief-report-time').textContent(),'18:25 WITA');
     assert.equal(await page.locator('#brief-tt').textContent(),'28 / 24\u00a0°C');
     if(width>=1260){
-      const cards=await Promise.all([station,guidance,satelliteCard].map(card=>card.boundingBox()));
+      const cards=await Promise.all([station,satelliteCard].map(card=>card.boundingBox()));
       assert(cards.every(card=>Math.abs(card.y-cards[0].y)<=1&&Math.abs(card.height-cards[0].height)<=1),JSON.stringify(cards));
     }
     const satellite=page.locator('#brief-satellite-map');
@@ -133,7 +133,7 @@ async function render(browser, theme, width, height) {
     await choose('tab-intel');
     await map.getByRole('button',{name:'Playback fixture'}).waitFor();
     assert.equal(satelliteRequests,1,'Returning to Briefing should reuse the map');
-    assert.equal(await page.locator('#brief-compare-model-rain-1').textContent(),'1.2 mm');
+    assert.equal(await page.locator('#tab-intel #brief-comparison').count(),0);
     if(theme==='light'){
       await page.reload({waitUntil:'domcontentloaded'});
       await page.waitForFunction(()=>document.documentElement.classList.contains('light-mode')&&document.getElementById('theme-toggle').textContent==='Dark');

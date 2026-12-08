@@ -279,6 +279,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           bash scripts/attach_titan_public_preview.sh "docs" read-only || echo '::warning::Frozen TITAN preview unavailable; preserving operational root deployment'
+      - name: Retrieve validated BMKG Tanggetada snapshot (optional public reference)
+        run: python scripts/fetch_bmkg_tanggetada.py docs/data/bmkg-tanggetada.json
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3
         with:

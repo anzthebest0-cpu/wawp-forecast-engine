@@ -84,3 +84,14 @@ test('brief report omits legacy chart bytes and preserves a safely encoded evide
     assert.equal(manifestFor(report).issued_taf.active.raw, raw);
     assert.equal(manifestFor(report).forecaster_notes['Forecaster synthesis'], '<img onerror=alert(1)>');
 });
+
+// The published same-origin snapshot retains source collection time and fails closed.
+{
+    const ref = require('../docs/forecast-reference.js');
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const payload = {schema:'titan-bmkg-tanggetada-v1',source:ref.BMKG_API,retrieved_at_utc:'2026-12-08T11:30:00Z',forecast:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:'2026-12-08T15:00:00Z',analysis_date:'2026-12-08T09:00:00Z',weather_desc:'Berawan',t:30,ws:7.4,wd:'NW'}]]}]}};
+    assert.equal(ref.parseBmkgSnapshot(payload,now).readAt,Date.parse(payload.retrieved_at_utc));
+    assert.throws(()=>ref.parseBmkgSnapshot(payload,now+25*3600000),/expired/i);
+    assert.throws(()=>ref.parseBmkgSnapshot({...payload,source:'https://example.com'},now),/invalid/i);
+    assert.throws(()=>ref.parseBmkgSnapshot({...payload,retrieved_at_utc:'2026-12-08T13:00:00Z'},now),/invalid/i);
+}

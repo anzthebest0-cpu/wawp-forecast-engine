@@ -14,7 +14,7 @@
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.54.1/dist/apexcharts.min.js"></script>
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p19-analysis-canvas"></script>
-    <script src="forecast-reference.js?v=8-inline-forecast"></script>
+    <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
     <script src="report-evidence.js?v=2"></script>
     <script src="shift-report.js?v=8-single-metar"></script>
     <script src="forecast-workflow.js?v=p22-single-metar"></script>
@@ -28,7 +28,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p8-ergonomics"></script>
-    <link rel="stylesheet" href="style.css?v=p29-inline-forecast">
+    <link rel="stylesheet" href="style.css?v=p30-compact-briefing">
 </head>
 <body>
 
@@ -128,39 +128,6 @@
   </div>
   <p id="brief-source-status" class="section-note" role="status">AWOS and METAR status pending</p>
  </section>
- <section class="panel brief-panel brief-guidance" id="brief-comparison" aria-label="Forecast versus observation">
-  <div class="brief-heading"><h3>Forecast vs. observation</h3></div>
-  <div class="brief-compare-grid">
-   <div class="brief-model-rain">
-    <div class="brief-source-heading"><h4>Model mean rain</h4><span>Next 3 h · WITA</span></div>
-    <div class="brief-compare-hours">
-     <div><small id="brief-compare-model-time-0">—</small><strong id="brief-compare-model-rain-0">—</strong></div>
-     <div><small id="brief-compare-model-time-1">—</small><strong id="brief-compare-model-rain-1">—</strong></div>
-     <div><small id="brief-compare-model-time-2">—</small><strong id="brief-compare-model-rain-2">—</strong></div>
-    </div>
-    <small id="brief-compare-model-state">Model guidance unavailable</small>
-   </div>
-   <div>
-    <span class="brief-compare-label">AWOS rain this hour</span>
-    <strong id="brief-compare-rain">—</strong>
-    <small id="brief-compare-sensor-time">AWOS snapshot unavailable</small>
-   </div>
-   <div class="brief-near-hour">
-    <span class="brief-compare-label">Obs − model · near hour</span>
-    <div class="brief-compare-deltas"><span>T <strong id="brief-compare-temp">—</strong></span><span>Td <strong id="brief-compare-dew">—</strong></span></div>
-    <small id="brief-compare-match-time">No eligible match</small>
-   </div>
-  </div>
-  <p id="brief-compare-context" class="brief-compare-context" role="status">Checking rainfall context…</p>
-  <p class="section-note brief-rain-periods">Observed and forecast rain cover different periods.</p>
-  <details class="brief-guidance-detail">
-   <summary>Hourly guidance · 6 outputs</summary>
-   <p id="point-source-summary" class="section-note" role="status">Point collection status pending.</p>
-   <div id="brief-hourly" role="status">Checking point forecast availability…</div>
-   <p class="section-note">First available hourly raw-model values. Guidance only.</p>
-   <button type="button" data-open-tab="tab-meteogram">Full guidance</button>
-  </details>
- </section>
  <section class="panel brief-panel brief-satellite" aria-labelledby="brief-satellite-title">
   <div class="brief-heading"><h3 id="brief-satellite-title">Satellite loop · Kolaka</h3></div>
   <iframe id="brief-satellite-map" title="Interactive Windy satellite over Kolaka" referrerpolicy="strict-origin-when-cross-origin"></iframe>
@@ -181,7 +148,7 @@
   <p class="section-note" id="bmkg-tanggetada-status" role="status">Checking BMKG forecast…</p>
   <table id="bmkg-tanggetada-table" class="brief-table tanggetada-table" aria-label="Upcoming BMKG village forecasts at 3-hour intervals" hidden></table>
   <div class="tanggetada-actions">
-   <button id="bmkg-tanggetada-refresh" type="button">Refresh BMKG</button>
+   <button id="bmkg-tanggetada-refresh" type="button">Reload snapshot</button>
    <button id="bmkg-tanggetada-compare" type="button" aria-haspopup="dialog" hidden>Compare with TITAN</button>
   </div>
   <dialog id="bmkg-tanggetada-comparison" aria-labelledby="bmkg-tanggetada-compare-title">

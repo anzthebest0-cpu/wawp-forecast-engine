@@ -1992,3 +1992,32 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
 .report-period-controls input,.report-period-controls select{width:100%;min-width:0;box-sizing:border-box}
 #report-inline-preview{width:100%;height:75vh;min-height:360px;background:#fff;border:1px solid #9aa5af}
 #report-inline-preview[hidden]{display:none!important}
+
+
+/* Two-card operational briefing: station-first, interactive satellite alongside. */
+.brief-grid{gap:8px;align-items:stretch;}
+.brief-grid>.panel{padding:10px;}
+.brief-grid .brief-heading{min-height:30px;margin-bottom:5px;}
+.brief-station .brief-source-group{padding:6px 0;}
+.brief-station .brief-values{gap:7px 10px;margin-top:5px;}
+.brief-station .brief-values>div{min-width:0;}
+.brief-station .brief-values dd{overflow-wrap:anywhere;}
+#brief-source-status{margin-top:auto;padding-top:7px;}
+.brief-satellite{min-width:0;grid-column:auto;grid-row:auto;}
+#brief-satellite-map{display:block;width:100%;height:clamp(250px,37dvh,325px);min-height:250px;flex:none;}
+@media(min-width:901px){
+ .brief-grid{grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);}
+ .brief-grid>.brief-station,.brief-grid>.brief-satellite{grid-row:1;}
+ .brief-grid>.brief-station{grid-column:1;}
+ .brief-grid>.brief-satellite{grid-column:2;}
+ .brief-grid>.brief-history{grid-column:1/-1;}
+ #brief-satellite-map{flex:1 1 auto;min-height:265px;height:clamp(265px,37dvh,320px);}
+}
+@media(max-width:900px){
+ .brief-grid{grid-template-columns:minmax(0,1fr);}
+ .brief-grid>.panel{padding:8px 10px;}
+ #brief-satellite-map{height:clamp(250px,40dvh,320px);}
+}
+@media(max-width:450px){
+ .brief-metar .brief-values{grid-template-columns:repeat(2,minmax(0,1fr));}
+}

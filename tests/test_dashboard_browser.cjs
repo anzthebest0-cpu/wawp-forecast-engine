@@ -28,9 +28,9 @@ async function fixture(browser,mode,viewport){
   await page.route('**/*',async route=>{
     const u=new URL(route.request().url());
     if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('apexcharts'))return route.fulfill({path:require.resolve('apexcharts/dist/apexcharts.min.js'),contentType:'application/javascript'});
-    if(u.hostname==='api.bmkg.go.id'&&u.searchParams.get('adm4')==='74.01.18.2002'){
+    if(u.origin===root&&u.pathname==='/data/bmkg-tanggetada.json'){
       const slot=hour+3600000;
-      return route.fulfill({json:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:29.7,ws:7.4,wd:'NW'}]]}]},headers:{'Access-Control-Allow-Origin':root}});
+      return route.fulfill({json:{schema:'titan-bmkg-tanggetada-v1',source:'https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=74.01.18.2002',retrieved_at_utc:iso(now),forecast:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:29.7,ws:7.4,wd:'NW'}]]}]}}});
     }
     if(u.href===aviationProxy){
       const headers={'Access-Control-Allow-Origin':root};
