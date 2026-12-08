@@ -1362,8 +1362,12 @@ body.spatial-active{height:100dvh;min-height:0;overflow:hidden;}
 #shift-report-charts{padding:0;list-style:none;margin:4px 0;}
 .brief-table.tanggetada-table{width:100%;table-layout:fixed;margin:4px 0;font-size:.77rem;}
 .brief-table.tanggetada-table th,.brief-table.tanggetada-table td{text-align:start;padding:4px 5px;white-space:normal;overflow-wrap:anywhere;}
-.tanggetada-table thead th{color:var(--text-secondary);background:var(--bg-tertiary);}
-.tanggetada-table th:nth-child(2){width:34%;}
+.brief-table.tanggetada-table th:first-child{position:static;}
+.brief-table.tanggetada-table thead th{color:var(--text-secondary);background:var(--bg-tertiary);}
+#bmkg-tanggetada-table{font-family:var(--font-body);}
+#bmkg-tanggetada-table th:first-child{width:31%;}
+#bmkg-tanggetada-table th:nth-child(2){width:33%;}
+#bmkg-tanggetada-table th:nth-child(3){width:15%;}
 #bmkg-tanggetada-titan th:nth-child(2){width:auto;}
 .tanggetada-actions{display:flex;flex-wrap:wrap;gap:4px 12px;}
 .forecast-reference .tanggetada-actions button{padding-inline:5px;border-color:transparent;background:transparent;color:var(--cyan);}
