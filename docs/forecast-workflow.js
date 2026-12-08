@@ -125,11 +125,11 @@ function setupForecastWorkflow(){
  if(saved) el('shift-note-status').textContent = 'Shift draft restored.';
  const references = setupForecastReferences();
  const read = id => el(id)?.textContent?.trim() || '—';
- const report = setupShiftReport(now => {
+ const report = setupShiftReport((now,period) => {
   const notes = Object.fromEntries(fields.map(key => [labels[key], el('shift-'+key).value]));
   if(retainedNotes) notes['Prior preparation notes'] = retainedNotes;
   return {
-   sources: { ...references.snapshot(now), bmkgPage:TitanForecastReference.BMKG_PAGE, bmkgUrl:TitanForecastReference.BMKG_API },
+   sources: { ...references.snapshot(now,period), bmkgPage:TitanForecastReference.BMKG_PAGE, bmkgUrl:TitanForecastReference.BMKG_API },
    observations: { metar:read('obs-metar-text'), metarTime:read('brief-report-time'), awosTime:read('brief-awos-time'),
     wind:read('brief-wind'), temperature:read('brief-tt'), status:read('brief-source-status'),
     visibility:read('brief-vis'), weather:read('brief-weather'), sky:read('brief-sky'), qnh:read('brief-qnh') },
