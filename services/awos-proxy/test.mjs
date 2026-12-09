@@ -129,3 +129,36 @@ test('scheduled collection retains unique source timestamps, reports, raw bearin
  assert.equal(await latestHistory(e,now+600000),null);
  await pruneHistory(e,now+86400000+60000);assert.equal(db.samples.size,0);assert.equal(db.reports.size,0);
 });
+
+test('scheduled collection retries a clock-only frame and stores the next validated observation',async()=>{
+ const db=fakeHistory(),e={...env,AWOS_HISTORY:db,AWOS_HISTORY_ENABLED:'true'};
+ const empty=xml.replace(/<(?:twoMinuteWindSpeed|twoMinutewindSpeed|rainfallCurrentHour|airTemperature) [^>]*\/>/g,'');
+ let clock=now;
+ const requestedAt=[];
+ const source=async url=>{
+   requestedAt.push(Number(new URL(url).searchParams.get('t')));
+   return new Response(requestedAt.length===1?empty:xml);
+ };
+ await collectScheduled(e,source,()=>clock,async()=>{
+   assert.equal(db.samples.size,0);
+   clock+=30000;
+ });
+ assert.deepEqual(requestedAt,[now,now+30000]);
+ assert.equal(db.samples.size,1);
+ const sample=await latestHistory(e,clock);
+ assert.equal(sample.observed_at_utc,'2026-01-02T03:59:00Z');
+ assert.equal(sample.retrieved_at_utc,'2026-01-02T04:00:30Z');
+});
+
+test('scheduled collection limits empty-frame retries and preserves validation failures',async()=>{
+ const db=fakeHistory(),e={...env,AWOS_HISTORY:db,AWOS_HISTORY_ENABLED:'true'};
+ const empty=xml.replace(/<(?:twoMinuteWindSpeed|twoMinutewindSpeed|rainfallCurrentHour|airTemperature) [^>]*\/>/g,'');
+ let calls=0,waits=0;
+ const wait=async()=>{waits++;};
+ await assert.rejects(collectScheduled(e,async()=>{calls++;return new Response(empty);},()=>now,wait),/validation_empty/);
+ assert.equal(calls,2);
+ await assert.rejects(collectScheduled(e,async()=>{calls++;return new Response(xml.replaceAll('WAWP','WAAA'));},()=>now,wait),/validation_station/);
+ assert.equal(calls,3);
+ assert.equal(waits,1);
+ assert.equal(db.samples.size,0);
+});

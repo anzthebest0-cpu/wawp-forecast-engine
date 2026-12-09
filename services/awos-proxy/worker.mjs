@@ -95,11 +95,18 @@ async function fetchAwos(upstream,now){
      return result(502,{status:'unavailable',reason});
    }finally{clearTimeout(timer);}
 }
-export async function collectScheduled(env,upstream=fetch,now=Date.now){
+const waitForNextFrame=()=>new Promise(resolve=>setTimeout(resolve,30000));
+export async function collectScheduled(env,upstream=fetch,now=Date.now,wait=waitForNextFrame){
  if(!env.AWOS_HISTORY)return;
  await pruneHistory(env,now());
  if(!historyEnabled(env))return;
- const fetched=await fetchAwos(upstream,now);
+ let fetched=await fetchAwos(upstream,now);
+ // AWOSnet can publish a clock-only frame between complete minute samples.
+ // A minute-aligned cron can repeatedly land in that half of the cycle.
+ if(fetched.body.reason==='validation_empty'){
+   await wait();
+   fetched=await fetchAwos(upstream,now);
+ }
  if(fetched.status!==200)throw Error('AWOS scheduled collection unavailable: '+fetched.body.reason);
  await recordHistory(env,fetched.body,now());
 }
