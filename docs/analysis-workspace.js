@@ -339,7 +339,7 @@ function setupAnalysisWorkspace(){
             }catch(_){if(attempt===request&&!panel.hidden)status.textContent='Latest profile cache unavailable. No stale chart shown.';}
         }
         valid.addEventListener('change',show);model.addEventListener('change',show);
-        expandable(card,actions,panel,'wawp-skewt',()=>{refresh.hidden=false;load();timer=setInterval(()=>{if(!eligible().length){if(imageViewer.open&&mountedParent===media)imageViewer.close();show();}},30000);},()=>{++request;clearInterval(timer);timer=null;manifest=null;controls.hidden=true;refresh.hidden=true;full.hidden=true;media.replaceChildren();status.textContent='Chart hidden.';});
+        expandable(card,actions,panel,'wawp-skewt',()=>{refresh.hidden=false;load();timer=setInterval(()=>{if(manifest&&!eligible().some(p=>p.valid_utc===valid.value&&p.model===model.value)){if(imageViewer.open&&mountedParent===media)imageViewer.close();show();}},30000);},()=>{++request;clearInterval(timer);timer=null;manifest=null;controls.hidden=true;refresh.hidden=true;full.hidden=true;media.replaceChildren();status.textContent='Chart hidden.';});
         guidance(card,{prompt:'Forecast temperature and dewpoint from the nearest native pressure-level grid point. Below-model-surface levels are excluded. The 2 m point is placed at model surface pressure; not a radiosonde, no hodograph, no derived CAPE/CIN or operational TAF adjustment.'},true);
         return card;
     }
