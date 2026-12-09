@@ -3,7 +3,7 @@
 'use strict';
 const H=3600000;
 const epoch=v=>typeof v==='number'?v:Date.parse(v);
-const wita=v=>Number.isFinite(epoch(v))?new Date(epoch(v)+8*H).toISOString().slice(0,16).replace('T',' ')+' WITA':'Unknown';
+const wita=v=>Number.isFinite(epoch(v))?new Date(epoch(v)+8*H).toISOString().slice(0,16).replace('T',' ')+' WITA':'—';
 const local=v=>new Date(v+8*H).toISOString().slice(0,16);
 function period(start,end){
  const a=Date.parse(start+'+08:00'),b=Date.parse(end+'+08:00');
@@ -48,7 +48,10 @@ function visualization(summary,id){
  const ticks=[...new Set([0,Math.floor((times.length-1)/2),times.length-1])].map((i,j,a)=>'<text x="'+x(times[i])+'" y="185" text-anchor="'+(j===0?'start':j===a.length-1?'end':'middle')+'">'+escape(wita(times[i]).slice(5,16))+'</text>').join('');
  const spread=p.series.filter(s=>s.count>=2).map(s=>'<path d="M'+x(epoch(s.valid_utc))+' '+y(s.min)+' V'+y(s.max)+'" stroke="#b3cce1" stroke-width="7" opacity=".8"/>').join('');
  const traces=names.map(m=>'<path d="'+path(s=>s.members[m])+'" stroke="#8593a1" stroke-width="1" fill="none" opacity=".8"/>').join('');
- return '<figure class="spread-figure"><svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="'+escape(p.label+' — panduan dan sebaran model')+'" xmlns="http://www.w3.org/2000/svg"><rect width="700" height="220" fill="white"/><g font-size="12" font-family="sans-serif" fill="#243746">'+grid+spread+traces+'<path d="'+path(s=>s.guidance)+'" stroke="#173e65" stroke-width="3" fill="none"/>'+dots(s=>s.guidance)+ticks+'<text x="54" y="208">WITA · '+escape(p.unit)+' · garis gelap: TITAN; abu-abu: model; biru muda: min–maks</text></g></svg><figcaption>'+escape(p.label)+' · '+p.matched_hours+'/'+summary.slots+' slot dengan ≥2 model; rentang deskriptif, bukan probabilitas. '+escape(names.join(', ')||'Anggota model tidak tersedia.')+'</figcaption></figure>';
+ const label=id==='gust'?'Wind gust':p.label;
+ const caption=id==='gust'?'<em lang="en">Wind gust</em>':escape(label);
+ const modelNames=names.length?escape(names.join(', ')):'Data tiap model belum tersedia.';
+ return '<figure class="spread-figure"><svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="'+escape(label+' — panduan dan sebaran model')+'" xmlns="http://www.w3.org/2000/svg"><rect width="700" height="220" fill="white"/><g font-size="12" font-family="sans-serif" fill="#243746">'+grid+spread+traces+'<path d="'+path(s=>s.guidance)+'" stroke="#173e65" stroke-width="3" fill="none"/>'+dots(s=>s.guidance)+ticks+'<text x="54" y="208">WITA · '+escape(p.unit)+' · gelap: TITAN · abu-abu: tiap model · biru muda: rentang model</text></g></svg><figcaption>'+caption+' · '+p.matched_hours+' dari '+summary.slots+' jam memiliki data dari sedikitnya dua model. '+modelNames+'</figcaption></figure>';
 }
 const api={period,local,wita,summarize,visualization};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanReportEvidence=api;

@@ -14,6 +14,7 @@ const rain=summary.points[0];assert.equal(summary.slots,2);assert.deepEqual(rain
 assert.equal(e.summarize(rows,null,p,Date.parse,manifest).points[0].widest,null);
 assert.equal(e.summarize(rows,members,{start_utc:'2026-12-10T00:00:00Z',end_utc:'2026-12-11T00:00:00Z'},Date.parse,manifest),null);
 assert(e.visualization(summary,'rain').includes('<svg'));assert(!e.visualization(summary,'none'));
+assert(e.visualization(summary,'gust').includes('<em lang="en">Wind gust</em>'));
 const old=parseTaf('TAF WAWP 072300Z 0800/0900 27004KT 9999 FEW020=','2026-12-07','fixture');
 const amend=parseTaf('TAF AMD WAWP 080500Z 0805/0900 27004KT 5000 RA SCT020=','2026-12-08','fixture');
 const taf=tafForPeriod([old,amend],p,Date.parse('2026-12-08T06:00:00Z'));

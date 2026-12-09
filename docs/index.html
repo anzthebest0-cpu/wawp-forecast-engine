@@ -15,8 +15,8 @@
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
-    <script src="report-evidence.js?v=2"></script>
-    <script src="shift-report.js?v=8-single-metar"></script>
+    <script src="report-evidence.js?v=3-report-id"></script>
+    <script src="shift-report.js?v=9-report-id"></script>
     <script src="forecast-workflow.js?v=p22-single-metar"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
@@ -170,29 +170,29 @@
             <div class="panel shift-workflow" id="shift-workflow">
  <div class="workflow-heading"><div><h3>Forecasting workflow</h3><p class="section-note">Review in sequence. Revisit earlier evidence when conditions change.</p></div><span id="workflow-count" role="status">0 / 7 reviewed</span></div>
  <div id="workflow-steps" class="workflow-steps"></div>
- <details class="shift-notes"><summary>Shift analysis &amp; report</summary>
- <div class="report-period-controls" aria-label="Review period WITA">
- <label>Review period<select id="report-period-preset"><option value="shift">Past 6 h + next 12 h</option><option value="past12">Past 12 h</option><option value="next12">Next 12 h</option><option value="custom">Custom</option></select></label>
- <label>Start (WITA)<input id="report-period-start" type="datetime-local"></label><label>End (WITA)<input id="report-period-end" type="datetime-local"></label>
+ <details class="shift-notes"><summary>Analisis dan laporan dinas</summary>
+ <div class="report-period-controls" aria-label="Periode analisis WITA">
+ <label>Periode analisis<select id="report-period-preset"><option value="shift">6 jam terakhir + 12 jam ke depan</option><option value="past12">12 jam terakhir</option><option value="next12">12 jam ke depan</option><option value="custom">Atur waktu</option></select></label>
+ <label>Mulai (WITA)<input id="report-period-start" type="datetime-local"></label><label>Selesai (WITA)<input id="report-period-end" type="datetime-local"></label>
  </div><div class="shift-note-grid">
-  <label>Review period note (optional)<input id="shift-period" maxlength="100"></label>
-  <label>Atmospheric diagnostics<textarea id="shift-drivers" rows="3" maxlength="3000" placeholder="Regional pattern, moisture and instability, local trigger"></textarea></label>
-  <label>Observation evidence<textarea id="shift-evidence" rows="2" maxlength="3000"></textarea></label>
-  <label>Forecast consistency<textarea id="shift-models" rows="2" maxlength="3000" placeholder="Compare guidance with the issued TAF and observations"></textarea></label>
-  <label>Forecaster synthesis<textarea id="shift-synthesis" rows="3" maxlength="3000" placeholder="Connect the evidence. Describe expected weather, timing and confidence at WAWP."></textarea></label>
-  <label>Monitoring &amp; handover<textarea id="shift-monitor" rows="2" maxlength="3000" placeholder="What to watch and when to review"></textarea></label>
+  <label>Catatan periode (opsional)<input id="shift-period" maxlength="100"></label>
+  <label>Diagnosis atmosfer<textarea id="shift-drivers" rows="3" maxlength="3000" placeholder="Pola regional, kondisi kelembapan, dan pemicu cuaca setempat"></textarea></label>
+  <label>Perubahan cuaca yang teramati<textarea id="shift-evidence" rows="2" maxlength="3000"></textarea></label>
+  <label>Perbandingan TAF, pengamatan, dan panduan model<textarea id="shift-models" rows="2" maxlength="3000" placeholder="Catat perbedaan yang perlu diperhatikan"></textarea></label>
+  <label>Kesimpulan prakirawan<textarea id="shift-synthesis" rows="3" maxlength="3000" placeholder="Cuaca yang diperkirakan, waktu kejadian, dan tingkat keyakinan"></textarea></label>
+  <label>Pemantauan dan serah terima<textarea id="shift-monitor" rows="2" maxlength="3000" placeholder="Apa yang perlu dipantau dan kapan perlu ditinjau lagi"></textarea></label>
  </div>
- <details class="shift-extra"><summary>Additional analysis</summary><div class="shift-note-grid">
-  <label>Issued TAF &amp; warnings<textarea id="shift-active-taf" rows="2" maxlength="3000"></textarea></label>
-  <label>Nowcast<textarea id="shift-nowcast" rows="2" maxlength="3000"></textarea></label>
-  <label>Uncertainty<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
-  <label>QC / review reference<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
+ <details class="shift-extra"><summary>Catatan tambahan</summary><div class="shift-note-grid">
+  <label>TAF dan peringatan<textarea id="shift-active-taf" rows="2" maxlength="3000"></textarea></label>
+  <label><em lang="en">Nowcast</em><textarea id="shift-nowcast" rows="2" maxlength="3000"></textarea></label>
+  <label>Ketidakpastian<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
+  <label>Pemeriksaan data<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
-   <div class="report-period-controls"><label>Optional model disagreement visualization<select id="report-visualization"><option value="none">None · brief numerical report</option><option value="rain">Hourly rainfall</option><option value="wind">Wind speed</option><option value="gust">Wind gust</option><option value="temp">Temperature</option></select></label></div>
-  <p class="section-note">Guidance and same-valid-time model disagreement populate automatically. No chart attachments. Missing model values remain missing.</p>
-  <iframe id="report-inline-preview" title="Report export preview" sandbox hidden></iframe>
-  <div class="shift-actions"><button id="shift-preview-report" type="button">Preview report</button><button id="shift-print-report" type="button">Print / Save PDF</button><button id="shift-export" type="button">Download report</button><button id="shift-export-manifest" type="button" disabled>Manifest</button><button id="shift-reset" type="button">Clear shift</button></div>
- <p class="section-note">Draft notes and report settings cached in this tab for up to 12 hours. Save the report and manifest to the station archive.</p>
+   <div class="report-period-controls"><label>Grafik perbandingan model (opsional)<select id="report-visualization"><option value="none">Tanpa grafik</option><option value="rain">Hujan per jam</option><option value="wind">Kecepatan angin</option><option value="gust">Wind gust</option><option value="temp">Suhu</option></select></label></div>
+  <p class="section-note">Tabel panduan terisi otomatis untuk periode yang dipilih.</p>
+  <iframe id="report-inline-preview" title="Pratinjau laporan" sandbox hidden></iframe>
+  <div class="shift-actions"><button id="shift-preview-report" type="button">Pratinjau</button><button id="shift-print-report" type="button">Cetak atau simpan PDF</button><button id="shift-export" type="button">Unduh laporan</button><button id="shift-export-manifest" type="button" disabled>Unduh data JSON</button><button id="shift-reset" type="button">Hapus draf</button></div>
+ <p class="section-note">Draf tersimpan di tab ini hingga 12 jam. Simpan laporan dan data JSON di arsip stasiun.</p>
  <p id="shift-note-status" role="status" class="section-note"></p><p id="shift-report-status" role="status" class="section-note"></p></details>
  </div>
             
