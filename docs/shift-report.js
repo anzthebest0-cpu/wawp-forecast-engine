@@ -7,9 +7,57 @@ const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
 })[char]);
 const iso = value => Number.isFinite(value) ? new Date(value).toISOString() : null;
 const pretty = (value, offset, zone) => Number.isFinite(value) ? `${new Date(value + offset * 3600000).toISOString().slice(0, 16).replace('T', ' ')} ${zone}` : '—';
-const utc = value => pretty(Date.parse(value), 0, 'UTC');
 const reference = typeof module !== 'undefined' && module.exports ? require('./forecast-reference.js') : root.TitanForecastReference;
 const evidence = typeof module !== 'undefined' && module.exports ? require('./report-evidence.js') : root.TitanReportEvidence;
+
+// Render emphasis after escaping prose. Original notes and aviation codes stay in the manifest.
+const prose = value => escape(value).replace(
+    /\b(?:low[- ]level wind shear|wind shear|wind gust|sea breeze|nowcast|Skew[-‑–]T)\b/gi,
+    term => `<em lang="en">${term}</em>`
+);
+const tafStatuses = new Map([
+    ['Awaiting issue time', 'Menunggu waktu terbit TAF.'],
+    ['No issued TAF available', 'TAF terbitan WAWP belum tersedia.'],
+    ['Latest message NIL · confirm with source', 'TAF terakhir berkode NIL. Periksa sumber aslinya.'],
+    ['Conflicting imports · confirm with source', 'Ada dua pesan TAF yang berbeda untuk waktu terbit yang sama. Periksa sumber aslinya.'],
+    ['Cancelled for this window', 'TAF untuk rentang waktu ini dibatalkan.'],
+    ['Applicable to review time', 'TAF berlaku pada waktu ini.'],
+    ['Validity has not started', 'Masa berlaku TAF belum dimulai.'],
+    ['Outside validity', 'Waktu ini di luar masa berlaku TAF.'],
+    ['Invalid review period', 'Periode analisis tidak valid.'],
+    ['Partial TAF coverage in review period — inspect uncovered intervals', 'TAF berlaku pada sebagian periode. Periksa rentang waktu yang belum tercakup.'],
+    ['Applicable TAF evidence for review period', 'Seluruh periode analisis tercakup oleh TAF yang berlaku.'],
+    ['No issued TAF applicable to review period', 'Tidak ada TAF yang berlaku pada periode analisis.']
+]);
+const reviewLabels = new Map([
+    ['1 · Issued forecast', 'TAF dan prakiraan BMKG'],
+    ['2 · Station conditions', 'Pengamatan stasiun'],
+    ['3 · Nowcast', 'Nowcast'],
+    ['4 · Atmospheric analysis', 'Analisis atmosfer'],
+    ['5 · Airport guidance', 'Panduan model di bandara'],
+    ['6 · Forecast consistency', 'Perbandingan prakiraan'],
+    ['7 · Monitor & report', 'Pemantauan dan laporan']
+]);
+
+function observationText(value) {
+    return String(value ?? '')
+        .replace(/^Report observation time: /, '')
+        .replace(/Recent (AWOSnet snapshot|NOAA AWC relay|BMKG Aviation API) report · (\d+) min old|(AWOSnet snapshot|NOAA AWC relay|BMKG Aviation API) report (\d+) min old/g,
+            (_, recent, minutes, compactSource, compactMinutes) => `Laporan ${recent || compactSource} · ${minutes || compactMinutes} menit lalu`)
+        .replace(/AWOSnet snapshot/g, 'AWOSnet')
+        .replace(/NOAA AWC relay/g, 'NOAA AWC')
+        .replace(/Recent proxy snapshot · (\d+) min old|AWOS (\d+) min old/g,
+            (_, minutes, compactMinutes) => `AWOS · ${minutes || compactMinutes} menit lalu`)
+        .replace('Same-time report conflict — check original providers', 'Isi laporan untuk waktu yang sama berbeda. Periksa sumber aslinya.')
+        .replace('Historical/stale report — not current', 'Laporan yang diterima sudah tidak mutakhir.')
+        .replace(/No (?:recent )?report received/, 'Laporan terbaru belum diterima.')
+        .replace('Embedded report rejected:', 'Laporan dari AWOSnet ditolak saat pemeriksaan:')
+        .replace('Stale or invalid snapshot — values withheld', 'Data AWOS kedaluwarsa atau tidak valid.')
+        .replace('Not connected — awaiting verified snapshot', 'Menunggu data AWOS yang terverifikasi.')
+        .replace('Not connected — live AWOSnet is not configured', 'Sumber AWOSnet belum diatur.')
+        .replace('AWOSnet proxy unavailable — values withheld', 'Data AWOSnet sedang tidak tersedia.')
+        .replace('Not connected', 'Data AWOS belum diterima.');
+}
 
 function manifestFor(report) {
     const { sources } = report;
@@ -35,55 +83,57 @@ function renderReport(report) {
     const point = sources.bmkg.point;
     const { rounded, knots, rain } = reference;
     const notes = new Map(Object.entries(report.notes).filter(([, note]) => note.trim()));
-    const line = (label, value) => `<div><dt>${escape(label)}</dt><dd>${escape(value)}</dd></div>`;
-    const note = (key, label, fallback = '') => {
-        const value = notes.get(key) || fallback;
+    const line = (label, value) => `<div><dt>${prose(label)}</dt><dd>${escape(value)}</dd></div>`;
+    const note = (key, label) => {
+        const value = notes.get(key);
         notes.delete(key);
-        return value ? `<p class="analysis"><b>${escape(label)}</b><br>${escape(value)}</p>` : '';
+        return value ? `<p class="analysis"><b>${prose(label)}</b><br>${prose(value)}</p>` : '';
     };
-    const tafBlock = (message, label) => message ? `<p><b>${escape(label)}</b> · ${escape(message.kind)} · ${escape(message.source)}</p>
-<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}${message.received_utc ? (message.via_api ? ' · Diperiksa ' : ' · Diimpor ') + escape(evidence.wita(message.received_utc)) : ' · Waktu penerimaan tidak tersedia'}</small><pre>${escape(message.raw)}</pre>` : '';
+    const tafBlock = (message, label) => message ? `<p><b>${escape(label)}</b> · ${escape(message.kind === 'Routine' ? 'Rutin' : message.kind)} · ${escape(message.source)}</p>
+<small>Terbit ${escape(pretty(message.issued, 0, 'UTC'))}${message.start === undefined ? '' : ` · Berlaku ${escape(pretty(message.start, 0, 'UTC'))}–${escape(pretty(message.end, 0, 'UTC'))}`}${message.received_utc ? (message.via_api ? ' · Sumber diperiksa ' : ' · Diimpor ') + escape(evidence.wita(message.received_utc)) : ' · Waktu penerimaan tidak tercatat'}</small><pre>${escape(message.raw)}</pre>` : '';
     const tableRows = sources.bmkg.rows.slice(0,4).map(row => `<tr><td>${escape(pretty(row.valid, 8, 'WITA'))}</td><td>${escape(row.weather || '—')} · ${escape(rounded(row.temperature, '°C'))} · ${escape(rounded(knots(row.wind), 'kt'))} ${escape(row.direction)}</td><td>${row.model ? `${escape(rounded(row.model.temperature, '°C'))} · ${escape(rounded(row.model.wind, 'kt'))} · ${escape(rain(row.model.rain))}` : '—'}</td></tr>`).join('');
     const names=Object.keys(point?.models??{});
     const g=report.guidance;
     const fmt=(v,id)=>Number.isFinite(v)?(id==='rain'?(v>0&&v<.1?'<0.1':Number(v.toFixed(1)).toString()):String(Math.round(v))):'—';
     const range=(values,id)=>values?values.map(v=>fmt(v,id)).join('–'):'—';
-    const guidanceRows=g?.points.map(p=>'<tr><td>'+escape(p.label)+' ('+escape(p.unit)+')</td><td>'+escape(range(p.range,p.id))+(p.peak?' · maks '+escape(evidence.wita(p.peak.valid_utc)):'')+'</td><td>'+(p.widest?escape(range([p.widest.min,p.widest.max],p.id))+' · '+escape(evidence.wita(p.widest.valid_utc)):'Tidak tersedia')+'</td><td>'+p.matched_hours+'/'+g.slots+'</td></tr>').join('')||'';
+    const guidanceRows=g?.points.map(p=>'<tr><td>'+prose(p.id==='gust'?'Wind gust':p.label)+' ('+escape(p.unit)+')</td><td>'+escape(range(p.range,p.id))+(p.peak?' · puncak '+escape(evidence.wita(p.peak.valid_utc)):'')+'</td><td>'+(p.widest?escape(range([p.widest.min,p.widest.max],p.id))+' · '+escape(evidence.wita(p.widest.valid_utc)):'—')+'</td><td>'+p.matched_hours+'/'+g.slots+'</td></tr>').join('')||'';
     const applicable=sources.taf.applicable??(active?[active]:[]);
     const duplicate=latest&&applicable.some(m=>m.raw===latest.raw&&m.issued===latest.issued);
+    const visualization = report.visualization && report.visualization !== 'none'
+        ? evidence.visualization(g, report.visualization) || '<p>Data untuk grafik yang dipilih belum tersedia pada periode ini.</p>'
+        : '';
     const embeddedManifest = JSON.stringify(manifestFor(report)).replaceAll('<', '\\u003c');
     return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.id)}</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:14px/1.38 system-ui,sans-serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1.08rem;border-bottom:1px solid #cedbe5;margin:12px 0 5px;padding-bottom:4px;break-after:avoid}p{margin:5px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}.analysis,pre{white-space:pre-wrap;overflow-wrap:anywhere}.analysis{margin:7px 0 10px}pre{background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em;table-layout:fixed;overflow-wrap:anywhere}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}caption{text-align:left;font-weight:bold;margin-bottom:4px}figure{margin:6px 0;break-inside:avoid;min-width:0}figure svg{display:block;width:100%;max-height:52mm}figcaption{font-size:.82em;overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:10pt}button{display:none}}
-</style><body class="wawp-report"><header><button type="button" onclick="window.print()">Cetak / Simpan PDF</button><h1>Laporan Analisis Cuaca WAWP</h1><p>Stasiun Meteorologi Sangia Nibandera</p><small>Dibuat ${escape(pretty(report.created, 8, 'WITA'))} · ${escape(pretty(report.created, 0, 'UTC'))} · ${escape(report.id)}</small>
-${report.period ? '<p><b>Periode analisis:</b> '+escape(evidence.wita(report.period.start_utc))+' – '+escape(evidence.wita(report.period.end_utc))+'</p>':''}${note('Review period','Catatan periode analisis')}</header>
+</style><body class="wawp-report"><header><button type="button" onclick="window.print()">Cetak atau simpan PDF</button><h1>Laporan Analisis Cuaca WAWP</h1><p>Stasiun Meteorologi Sangia Nibandera</p><small>Disusun ${escape(pretty(report.created, 8, 'WITA'))} · ${escape(pretty(report.created, 0, 'UTC'))} · ${escape(report.id)}</small>
+${report.period ? '<p><b>Periode analisis</b> · '+escape(evidence.wita(report.period.start_utc))+' – '+escape(evidence.wita(report.period.end_utc))+'</p>':''}${note('Review period','Catatan periode analisis')}</header>
 <main><section><h2>1. Diagnosis atmosfer</h2>
-${note('Atmospheric drivers','Pola regional, kelembapan, stabilitas, dan pemicu lokal','[Uraikan bagaimana kondisi atmosfer mendukung atau membatasi perkembangan cuaca di WAWP.]')}
+${note('Atmospheric drivers','Kondisi atmosfer dan pemicu cuaca') || '<p>Catatan diagnosis belum diisi.</p>'}
 </section>
-<section><h2>2. Pengamatan terakhir dan nowcast</h2>
-<dl>${line('METAR / SPECI', observations.metarTime)}${line('AWOS', observations.awosTime)}${line('Angin AWOS', observations.wind)}${line('Suhu / titik embun', observations.temperature)}</dl>
+<section><h2>2. Pengamatan terakhir dan <em lang="en">nowcast</em></h2>
+<dl>${line('Waktu METAR / SPECI', observationText(observations.metarTime))}${line('Waktu data AWOS', observations.awosTime)}${line('Angin AWOS', observations.wind)}${line('Suhu / titik embun', observations.temperature)}</dl>
 <pre>${escape(observations.metar)}</pre>
-${observations.metarStatus ? `<small>${escape(observations.metarStatus)}</small>` : ''}
 <dl>${line('Jarak pandang', observations.visibility)}${line('Cuaca', observations.weather)}${line('Awan', observations.sky)}${line('QNH', observations.qnh)}</dl>
-<small>${escape(observations.status)}</small>
-<p><small>Snapshot pengamatan terakhir pada saat pembuatan; bukan rekonstruksi historis.</small></p>${note('Observation evidence','Perubahan yang teramati')}${note('Nowcast','Perkembangan jangka pendek')}</section>
-<section><h2>3. Panduan model terkini</h2>
-${point ? '<p>Snapshot panduan WAWP '+escape(evidence.wita(point.as_of_utc))+' · '+escape(names.join(', ')||'model tidak diketahui')+'. '+(point.provider_initialization_available?'Inisialisasi per model tercatat di manifest.':'Inisialisasi penyedia belum tersedia; waktu koleksi bukan inisialisasi.')+'</p>':'<p>Panduan titik WAWP yang masih berlaku belum tersedia.</p>'}
-${g ? '<p>Jam valid dalam periode: '+escape(evidence.wita(g.valid_start_utc))+' – '+escape(evidence.wita(g.valid_end_utc))+' · '+g.slots+' slot.</p><table><thead><tr><th>Parameter</th><th>Panduan TITAN (rentang)</th><th>Sebaran terlebar pada jam sama (min–maks)</th><th>Slot ≥2 model</th></tr></thead><tbody>'+guidanceRows+'</tbody></table><small>Rentang antarmodel deskriptif, bukan probabilitas. Nilai hilang tidak dianggap nol; slot tanpa ≥2 model tidak memiliki sebaran. '+escape(g.member_status)+'.</small>':'<p>Tidak ada panduan titik yang cocok dengan periode terpilih.</p>'}
-${report.visualization&&report.visualization!=='none'?evidence.visualization(g,report.visualization):''}
+<small>${escape(observationText(observations.status || observations.metarStatus))}</small>
+<p><small>Data pengamatan yang tersedia saat laporan disusun.</small></p>${note('Observation evidence','Perubahan cuaca yang teramati')}${note('Nowcast','Catatan nowcast')}</section>
+<section><h2>3. Panduan model untuk WAWP</h2>
+${point ? '<p>Panduan WAWP per '+escape(evidence.wita(point.as_of_utc))+' · '+escape(names.join(', ')||'daftar model tidak tersedia')+'. '+(point.provider_initialization_available?'Waktu inisialisasi tiap model tercatat dalam berkas JSON.':'Waktu inisialisasi model belum tercatat.')+'</p>':'<p>Panduan model WAWP yang masih berlaku belum tersedia.</p>'}
+${g ? '<p>Cakupan panduan pada periode analisis · '+escape(evidence.wita(g.valid_start_utc))+' – '+escape(evidence.wita(g.valid_end_utc))+' ('+g.slots+' jam prakiraan).</p><table><thead><tr><th>Parameter</th><th>Rentang panduan TITAN</th><th>Rentang terlebar pada jam yang sama (min–maks)</th><th>Jam dengan ≥2 model</th></tr></thead><tbody>'+guidanceRows+'</tbody></table><small>Rentang menunjukkan nilai terendah hingga tertinggi, tanpa taksiran peluang. Tanda — berarti nilainya tidak tersedia.'+(g.member_status==='unavailable / mismatched snapshot'?' Data tiap model yang sesuai belum tersedia.':'')+'</small>':'<p>Panduan model WAWP belum mencakup periode yang dipilih.</p>'}
+${visualization}
 </section>
-<section><h2>4. TAF terakhir dan pembanding</h2><p>${escape(sources.taf.status)}</p>
-${tafBlock(latest, duplicate?'TAF terakhir diterima · berlaku dalam periode':'TAF terakhir diterima')}${applicable.filter(m=>!latest||m.raw!==latest.raw||m.issued!==latest.issued).map(m=>tafBlock(m,'TAF yang berlaku dalam periode')).join('')}
-${sources.taf.segments?.length ? '<p><b>Cakupan periode analisis</b></p><ul>'+sources.taf.segments.map(s=>'<li>'+escape(evidence.wita(s.start_utc))+' – '+escape(evidence.wita(s.end_utc))+' · '+escape(s.status)+'</li>').join('')+'</ul>':''}
+<section><h2>4. TAF WAWP dan prakiraan Tanggetada</h2><p>${escape(tafStatuses.get(sources.taf.status) ?? sources.taf.status)}</p>
+${tafBlock(latest, duplicate?'TAF terbaru yang diterima · berlaku dalam periode':'TAF terbaru yang diterima')}${applicable.filter(m=>!latest||m.raw!==latest.raw||m.issued!==latest.issued).map(m=>tafBlock(m,'TAF yang berlaku dalam periode')).join('')}
+${sources.taf.segments?.length ? '<p><b>Masa berlaku TAF dalam periode analisis</b></p><ul>'+sources.taf.segments.map(s=>'<li>'+escape(evidence.wita(s.start_utc))+' – '+escape(evidence.wita(s.end_utc))+' · '+escape(tafStatuses.get(s.status) ?? s.status)+'</li>').join('')+'</ul>':''}
 ${note('Issued TAF and warnings','Catatan TAF dan peringatan')}
 <p><a href="${escape(sources.bmkgPage)}">BMKG Desa Tanggetada</a> · Diperbarui ${escape(pretty(sources.bmkg.analysis, 8, 'WITA'))}</p>
-${tableRows ? `<table><caption>Pembanding Tanggetada · maksimal 4 slot awal</caption><thead><tr><th>Valid WITA</th><th>BMKG Desa Tanggetada</th><th>Panduan titik WAWP</th></tr></thead><tbody>${tableRows}</tbody></table><small>Angin dalam knot. Hujan TITAN per jam keluaran. Slot lengkap tercatat dalam manifest.</small>` : '<p>Slot perbandingan Tanggetada belum tersedia.</p>'}
-${note('Forecast consistency','Kesesuaian TAF, pengamatan, dan panduan')}</section>
-<section><h2>5. Analisis forecaster dan pemantauan</h2>
-${note('Forecaster synthesis','Sintesis', '[Hubungkan pemicu, pengamatan, dan panduan. Tulis kondisi yang paling mungkin, jendela waktu, dan tingkat keyakinan di WAWP.]')}
-${note('Uncertainty','Ketidakpastian')}${note('Monitoring and handover','Pemantauan dan serah terima')}${note('QC and review reference','Catatan penelaahan')}
-${[...notes].map(([key, value]) => `<dl>${line(key, value)}</dl>`).join('')}
-<small>Ditelaah: ${escape(report.reviewed.join(' · ') || '—')}</small></section>
+${tableRows ? `<table><caption>Prakiraan Tanggetada dan panduan WAWP pada jam yang sama</caption><thead><tr><th>Waktu berlaku (WITA)</th><th>BMKG Desa Tanggetada</th><th>Panduan model WAWP</th></tr></thead><tbody>${tableRows}</tbody></table><small>Kecepatan angin dalam kt. Angka hujan TITAN adalah akumulasi per jam. Tabel menampilkan hingga empat waktu prakiraan pertama.</small>` : '<p>Prakiraan Tanggetada untuk perbandingan belum tersedia.</p>'}
+${note('Forecast consistency','Perbandingan TAF, pengamatan, dan panduan model')}</section>
+<section><h2>5. Kesimpulan prakirawan dan tindak lanjut</h2>
+${note('Forecaster synthesis','Perkiraan cuaca di WAWP') || '<p>Kesimpulan prakirawan belum diisi.</p>'}
+${note('Uncertainty','Ketidakpastian')}${note('Monitoring and handover','Hal yang perlu dipantau dan catatan serah terima')}${note('QC and review reference','Catatan pemeriksaan data')}
+${[...notes].map(([key, value]) => `<dl>${line(key==='Prior preparation notes'?'Catatan persiapan sebelumnya':key, value)}</dl>`).join('')}
+<small>Bagian yang sudah diperiksa · ${prose(report.reviewed.map(item=>reviewLabels.get(item)??item).join(' · ') || '—')}</small></section>
 </main><script type="application/json" id="titan-report-manifest">${embeddedManifest}</script></body></html>`;
 }
 
@@ -117,14 +167,14 @@ function setupShiftReport(snapshot) {
       a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
     }
     function makeReport(){
-      const period=getPeriod();if(!period){status.textContent='Select a valid WITA review period.';return null;}
+      const period=getPeriod();if(!period){status.textContent='Periksa waktu mulai dan selesai (WITA).';return null;}
       const created=Date.now(),id='WAWP-analysis-'+new Date(created).toISOString().replace(/[:.]/g,'-');
       return {id,created,...snapshot(created,period),period,visualization:el('report-visualization').value};
     }
     el('shift-preview-report').onclick=()=>{
       const report=makeReport();if(!report)return;
       frozen=report;const frame=el('report-inline-preview');frame.srcdoc=TitanShiftReport.renderReport(report);frame.hidden=false;
-      el('shift-export-manifest').disabled=false;status.textContent='Preview frozen. Download uses this exact snapshot; refresh preview for newer data.';
+      el('shift-export-manifest').disabled=false;status.textContent='Unduhan mengikuti pratinjau ini. Buat pratinjau baru untuk mengambil data terbaru.';
     };
     el('shift-print-report').onclick=()=>{
       if(!frozen){frozen=makeReport();if(!frozen)return;}
@@ -133,7 +183,7 @@ function setupShiftReport(snapshot) {
     el('shift-export').onclick=()=>{
       if(!frozen){frozen=makeReport();if(!frozen)return;}
       download(TitanShiftReport.renderReport(frozen),'text/html;charset=utf-8',frozen.id+'.html');
-      el('shift-export-manifest').disabled=false;status.textContent='Brief report downloaded.';
+      el('shift-export-manifest').disabled=false;status.textContent='Laporan diunduh.';
     };
     el('shift-export-manifest').onclick=()=>{if(frozen)download(JSON.stringify(TitanShiftReport.manifestFor(frozen),null,2),'application/json',frozen.id+'.json');};
     return {clear(){invalidate();el('report-period-preset').value='shift';el('report-visualization').value='none';setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};

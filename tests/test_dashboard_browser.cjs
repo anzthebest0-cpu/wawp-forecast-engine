@@ -99,7 +99,7 @@ async function fixture(browser,mode,viewport){
       await loc('#shift-preview-report').click();
       await loc('#report-inline-preview').waitFor({state:'visible'});
       const brief=await loc('#report-inline-preview').getAttribute('srcdoc');
-      assert(brief.includes('Sebaran terlebar pada jam sama')&&!brief.includes('<figure'));
+      assert(brief.includes('Rentang terlebar pada jam yang sama')&&!brief.includes('<figure'));
       await loc('#report-visualization').selectOption('rain');
       await loc('#shift-preview-report').click();
       assert((await loc('#report-inline-preview').getAttribute('srcdoc')).includes('<svg'));
@@ -138,7 +138,7 @@ async function fixture(browser,mode,viewport){
       await loc('#global-handover').click();
       await loc('#shift-models').fill('Compare the expected wind and timing.');
       await loc('#shift-drivers').fill('Moisture advection overlaps low-level convergence near the coast.');
-      await loc('#shift-synthesis').fill('Compare the developing cells with the local wind trend.');
+      await loc('#shift-synthesis').fill('Pantau wind gust dan pergerakan sel konvektif.');
       await loc('#shift-preview-report').click();await loc('#report-inline-preview').waitFor({state:'visible'});assert((await loc('#report-inline-preview').getAttribute('srcdoc')).includes('Moisture advection overlaps'));
       const downloading=page.waitForEvent('download');
       await loc('#shift-export').click();
@@ -147,13 +147,14 @@ async function fixture(browser,mode,viewport){
       assert.match(html, /<svg viewBox=/);
       assert(!html.includes('data:image/')&&html.includes('review_period')&&html.includes('guidance_summary'));
       assert(html.includes(automaticTaf)&&html.includes('Berawan')&&html.includes('Compare the expected wind and timing.'));
-      assert(html.includes('Recent BMKG Aviation API report'));
-      assert(html.includes('4 kt NW')&&html.includes('Inisialisasi penyedia'));
-      assert(html.indexOf('Diagnosis atmosfer')<html.indexOf('TAF terakhir diterima'));
-      assert(html.includes('Moisture advection overlaps')&&html.includes('Compare the developing cells'));
+      assert(html.includes('Laporan BMKG Aviation API'));
+      assert(html.includes('4 kt NW')&&html.includes('Waktu inisialisasi model belum tercatat'));
+      assert(html.indexOf('Diagnosis atmosfer')<html.indexOf('TAF terbaru yang diterima'));
+      assert(html.includes('Moisture advection overlaps')&&html.includes('pergerakan sel konvektif'));
       const reportPage=await browser.newPage({viewport});
       await reportPage.setContent(html);
       assert.equal(await reportPage.locator('main pre').filter({hasText:'METAR WAWP'}).count(),1);
+      assert.equal(await reportPage.locator('.analysis em[lang="en"]').filter({hasText:/^wind gust$/}).count(),1);
       assert.equal(await reportPage.locator('figure svg').count(),1);assert.equal(await reportPage.locator('figure img').count(),0);
       await reportPage.screenshot({path:'browser-audit/shift-report-'+viewport.width+'.png',fullPage:true});
       await reportPage.close();
