@@ -4,7 +4,7 @@ on:
     branches: [main]
     paths:
       - 'titan-engine/wawp_skewt.py'
-      - 'titan-engine/test_wawp_skewt.py'
+      - 'titan-engine/check_wawp_skewt.py'
       - '.github/workflows/titan_wawp_skewt_check.yml'
       - 'scripts/probe_bmkg_upper_air.py'
       - 'scripts/fetch_bmkg_upper_air.py'
@@ -24,7 +24,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r titan-engine/panel-runtime-lock.txt
-      - run: python titan-engine/test_wawp_skewt.py
+      - run: python titan-engine/check_wawp_skewt.py
       - run: python scripts/test_bmkg_upper_air.py
       - run: python scripts/fetch_bmkg_upper_air.py "$RUNNER_TEMP/bmkg-upper-air.json"
       - name: Inspect official BMKG upper-air public pages (read only)

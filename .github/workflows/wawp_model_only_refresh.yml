@@ -77,6 +77,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # The standalone Skew-T check uses the separate pinned panel runtime.
       - name: Install and validate tools
         run: |
           set -euo pipefail
