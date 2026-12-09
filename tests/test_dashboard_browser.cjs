@@ -204,7 +204,7 @@ async function fixture(browser,mode,viewport){
   assert.match(await native.locator('.analysis-native-frame').getAttribute('src'),/product=mslp/);
   await native.locator('.analysis-toggle').click();
   assert.equal(await native.locator('.analysis-native-frame').getAttribute('src'),null);
-  await scale('meso');assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),0);assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),2);
+  await scale('meso');assert.equal(await loc('#analysis-cards article:not(.diagnostic-card)').count(),1);assert.equal(await loc('#analysis-cards [data-analysis-source="wawp-skewt"]').count(),1);assert.equal(await loc('#analysis-cards article.diagnostic-card').count(),2);
   await scale('global');
   const enso=loc('[data-analysis-source="enso"]'),iod=loc('[data-analysis-source="iod"]');
   await product('enso');assert.equal(chartRequests.length,0);await enso.locator('.analysis-toggle').click();await enso.locator('.analysis-chart-media img').waitFor({state:'visible'});

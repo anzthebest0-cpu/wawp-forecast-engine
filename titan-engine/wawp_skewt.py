@@ -223,6 +223,7 @@ def collect(output,now=None,seconds=210,slots=3):
     output=Path(output)
     if output.exists(): shutil.rmtree(output)
     output.mkdir(parents=True)
+    started=time.monotonic()
     budget=Budget(seconds=seconds)
     first=now.replace(minute=0,second=0,microsecond=0)
     first+=timedelta(hours=(3-first.hour%3)%3)
@@ -259,6 +260,7 @@ def collect(output,now=None,seconds=210,slots=3):
         if not any(x["model"]==model and x["valid_utc"]==valid.isoformat() for x in result["profiles"]):
             result["unavailable"].append({"model":model,"valid_utc":valid.isoformat(),"errors":errors})
             print("PROFILE_UNAVAILABLE",model,valid.isoformat(),errors,flush=True)
+    result["elapsed_seconds"]=round(time.monotonic()-started,3)
     result["source_bytes"]=budget.used
     result["image_bytes"]=sum(x["image_bytes"] for x in result["profiles"])
     (output/"manifest.json").write_text(json.dumps(result,separators=(",",":"),allow_nan=False))
@@ -270,7 +272,9 @@ if __name__=="__main__":
     p.add_argument("--seconds",type=int,default=210)
     p.add_argument("--slots",type=int,choices=(1,2,3),default=3)
     p.add_argument("--require-standard",action="store_true")
+    p.add_argument("--require-all",action="store_true")
     args=p.parse_args()
     report=collect(args.output,seconds=args.seconds,slots=args.slots)
-    print("PROFILE_SUMMARY",len(report["profiles"]),report["source_bytes"],report["image_bytes"],flush=True)
+    print("PROFILE_SUMMARY",len(report["profiles"]),report["source_bytes"],report["image_bytes"],"elapsed_seconds",report["elapsed_seconds"],flush=True)
+    if args.require_all and (len(report["profiles"])!=2*args.slots+1 or report["unavailable"]): raise SystemExit("Incomplete full-profile validation")
     if args.require_standard and not {"gfs","ifs-025"}<={r["model"] for r in report["profiles"]}: raise SystemExit(1)
