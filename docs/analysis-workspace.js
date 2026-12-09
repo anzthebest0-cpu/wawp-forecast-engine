@@ -287,6 +287,62 @@ function setupAnalysisWorkspace(){
         guidance(card,item,true);
         return card;
     }
+    function profileCard(){
+        const card=create('article',null,'analysis-card');card.dataset.analysisSource='wawp-skewt';
+        const heading=create('div',null,'analysis-card-heading');
+        heading.append(create('h4','WAWP model Skew-T'),create('div','GFS 0.25° · IFS 0.25° / 0.10° · native pressure levels','analysis-meta'));card.append(heading);
+        const actions=create('div',null,'analysis-actions');
+        const panel=create('div',null,'analysis-viewer'),controls=create('div',null,'analysis-actions analysis-chart-controls');
+        const status=create('p','Chart hidden.','section-note analysis-chart-status');status.setAttribute('role','status');
+        const media=create('div',null,'analysis-chart-media');
+        const model=select([],'Skew-T model'),valid=select([],'Skew-T valid time');
+        const labels={'gfs':'GFS 0.25°','ifs-025':'IFS 0.25°','ifs-010':'IFS 0.10°'};
+        const wita=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Makassar',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+        let request=0,manifest=null,timer=null;
+        const full=button('Expand',()=>expandImage(media.querySelector('img'),card,status,full));full.hidden=true;
+        const refresh=button('Reload cache',()=>load());refresh.hidden=true;
+        controls.append(valid,model);controls.hidden=true;actions.append(refresh,full,controls);panel.append(status,media);
+        function eligible(){
+            const now=Date.now(),generated=Date.parse(manifest?.generated_at_utc),expires=Date.parse(manifest?.expires_at_utc);
+            if(manifest?.schema!=='titan-wawp-skewt-v1'||manifest.station!=='WAWP'||!Number.isFinite(generated)||!Number.isFinite(expires)||generated>now||expires<=now||expires-generated>12*3600000||!Array.isArray(manifest.profiles))return [];
+            return manifest.profiles.filter(p=>labels[p.model]&&/^(gfs|ifs-025|ifs-010)-\d{10}\.png$/.test(p.path)&&p.path.startsWith(p.model+'-')&&Number.isFinite(Date.parse(p.init_utc))&&Date.parse(p.init_utc)<=generated&&generated-Date.parse(p.init_utc)<=24*3600000&&Date.parse(p.valid_utc)>=now-3*3600000&&Date.parse(p.valid_utc)>=Date.parse(p.init_utc)&&Array.isArray(p.levels)&&p.levels.length>=8);
+        }
+        function show(){
+            const available=eligible();
+            media.replaceChildren();full.hidden=true;
+            const times=[...new Set(available.map(p=>p.valid_utc))].sort();
+            if(!times.length){controls.hidden=true;status.textContent='No current validated model profile. Review source availability; no observed sounding is implied.';return;}
+            controls.hidden=false;
+            const previous=valid.value;valid.replaceChildren();
+            times.forEach(t=>{const o=create('option',wita.format(new Date(t))+' WITA');o.value=t;valid.append(o);});
+            if(times.includes(previous))valid.value=previous;
+            const choices=available.filter(p=>p.valid_utc===valid.value),prior=model.value;model.replaceChildren();
+            choices.forEach(p=>{const o=create('option',labels[p.model]);o.value=p.model;model.append(o);});
+            if(choices.some(p=>p.model===prior))model.value=prior;
+            const p=choices.find(p=>p.model===model.value);
+            if(!p)return;
+            status.textContent='Init '+new Date(p.init_utc).toISOString().slice(0,16).replace('T',' ')+' UTC · Valid '+wita.format(new Date(p.valid_utc))+' WITA · grid '+p.grid_lat+'°, '+p.grid_lon+'° · model, not observation';
+            const img=create('img');img.alt='WAWP model Skew-T · '+labels[p.model];img.decoding='async';media.append(img);
+            img.onload=()=>{if(img.isConnected&&!panel.hidden)full.hidden=false;};
+            img.onerror=()=>{if(img.isConnected){media.replaceChildren();status.textContent='Profile chart unavailable.';}};
+            img.src=new URL('data/wawp-skewt/'+p.path,location.href).href;
+        }
+        async function load(){
+            const attempt=++request;manifest=null;media.replaceChildren();controls.hidden=true;full.hidden=true;
+            status.textContent='Loading latest validated profile cache…';
+            try{
+                const response=await fetch('data/wawp-skewt/manifest.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+                if(!response.ok)throw new Error('No cache');
+                const data=await response.json();
+                if(attempt!==request||panel.hidden)return;
+                manifest=data;show();
+            }catch(_){if(attempt===request&&!panel.hidden)status.textContent='Latest profile cache unavailable. No stale chart shown.';}
+        }
+        valid.addEventListener('change',show);model.addEventListener('change',show);
+        expandable(card,actions,panel,'wawp-skewt',()=>{refresh.hidden=false;load();timer=setInterval(()=>{if(!eligible().length){if(imageViewer.open&&mountedParent===media)imageViewer.close();show();}},30000);},()=>{++request;clearInterval(timer);timer=null;manifest=null;controls.hidden=true;refresh.hidden=true;full.hidden=true;media.replaceChildren();status.textContent='Chart hidden.';});
+        guidance(card,{prompt:'Forecast temperature and dewpoint from the nearest native pressure-level grid point. Below-model-surface levels are excluded. The 2 m point is placed at model surface pressure; not a radiosonde, no hodograph, no derived CAPE/CIN or operational TAF adjustment.'},true);
+        return card;
+    }
     function render(scale){
         const s=groups.find(x=>x.id===scale);if(!s||activeScale===scale)return;
         closeAll();activeScale=scale;question.textContent=s.question;
@@ -296,6 +352,7 @@ function setupAnalysisWorkspace(){
             cards.replaceChildren();
             TitanWorkflow.diagnostics.filter(x=>x.scale===scale).forEach((item,i)=>cards.append(diagnosticCard(item,i)));
             TitanAnalysis.forScale(scale).forEach(item=>cards.append(sourceCard(item)));
+            if(scale==='meso')cards.append(profileCard());
         }
         filters.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scale===scale?'true':'false'));
         scaleSelect.value=scale;catalog=[...activeGrid.querySelectorAll(':scope > article')];productSelect.replaceChildren();

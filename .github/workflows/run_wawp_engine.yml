@@ -281,6 +281,17 @@ jobs:
           bash scripts/attach_titan_public_preview.sh "docs" read-only || echo '::warning::Frozen TITAN preview unavailable; preserving operational root deployment'
       - name: Retrieve validated BMKG Tanggetada snapshot (optional public reference)
         run: python scripts/fetch_bmkg_tanggetada.py docs/data/bmkg-tanggetada.json
+      - name: Build latest-only WAWP model Skew-T cache
+        run: |
+          set -euo pipefail
+          target="docs/data/wawp-skewt"
+          rm -rf "$target"
+          if ! (python -m venv "$RUNNER_TEMP/skewt-env" &&
+            "$RUNNER_TEMP/skewt-env/bin/pip" install -q -r titan-engine/panel-runtime-lock.txt &&
+            timeout 300s "$RUNNER_TEMP/skewt-env/bin/python" titan-engine/wawp_skewt.py "$target"); then
+            rm -rf "$target"
+            echo "::warning::Optional model profile cache unavailable; no stale profiles published"
+          fi
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3
         with:

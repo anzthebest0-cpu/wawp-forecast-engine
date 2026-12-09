@@ -118,6 +118,17 @@ jobs:
         run: python scripts/titan_workflow_readiness.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/workflow-readiness.json"
       - name: Retrieve validated BMKG Tanggetada snapshot (optional public reference)
         run: python scripts/fetch_bmkg_tanggetada.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/bmkg-tanggetada.json"
+      - name: Build latest-only WAWP model Skew-T cache
+        run: |
+          set -euo pipefail
+          target="$RUNNER_TEMP/wawp-publish-only/model-pages/data/wawp-skewt"
+          rm -rf "$target"
+          if ! (python -m venv "$RUNNER_TEMP/skewt-env" &&
+            "$RUNNER_TEMP/skewt-env/bin/pip" install -q -r titan-engine/panel-runtime-lock.txt &&
+            timeout 300s "$RUNNER_TEMP/skewt-env/bin/python" titan-engine/wawp_skewt.py "$target"); then
+            rm -rf "$target"
+            echo "::warning::Optional model profile cache unavailable; no stale profiles published"
+          fi
       - name: Verify TITAN mobile and desktop controls including hash navigation before deployment
         run: |
           set -euo pipefail
