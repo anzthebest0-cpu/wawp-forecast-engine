@@ -194,24 +194,40 @@ def profile(fields,points):
     return rows,tuple(points)[0]
 
 def plot(rows,model,cycle,valid,point,path):
-    fig=plt.figure(figsize=(7,8),facecolor="white")
-    skew=SkewT(fig,rotation=30)
+    # Explicit axes geometry avoids MetPy's default fixed-aspect letterbox.
+    # The skew transform and logarithmic pressure coordinate are preserved.
+    fig=plt.figure(figsize=(7.6,7.0),facecolor="white")
+    skew=SkewT(fig,rotation=30,aspect="auto",rect=(.115,.105,.855,.755))
     p=np.array([r["p_hpa"] for r in rows])*units.hPa
     t=np.array([r["t_c"] for r in rows])*units.degC
     td=np.array([r["td_c"] if r["td_c"] is not None else np.nan for r in rows])*units.degC
     skew.ax.set_ylim(1050,100)
     skew.ax.set_xlim(-75,45)
-    skew.plot_dry_adiabats(alpha=.22,linewidth=.6)
-    skew.plot_moist_adiabats(alpha=.22,linewidth=.6)
-    skew.plot_mixing_lines(alpha=.18,linewidth=.6)
-    skew.plot(p,t,color="#b91c1c",linewidth=2,label="Temperature")
-    skew.plot(p,td,color="#166534",linewidth=2,label="Dewpoint")
-    skew.ax.legend(loc="upper right",fontsize=8)
-    skew.ax.set_xlabel("Temperature (°C)");skew.ax.set_ylabel("Pressure (hPa)")
-    fig.suptitle(f"WAWP | {MODELS[model]} | Model Skew-T",fontsize=13,y=.97)
-    skew.ax.set_title(f"Init {cycle:%d %b %H:%M} UTC | Valid {valid:%d %b %H:%M} UTC\nGrid {point[0]:.3f}°, {point[1]:.3f}° · nearest point, not observed",fontsize=9)
-    fig.savefig(path,dpi=105,bbox_inches="tight")
-    plt.close(fig)
+    skew.ax.set_yticks([100,200,300,400,500,600,700,850,925,1000])
+    from matplotlib.ticker import ScalarFormatter
+    skew.ax.yaxis.set_major_formatter(ScalarFormatter())
+    skew.ax.tick_params(axis="both",labelsize=10)
+    skew.ax.grid(True,color="#94a3b8",alpha=.32,linewidth=.55)
+    skew.plot_dry_adiabats(color="#a16207",alpha=.22,linewidth=.7)
+    skew.plot_moist_adiabats(color="#64748b",alpha=.32,linewidth=.7)
+    skew.plot_mixing_lines(color="#15803d",alpha=.23,linewidth=.65)
+    skew.plot(p,t,color="#b91c1c",linewidth=2.3,label="Temperature")
+    skew.plot(p,td,color="#166534",linewidth=2.3,label="Dewpoint")
+    skew.ax.legend(loc="upper right",fontsize=9,framealpha=.92)
+    skew.ax.set_xlabel("Temperature (°C)",fontsize=11,labelpad=5)
+    skew.ax.set_ylabel("Pressure (hPa)",fontsize=11,labelpad=5)
+    fig.text(.115,.966,f"WAWP  |  {MODELS[model]}  |  Model Skew-T",fontsize=15,weight="semibold",va="top")
+    fig.text(.115,.921,f"Init {cycle:%d %b %H:%M} UTC   ·   Valid {valid:%d %b %H:%M} UTC",fontsize=10,va="top")
+    fig.text(.115,.890,f"Grid {point[0]:.3f}°, {point[1]:.3f}°  ·  nearest point, not observed",fontsize=9,color="#475569",va="top")
+    try:
+        fig.canvas.draw()
+        bounds=skew.ax.get_position().bounds
+        if bounds[2]<.80 or bounds[3]<.72:
+            raise ValueError("Unexpected Skew-T axes geometry")
+        fig.savefig(path,dpi=135,facecolor="white")
+        return bounds
+    finally:
+        plt.close(fig)
 
 def cycles(now):
     first=now.replace(hour=now.hour//6*6,minute=0,second=0,microsecond=0)

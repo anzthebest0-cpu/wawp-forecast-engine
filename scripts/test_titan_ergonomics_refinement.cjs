@@ -12,7 +12,8 @@ async function fixture(browser,width,height,expiryMs=H){
  p.on('pageerror',e=>errors.push(e.message));
  const now=Date.now(),iso=t=>new Date(t).toISOString(),hour=Math.floor(now/H)*H;
  const m={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+expiryMs),models:{GFS_GLOBAL:{}}};
- let skewExpired=false;
+ let skewExpired=false,upperAirExpired=false;
+ const upperDate=new Date(now).toISOString().slice(0,10).split('-').reverse().join('');
  const skewValid=iso(hour+H),skewStamp=skewValid.slice(0,13).replace(/[-T]/g,'');
  const rows=Array.from({length:96},(_,i)=>({Datetime:iso(hour+i*H+8*H).slice(0,19).replace('T',' '),Temperature:27,Dewpoint:24,Wind:5,Gust:8,Rain:i%4,Pressure:1011,'Wind Dir.':90,'Low Clouds':40,'Mid Clouds':30,'High Clouds':20,Model_Count:1}));
  await p.route('**/*',r=>{const u=new URL(r.request().url());
@@ -20,10 +21,12 @@ async function fixture(browser,width,height,expiryMs=H){
   if(u.hostname==='web-aviation.bmkg.go.id'&&/\/storage\/photos\/2\/sigwx_\d{12}\.png$/.test(u.pathname)){aviationRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
   if(u.pathname==='/IMAGE/HIMA/H08_EH_Indonesia.png'){remoteRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
   if(u.hostname==='cdn.jsdelivr.net')return r.fulfill({contentType:'application/javascript',body:'/* Detailed Apex charts are not exercised here. */'});
+  if(u.hostname==='web-aviation.bmkg.go.id'&&u.pathname==='/rason2/'+upperDate+'/SWEAT_Surface_cubic.png'){requests.push('bmkg-sweat-image');return r.fulfill({contentType:'image/svg+xml',body:svg});}
   if(u.origin!==base)return r.abort();
   if(u.pathname==='/titan/')return r.fulfill({contentType:'text/html',body:'<p>Synthetic spatial mount</p>'});
   if(!u.pathname.startsWith('/data/'))return r.continue();
   requests.push(u.pathname);
+  if(u.pathname==='/data/bmkg-upper-air.json')return r.fulfill({json:{schema:'titan-bmkg-upper-air-v1',source:'https://web-aviation.bmkg.go.id/web/upper_air.php',retrieved_utc:iso(upperAirExpired?now-25*H:now-60000),groups:{stability:{date:upperDate,products:['SWEAT_Surface_cubic.png']}}}});
   if(u.pathname==='/data/wawp-skewt/manifest.json')return r.fulfill({json:{schema:'titan-wawp-skewt-v1',station:'WAWP',generated_at_utc:iso(now-60000),expires_at_utc:iso(skewExpired?now-1:now+H),profiles:['gfs','ifs-025'].map(model=>({model,init_utc:iso(now-6*H),valid_utc:skewValid,grid_lat:-4.25,grid_lon:121.5,path:model+'-'+skewStamp+'.png',levels:Array(8).fill({})}))}});
   if(/^\/data\/wawp-skewt\/(gfs|ifs-025)-\d{10}\.png$/.test(u.pathname))return r.fulfill({contentType:'image/svg+xml',body:svg});
   if(u.pathname.endsWith('/taf_guidance.json'))return r.fulfill({json:{metadata:{preview_manifest:m,latest_data_pull_utc:iso(now-5*H)},data:rows}});
@@ -138,6 +141,17 @@ async function fixture(browser,width,height,expiryMs=H){
    await p.waitForFunction(()=>document.querySelector('[data-analysis-source="wawp-skewt"] .analysis-chart-status').textContent.includes('No current validated'));
    assert.equal(await profile.locator('img').count(),0);
    await profile.locator('.analysis-toggle').click();
+   assert(!requests.includes('/data/bmkg-upper-air.json'),'Upper air catalog must be lazy');
+   await product('bmkg-upper-air');
+   const upper=p.locator('[data-analysis-source="bmkg-upper-air"]');
+   await upper.locator('.analysis-toggle').click();
+   await upper.locator('img').waitFor({state:'visible'});
+   assert(requests.includes('bmkg-sweat-image'));
+   assert.match(await upper.locator('.analysis-chart-status').textContent(),/verify printed observation time/);
+   upperAirExpired=true;await upper.getByRole('button',{name:'Reload catalog'}).click();
+   await p.waitForFunction(()=>document.querySelector('[data-analysis-source="bmkg-upper-air"] .analysis-chart-status').textContent.includes('No current catalog'));
+   assert.equal(await upper.locator('img').count(),0);
+   await upper.locator('.analysis-toggle').click();
  }
  if(width<=900)await p.locator('#analysis-scale-select').selectOption('aviation');else await p.locator('#analysis-scales [data-scale="aviation"]').click();
  assert.equal(await p.locator('#analysis-product-select option').count(),4);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
