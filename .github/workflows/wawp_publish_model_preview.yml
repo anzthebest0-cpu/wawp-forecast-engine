@@ -118,6 +118,10 @@ jobs:
         run: python scripts/titan_workflow_readiness.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/workflow-readiness.json"
       - name: Retrieve validated BMKG Tanggetada snapshot (optional public reference)
         run: python scripts/fetch_bmkg_tanggetada.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/bmkg-tanggetada.json"
+      - name: Discover latest BMKG upper-air image catalog (optional)
+        run: |
+          rm -f "$RUNNER_TEMP/wawp-publish-only/model-pages/data/bmkg-upper-air.json"
+          timeout 80s python scripts/fetch_bmkg_upper_air.py "$RUNNER_TEMP/wawp-publish-only/model-pages/data/bmkg-upper-air.json" || { rm -f "$RUNNER_TEMP/wawp-publish-only/model-pages/data/bmkg-upper-air.json"; echo "::warning::BMKG upper-air catalog unavailable"; }
       - name: Build latest-only WAWP model Skew-T cache
         run: |
           set -euo pipefail

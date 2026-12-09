@@ -343,6 +343,78 @@ function setupAnalysisWorkspace(){
         guidance(card,{prompt:'Forecast temperature and dewpoint from the nearest native pressure-level grid point. Below-model-surface levels are excluded. The 2 m point is placed at model surface pressure; not a radiosonde, no hodograph, no derived CAPE/CIN or operational TAF adjustment.'},true);
         return card;
     }
+    function upperAirCard(){
+        const card=create('article',null,'analysis-card');card.dataset.analysisSource='bmkg-upper-air';
+        const heading=create('div',null,'analysis-card-heading');
+        heading.append(create('h4','BMKG Upper Air'),create('div','Official provider charts · RASON spatial products','analysis-meta'));card.append(heading);
+        const actions=create('div',null,'analysis-actions'),panel=create('div',null,'analysis-viewer'),controls=create('div',null,'analysis-actions analysis-chart-controls');
+        const status=create('p','Chart hidden.','section-note analysis-chart-status');status.setAttribute('role','status');
+        const media=create('div',null,'analysis-chart-media');
+        const groups={'rason':'Peta RASON per Level','parameter':'Parameter Atmosfer','stability':'Stabilitas Atmosfer','turbulence':'Turbulensi','icing':'Icing','wind':'Angin Signifikan'};
+        const group=select(Object.entries(groups),'Upper-air category'),product=select([],'Upper-air product');
+        group.value='stability';
+        const original=link('Official source ↗','https://web-aviation.bmkg.go.id/web/upper_air.php');
+        const full=button('Expand',()=>expandImage(media.querySelector('img'),card,status,full));full.hidden=true;
+        const refresh=button('Reload catalog',()=>load());refresh.hidden=true;
+        controls.append(group,product);controls.hidden=true;actions.append(refresh,full,original,controls);panel.append(status,media);
+        let catalog=null,request=0,imageRequest=0,timer=null;
+        function fresh(){
+            const t=Date.parse(catalog?.retrieved_utc);
+            return catalog?.schema==='titan-bmkg-upper-air-v1'&&catalog.source==='https://web-aviation.bmkg.go.id/web/upper_air.php'&&Number.isFinite(t)&&t<=Date.now()&&Date.now()-t<=24*3600000;
+        }
+        function selected(){
+            if(!fresh())return null;
+            const g=catalog.groups?.[group.value];
+            if(!g||!/^\d{8}$/.test(g.date)||!Array.isArray(g.products))return null;
+            const day=Date.UTC(+g.date.slice(4),+g.date.slice(2,4)-1,+g.date.slice(0,2));
+            const d=new Date(day);
+            if(d.getUTCDate()!==+g.date.slice(0,2)||d.getUTCMonth()+1!==+g.date.slice(2,4)||d.getUTCFullYear()!==+g.date.slice(4))return null;
+            const now=new Date(),today=Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate());
+            if(day>today||today-day>2*86400000)return null;
+            return {...g,products:[...new Set(g.products.filter(n=>typeof n==='string'&&/^[A-Za-z0-9][A-Za-z0-9_.-]{0,150}\.png$/.test(n)&&!n.includes('..')))].slice(0,600)};
+        }
+        function clearImage(){
+            ++imageRequest;
+            if(imageViewer.open&&mountedParent===media)imageViewer.close();
+            media.replaceChildren();full.hidden=true;
+        }
+        function display(){
+            clearImage();
+            const g=selected(),name=product.value;
+            original.href='https://web-aviation.bmkg.go.id/web/upper_air.php?group='+encodeURIComponent(group.value);
+            if(!g||!g.products.includes(name)){status.textContent='No current catalog entry for this category. Open official source or reload.';return;}
+            const attempt=imageRequest,img=create('img');
+            img.alt='BMKG Upper Air · '+name;img.decoding='async';img.referrerPolicy='no-referrer';img.hidden=true;
+            const date=g.date.slice(0,2)+'/'+g.date.slice(2,4)+'/'+g.date.slice(4);
+            status.textContent='Loading original BMKG chart · directory date '+date+'…';
+            media.append(img);
+            img.onload=()=>{if(attempt!==imageRequest||panel.hidden||!selected())return;img.hidden=false;full.hidden=false;status.textContent='BMKG · directory date '+date+' · verify printed observation time, legend and coverage; not a WAWP observation.';};
+            img.onerror=()=>{if(attempt!==imageRequest||panel.hidden)return;clearImage();status.textContent='Official chart unavailable. No older image substituted.';};
+            img.src='https://web-aviation.bmkg.go.id/rason2/'+g.date+'/'+encodeURIComponent(name);
+        }
+        function chooseGroup(){
+            const previous=product.value;product.replaceChildren();
+            const g=selected();
+            if(g)for(const n of g.products){const o=create('option',n.replace(/\.png$/,'').replace(/_/g,' '));o.value=n;product.append(o);}
+            if(g?.products.includes(previous))product.value=previous;
+            else if(g?.products.includes('SWEAT_Surface_cubic.png'))product.value='SWEAT_Surface_cubic.png';
+            product.disabled=!product.options.length;display();
+        }
+        async function load(){
+            const attempt=++request;catalog=null;clearImage();controls.hidden=true;status.textContent='Loading latest BMKG upper-air catalog…';
+            try{
+                const response=await fetch('data/bmkg-upper-air.json',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+                if(!response.ok)throw Error('Catalog unavailable');
+                const result=await response.json();
+                if(attempt!==request||panel.hidden)return;
+                catalog=result;controls.hidden=false;chooseGroup();
+            }catch(_){if(attempt===request&&!panel.hidden)status.textContent='BMKG upper-air catalog unavailable. Open official source.';}
+        }
+        group.addEventListener('change',chooseGroup);product.addEventListener('change',display);
+        expandable(card,actions,panel,'bmkg-upper-air',()=>{refresh.hidden=false;load();timer=setInterval(()=>{if(catalog&&!selected()){clearImage();status.textContent='Catalog expired or unavailable. Reload or open official source.';}},30000);},()=>{++request;clearInterval(timer);timer=null;catalog=null;clearImage();controls.hidden=true;refresh.hidden=true;status.textContent='Chart hidden.';});
+        guidance(card,{prompt:'Original BMKG spatial upper-air product; directory date is not observation time. Verify the printed cycle, interpolation coverage and legend. Not a direct WAWP radiosonde, not a substitute for SIGMET or official icing/turbulence forecasts.'},true);
+        return card;
+    }
     function render(scale){
         const s=groups.find(x=>x.id===scale);if(!s||activeScale===scale)return;
         closeAll();activeScale=scale;question.textContent=s.question;
@@ -352,7 +424,7 @@ function setupAnalysisWorkspace(){
             cards.replaceChildren();
             TitanWorkflow.diagnostics.filter(x=>x.scale===scale).forEach((item,i)=>cards.append(diagnosticCard(item,i)));
             TitanAnalysis.forScale(scale).forEach(item=>cards.append(sourceCard(item)));
-            if(scale==='meso')cards.append(profileCard());
+            if(scale==='meso')cards.append(profileCard(),upperAirCard());
         }
         filters.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.scale===scale?'true':'false'));
         scaleSelect.value=scale;catalog=[...activeGrid.querySelectorAll(':scope > article')];productSelect.replaceChildren();

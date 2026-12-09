@@ -281,6 +281,10 @@ jobs:
           bash scripts/attach_titan_public_preview.sh "docs" read-only || echo '::warning::Frozen TITAN preview unavailable; preserving operational root deployment'
       - name: Retrieve validated BMKG Tanggetada snapshot (optional public reference)
         run: python scripts/fetch_bmkg_tanggetada.py docs/data/bmkg-tanggetada.json
+      - name: Discover latest BMKG upper-air image catalog (optional)
+        run: |
+          rm -f "docs/data/bmkg-upper-air.json"
+          timeout 80s python scripts/fetch_bmkg_upper_air.py "docs/data/bmkg-upper-air.json" || { rm -f "docs/data/bmkg-upper-air.json"; echo "::warning::BMKG upper-air catalog unavailable"; }
       - name: Build latest-only WAWP model Skew-T cache
         run: |
           set -euo pipefail
