@@ -1,5 +1,9 @@
 import unittest
-from wawp_skewt import profile,td_from_q,LEVELS,LAT,LON
+from wawp_skewt import profile,td_from_q,LEVELS,LAT,LON,plot
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from PIL import Image
 class Profiles(unittest.TestCase):
     def fixture(self):
         fields={("sp",0):98000,("2t",0):300,("2d",0):296}
@@ -23,4 +27,16 @@ class Profiles(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"Surface dewpoint"):profile(fields,{(-4.25,121.5)})
     def test_zero_humidity_missing(self):
         self.assertIsNone(td_from_q(0,100))
+    def test_compact_render(self):
+        rows,point=profile(self.fixture(),{(-4.25,121.5)})
+        cycle=datetime(2026,12,9,0,tzinfo=timezone.utc)
+        with TemporaryDirectory() as d:
+            path=Path(d)/"skewt.png"
+            bounds=plot(rows,"gfs",cycle,cycle+timedelta(hours=6),point,path)
+            self.assertGreaterEqual(bounds[2],.80)
+            self.assertGreaterEqual(bounds[3],.72)
+            with Image.open(path) as im:
+                self.assertEqual(im.format,"PNG")
+                self.assertGreaterEqual(im.width,1000)
+                self.assertGreaterEqual(im.height,900)
 if __name__=="__main__":unittest.main()
