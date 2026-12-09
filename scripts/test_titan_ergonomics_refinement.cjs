@@ -12,6 +12,8 @@ async function fixture(browser,width,height,expiryMs=H){
  p.on('pageerror',e=>errors.push(e.message));
  const now=Date.now(),iso=t=>new Date(t).toISOString(),hour=Math.floor(now/H)*H;
  const m={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+expiryMs),models:{GFS_GLOBAL:{}}};
+ let skewExpired=false;
+ const skewValid=iso(hour+H),skewStamp=skewValid.slice(0,13).replace(/[-T]/g,'');
  const rows=Array.from({length:96},(_,i)=>({Datetime:iso(hour+i*H+8*H).slice(0,19).replace('T',' '),Temperature:27,Dewpoint:24,Wind:5,Gust:8,Rain:i%4,Pressure:1011,'Wind Dir.':90,'Low Clouds':40,'Mid Clouds':30,'High Clouds':20,Model_Count:1}));
  await p.route('**/*',r=>{const u=new URL(r.request().url());
   if(bom.test(u.pathname)){chartRequests.push(u.href);return r.fulfill({contentType:'image/svg+xml',body:svg});}
@@ -22,6 +24,8 @@ async function fixture(browser,width,height,expiryMs=H){
   if(u.pathname==='/titan/')return r.fulfill({contentType:'text/html',body:'<p>Synthetic spatial mount</p>'});
   if(!u.pathname.startsWith('/data/'))return r.continue();
   requests.push(u.pathname);
+  if(u.pathname==='/data/wawp-skewt/manifest.json')return r.fulfill({json:{schema:'titan-wawp-skewt-v1',station:'WAWP',generated_at_utc:iso(now-60000),expires_at_utc:iso(skewExpired?now-1:now+H),profiles:['gfs','ifs-025'].map(model=>({model,init_utc:iso(now-6*H),valid_utc:skewValid,grid_lat:-4.25,grid_lon:121.5,path:model+'-'+skewStamp+'.png',levels:Array(8).fill({})}))}});
+  if(/^\/data\/wawp-skewt\/(gfs|ifs-025)-\d{10}\.png$/.test(u.pathname))return r.fulfill({contentType:'image/svg+xml',body:svg});
   if(u.pathname.endsWith('/taf_guidance.json'))return r.fulfill({json:{metadata:{preview_manifest:m,latest_data_pull_utc:iso(now-5*H)},data:rows}});
   return r.fulfill({status:404,body:'Unavailable fixture'});
  });
@@ -117,6 +121,24 @@ async function fixture(browser,width,height,expiryMs=H){
  await enso.locator('.analysis-toggle').click();assert.equal(await enso.locator('img').count(),0);assert.equal(await p.locator('.analysis-comparison-grid article').count(),1);
  await product('iod');
  await iod.locator('.analysis-toggle').click();assert.equal(await p.locator('.analysis-comparison').count(),0);
+ if(width===390||width===1366){
+   assert.equal(requests.filter(x=>x.includes('/wawp-skewt/')).length,0,'Skew-T must be lazy');
+   if(width<=900)await p.locator('#analysis-scale-select').selectOption('meso');else await p.locator('#analysis-scales [data-scale="meso"]').click();
+   await product('wawp-skewt');
+   const profile=p.locator('[data-analysis-source="wawp-skewt"]');
+   await profile.locator('.analysis-toggle').click();
+   await profile.locator('img').waitFor({state:'visible'});
+   assert.match(await profile.locator('.analysis-chart-status').textContent(),/model, not observation/);
+   await profile.getByRole('combobox',{name:'Skew-T model'}).selectOption('ifs-025');
+   await profile.locator('img[alt*="IFS"]').waitFor({state:'visible'});
+   await profile.getByRole('button',{name:'Expand',exact:true}).click();
+   await p.locator('#analysis-image-viewer').waitFor({state:'visible'});
+   await p.locator('#analysis-viewer-close').click();
+   skewExpired=true;await profile.getByRole('button',{name:'Reload cache'}).click();
+   await p.waitForFunction(()=>document.querySelector('[data-analysis-source="wawp-skewt"] .analysis-chart-status').textContent.includes('No current validated'));
+   assert.equal(await profile.locator('img').count(),0);
+   await profile.locator('.analysis-toggle').click();
+ }
  if(width<=900)await p.locator('#analysis-scale-select').selectOption('aviation');else await p.locator('#analysis-scales [data-scale="aviation"]').click();
  assert.equal(await p.locator('#analysis-product-select option').count(),4);assert.equal(await p.locator('#aviation-chart-cards article:visible').count(),1);
  assert.equal(chartRequests.length,2);assert.equal(await p.locator('#analysis-cards').isVisible(),false);
