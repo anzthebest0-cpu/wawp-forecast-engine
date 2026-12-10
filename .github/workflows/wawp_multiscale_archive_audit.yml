@@ -1,0 +1,89 @@
+name: WAWP Phase 5D0 Multiscale Archive Feasibility
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_multiscale_archive_audit.yml'
+      - 'scripts/audit_multiscale_archive.py'
+      - 'tests/test_multiscale_archive_audit.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install research dependencies and test audit contract
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          PYTHONPATH=. python -m unittest discover -s tests -p test_multiscale_archive_audit.py -v
+      - name: Read point archive only and audit issue-time coverage
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/phase5d0"
+          mkdir -p "$work/point"
+          export RCLONE_CONFIG="$work/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          rclone lsjson wawp:historical-single-runs --files-only --hash > "$work/inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'inventory.json').read_text())
+          selected=[r for r in rows if re.fullmatch(r'single-runs-[A-Za-z0-9_-]+\.zip',r['Name'])]
+          names=[r['Name'] for r in selected]
+          if len(names)!=len(set(names)) or not 100<=len(names)<=300:raise ValueError('Unexpected point archive inventory')
+          if sum(r['Size'] for r in selected)>150_000_000:raise ValueError('Point archive transfer exceeds 150 MB limit')
+          (w/'selected.json').write_text(json.dumps(selected))
+          (w/'files.txt').write_text('\n'.join(names)+'\n')
+          print('Selected point bundles:',len(names),flush=True)
+          PY
+          rclone copy wawp:historical-single-runs "$work/point" --files-from "$work/files.txt" --transfers 8 --checkers 8 --retries 3 --log-level ERROR
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1])
+          for r in json.loads((w/'selected.json').read_text()):
+              p=w/'point'/r['Name']
+              if not p.is_file() or p.stat().st_size!=r['Size']:raise ValueError('Incomplete point bundle')
+              h=(r.get('Hashes') or {}).get('MD5')
+              if h and hashlib.md5(p.read_bytes()).hexdigest()!=h:raise ValueError('Point bundle digest mismatch')
+          PY
+          PYTHONPATH=. python scripts/audit_multiscale_archive.py --point "$work/point" --out artifacts/phase5d0/point.json
+      - name: Inspect R2 generation and restoration metadata only
+        if: success() || failure()
+        env:
+          TITAN_R2_ACCESS_KEY_ID: ${{ secrets.TITAN_R2_ACCESS_KEY_ID }}
+          TITAN_R2_SECRET_ACCESS_KEY: ${{ secrets.TITAN_R2_SECRET_ACCESS_KEY }}
+          TITAN_R2_ENDPOINT: ${{ secrets.TITAN_R2_ENDPOINT }}
+        run: PYTHONPATH=. python scripts/audit_multiscale_archive.py --r2 --out artifacts/phase5d0/r2.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wawp-phase5d0-archive-feasibility
+          path: artifacts/phase5d0/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Clean temporary point source data
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/phase5d0"
