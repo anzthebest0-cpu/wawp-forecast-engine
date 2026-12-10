@@ -29,11 +29,26 @@ const base='http://127.0.0.1:8765';
    await page.locator('#report-period-end').fill(local(Math.ceil(end/60000)*60000+60000));
    await page.locator('#shift-preview-report').click();
    const brief=await page.locator('#report-inline-preview').getAttribute('srcdoc');
-   assert(brief.includes('Sebaran terlebar pada jam sama')&&!brief.includes('<figure')&&!brief.includes('data:image/'));
+   assert(brief&&!brief.includes('data:image/'),'Brief report must not embed legacy image bytes');
+   // Validate the actual guidance table, not a localized column heading.
+   const reportTable=await page.evaluate(html=>{
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    const table=doc.querySelector('main > section:nth-of-type(3) > table');
+    return {headers:table?.tHead?.rows[0]?.cells.length||0,rows:Array.from(table?.tBodies[0]?.rows||[],r=>Array.from(r.cells,c=>c.textContent.trim())),figures:doc.querySelectorAll('figure,svg').length};
+   },brief);
+   assert.equal(reportTable.headers,4,'Guidance table must retain its four columns');
+   assert.equal(reportTable.figures,0,'Brief report must not include a chart');
    const extract=html=>JSON.parse(html.match(/<script type="application\/json" id="titan-report-manifest">([\s\S]*?)<\/script>/)[1]);
    const snapshot=extract(brief),g=snapshot.guidance_summary;
    assert(g&&g.rows_sha256===m.rows_sha256,'Report must reference the gated guidance payload');
    assert.equal(g.slots,rows.length);
+   assert.equal(reportTable.rows.length,g.points.length,'Guidance table must include every summarized parameter');
+   for(let i=0;i<g.points.length;i++){
+    const cells=reportTable.rows[i],p=g.points[i];
+    assert.equal(cells.length,4);
+    assert(cells[0].endsWith('('+p.unit+')'),'Guidance parameter unit must match the manifest');
+    assert.equal(cells[3],p.matched_hours+'/'+g.slots,'Matched-model coverage must match the manifest');
+   }
    const wind=g.points.find(p=>p.id==='wind');
    const matched=JSON.stringify(models.Preview_Manifest)===JSON.stringify(m);
    for(let i=0;i<rows.length;i++){
