@@ -50,13 +50,13 @@ const n=Date.parse("2026-11-27T03:00:00Z");assert.equal(age("2026-11-27T02:30",n
  assert(!(await p.locator('#remote-products').isVisible()));assert(!(await p.locator('#remote-product-select').isVisible()));
  await selectSection(p,'tab-nowcast');assert.equal(await p.evaluate(()=>location.hash),'#tab-nowcast');assert(!(await p.locator('#obs-status').isVisible()));assert.equal(requested,0,'Opening Nowcast must not request remote media');assert(!(await p.locator('.preview-controls').isVisible()));assert(await p.locator('#tab-nowcast .nowcast-warning-links').isVisible());assert.equal(await p.locator('#remote-product-select').isVisible(),width<=900);assert.equal(await p.locator('#tab-nowcast').locator('#obs-status').count(),0);assert.equal(await p.locator('#tab-observations').locator('#remote-products').count(),0);assert(await p.evaluate(()=>document.querySelector('.content').scrollTop<=1&&scrollY<=1));
  const historyBeforeNowcast=historyRequests;
- await p.locator('#nowcast-evolution summary').click();
+ await p.locator('#nowcast-evolution-open').click();
  assert.equal(await p.locator('#nowcast-evolution-metrics .evolution-metric').count(),6);
  assert.equal(await p.locator('#nowcast-evolution-metrics [data-metric="direction"] strong').textContent(),'+20 °');
  assert.equal(await p.locator('#nowcast-evolution-metrics [data-metric="relative_humidity_pct"] strong').textContent(),'—');
  assert.equal(historyRequests,historyBeforeNowcast,'Nowcast reuses cached history on navigation');
  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
- await p.locator('#nowcast-evolution summary').click();
+ await p.locator('#nowcast-evolution form button').click();
  await chooseProduct(p,'ir');await p.waitForFunction(()=>document.getElementById("remote-status").textContent.includes("printed time UNVERIFIED"));assert(await p.locator("#remote-media img").isVisible());
  assert(!(await p.locator("#remote-timestamp").isVisible()));assert(await p.locator("#remote-age").isVisible());
  await p.locator("#remote-time-review summary").click();await p.locator("#remote-timestamp").fill("2020-01-01T00:00");await p.locator("#remote-time-check").click();assert((await p.locator("#remote-age").textContent()).includes("Stale"));
