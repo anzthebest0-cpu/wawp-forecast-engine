@@ -97,6 +97,33 @@ const base='http://127.0.0.1:8765';
    assert((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>1,'Long report must paginate');
    await printPage.close();
    assert(html.includes(m.rows_sha256));
+   // Optional real native product smoke test. Never call an external provider.
+   await chooseChart('gust',false,['wind','dir']);
+   const nativeLib=require('../docs/report-library.js');
+   const available=[];
+   for(const [kind,url] of [['spatial','/titan/catalog.json'],['skewt','/data/wawp-skewt/manifest.json']]){
+    const response=await page.request.get(base+url);
+    if(response.ok()){
+     const items=nativeLib[kind](await response.json(),Date.now());
+     if(items.length)available.push({kind,item:items[0]});
+    }
+   }
+   if(available.length){
+    await page.locator('#report-library > summary').click();
+    const load=page.locator('#report-library-preview');
+    for(const {kind} of available){
+     await page.locator('#report-library-kind').selectOption(kind);
+     await load.click();
+     await page.locator('#report-library-add').click();
+     await preview.locator('figure.report-native-evidence img').waitFor({state:'visible'});
+     const nativeHtml=await page.locator('#report-inline-preview').getAttribute('srcdoc'),metadata=extract(nativeHtml).visual_evidence[0];
+     assert.equal(metadata.kind,kind);assert.match(metadata.sha256,/^[0-9a-f]{64}$/);assert(!('image' in metadata));assert(nativeHtml.includes('data:image/'));
+     assert.equal(await page.locator('#report-chart-count').textContent(),'3/3 dipilih');
+     const nativePage=await browser.newPage();await nativePage.setContent(nativeHtml);await nativePage.waitForFunction(()=>[...document.images].every(i=>i.complete&&i.naturalWidth>0));const printed=await nativePage.pdf({preferCSSPageSize:true,printBackground:true});assert(printed.length>1000);await nativePage.close();
+     await page.locator('#report-library-selected button').click();
+     console.log('TITAN_NATIVE_EVIDENCE_PASS',kind,metadata.sha256);
+    }
+   }else console.log('TITAN_NATIVE_EVIDENCE_UNAVAILABLE (no current validated native images)');
    await page.locator('#handover-close').click();
   }
   if(rows.some(r=>numeric(r.Rain)!==null)){await page.waitForSelector('#chart-rain .apexcharts-canvas',{state:'visible',timeout:25000});assert(await page.locator('#chart-rain .apexcharts-series').count()>0);}
