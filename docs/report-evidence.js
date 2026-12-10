@@ -19,7 +19,10 @@ const specs=[
 ];
 function number(v){return (typeof v==='number'||typeof v==='string'&&v.trim()!=='')&&Number.isFinite(Number(v))?Number(v):null;}
 const chartIds=['rain','wind','dir','gust','temp'];
-function chartSelection(value){return [...new Set((Array.isArray(value)?value:[value]).filter(v=>chartIds.includes(v)))].slice(0,3);}
+const REPORT_MODES=Object.freeze({ringkas:3,lengkap:6,khusus:10});
+function reportMode(value){return typeof value==='string'&&Object.hasOwn(REPORT_MODES,value)?value:'ringkas';}
+function visualLimit(mode){return REPORT_MODES[reportMode(mode)];}
+function chartSelection(value,mode){return [...new Set((Array.isArray(value)?value:[value]).filter(v=>chartIds.includes(v)))].slice(0,visualLimit(mode));}
 const direction=(v,speed)=>{const n=number(v),w=number(speed);return n!==null&&n>=0&&n<=360&&w!==null&&w>0?n%360:null;};
 function circular(values){
  if(!values.length)return null;
@@ -70,6 +73,6 @@ function visualization(summary,id){
  const modelNames=names.length?escape(names.join(', ')):'Data tiap model belum tersedia.';
  return '<figure class="spread-figure"><svg viewBox="0 0 '+W+' '+Ht+'" role="img" aria-label="'+escape(label+' — panduan dan sebaran model')+'" xmlns="http://www.w3.org/2000/svg"><rect width="700" height="220" fill="white"/><g font-size="12" font-family="sans-serif" fill="#243746">'+grid+spread+traces+'<path d="'+path(s=>s.guidance)+'" stroke="#173e65" stroke-width="3" fill="none"/>'+dots(s=>s.guidance)+ticks+'<text x="54" y="208">WITA · '+escape(p.unit)+' · gelap: TITAN · abu-abu: tiap model · biru muda: '+(id==='dir'?'busur arah':'rentang model')+'</text></g></svg><figcaption>'+caption+' · '+p.matched_hours+' dari '+summary.slots+' jam memiliki data dari sedikitnya dua model. '+modelNames+'</figcaption></figure>';
 }
-const api={period,local,wita,summarize,visualization,chartSelection,circular};
+const api={period,local,wita,summarize,visualization,chartSelection,circular,reportMode,visualLimit};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanReportEvidence=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
