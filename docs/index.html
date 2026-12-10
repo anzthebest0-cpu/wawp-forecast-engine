@@ -15,9 +15,9 @@
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
-    <script src="report-evidence.js?v=4-circular-direction"></script>
-    <script src="report-library.js?v=1-native"></script>
-    <script src="shift-report.js?v=12-visual-evidence"></script>
+    <script src="report-evidence.js?v=5-report-modes"></script>
+    <script src="report-library.js?v=2-report-modes"></script>
+    <script src="shift-report.js?v=13-report-modes"></script>
     <script src="forecast-workflow.js?v=p22-single-metar"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
@@ -189,8 +189,9 @@
   <label>Ketidakpastian<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
   <label>Pemeriksaan data<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
+   <div class="report-period-controls"><label>Jenis laporan<select id="report-mode"><option value="ringkas">Ringkas · maksimal 3 visual</option><option value="lengkap">Lengkap · maksimal 6 visual</option><option value="khusus">Khusus · maksimal 10 visual</option></select></label></div>
    <fieldset id="report-visualization" class="report-chart-picker"><legend>Bukti visual laporan (opsional)</legend><p id="report-chart-count" role="status">0/3 dipilih</p><div class="report-chart-options">
-<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><small>Maksimal tiga grafik atau gambar, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap ringkas.</small></fieldset>
+<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><small>Batas visual mengikuti jenis laporan, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap tanpa gambar.</small></fieldset>
  <details id="report-library" class="report-chart-picker"><summary>Peta spasial dan profil <em lang="en">Skew-T</em></summary>
  <div class="report-period-controls">
  <label>Sumber<select id="report-library-kind"><option value="spatial">Peta spasial TITAN</option><option value="skewt">Skew-T WAWP</option></select></label>
