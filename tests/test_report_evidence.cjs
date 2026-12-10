@@ -32,4 +32,7 @@ const drows=[{...rows[0],'Wind Dir.':350},{...rows[1],'Wind Dir.':10,Wind:0}];
 const dm={'Wind Dir.':{A:{[t0]:350,[t1]:270},B:{[t0]:10,[t1]:90}},'Wind Speed':{A:{[t0]:5,[t1]:0},B:{[t0]:6,[t1]:null}}};
 const ds=e.summarize(drows,dm,p,Date.parse,manifest),dp=ds.points.find(x=>x.id==='dir');
 assert.equal(dp.series[0].circular.arc.width,20);assert.equal(dp.series[1].count,0);assert.equal(dp.series[1].guidance,null);assert.equal(dp.matched_hours,1);assert.equal(dp.widest.circular.arc.width,20);assert.equal(dp.range,null);assert(!('min' in dp.series[0]));assert(e.visualization(ds,'dir').includes('busur arah'));
+const {manifestFor,renderReport}=require('../docs/shift-report.js');
+const report={id:'circular-fixture',created:Date.parse(t0),period:p,visualizations:['wind','dir','gust','rain'],observations:{},notes:{'Forecaster synthesis':'Pantau sea breeze, wind shear dan crosswind.'},reviewed:[],guidance:ds,sources:{taf:{status:'No issued TAF available'},bmkg:{point:null,rows:[]},bmkgPage:'https://www.bmkg.go.id/'}};
+const html=renderReport(report),out=manifestFor(report);assert.deepEqual(out.visualizations,['wind','dir','gust']);assert.equal(out.visualization,'wind');assert.equal((html.match(/<figure /g)||[]).length,3);assert(html.includes('350°–10° (20°)'));assert(html.includes('<em lang="en">sea breeze</em>'));assert(html.includes('thead{display:table-header-group}'));assert(html.includes('p.analysis{break-inside:auto}'));
 console.log('REPORT_EVIDENCE_PASS');
