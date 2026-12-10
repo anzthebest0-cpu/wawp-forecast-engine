@@ -28,16 +28,44 @@ function direction(s){
 function circularChange(from,to){return finite(from)&&finite(to)?((to-from+540)%360)-180:null;}
 function tendency(rows,minutes,key,now){
  const latest=rows[rows.length-1];
- if(!latest||now-latest.at>300000)return null;
+ if(!latest||!finite(latest.at)||latest.at>now||now-latest.at>300000)return null;
  const target=latest.at-minutes*60000;
  const old=rows.filter(s=>s.at<latest.at&&Math.abs(s.at-target)<=120000).sort((a,b)=>Math.abs(a.at-target)-Math.abs(b.at-target)||a.at-b.at)[0];
  if(!old)return null;
- const val=s=>key==='direction'?direction(s):s.values[key];
+ const val=s=>key==='direction'?direction(s):key==='spread'?spread(s):s.values[key];
  const a=val(old),b=val(latest);
  if(!finite(a)||!finite(b))return null;
- return {difference:key==='direction'?circularChange(a,b):b-a,elapsedMinutes:(latest.at-old.at)/60000};
+ return {difference:key==='direction'?circularChange(a,b):b-a,elapsedMinutes:(latest.at-old.at)/60000,from:a,to:b,fromAt:old.at,toAt:latest.at};
 }
-const api={parseHistory,direction,circularChange,tendency};
+function spread(s){const {temperature_c:t,dewpoint_c:td}=s?.values||{};return finite(t)&&finite(td)&&t>=td?t-td:null;}
+// Same endpoint contract in all workspaces: no interpolation or threshold-based weather classification.
+const TENDENCIES=Object.freeze([
+ ['Temperature','temperature_c',30,'°C','temp'],
+ ['Altimeter','altimeter_setting_hpa',60,'hPa','pressure'],
+ ['Wind speed','wind_speed_kt',15,'kt','wind'],
+ ['Source bearing shift','direction',15,'°','wind'],
+ ['Relative humidity','relative_humidity_pct',30,'pp','dew'],
+ ['T − Td','spread',30,'°C','dew']
+].map(Object.freeze));
+function evolution(rows,now){
+ const latest=rows.at(-1),recent=!!latest&&finite(latest.at)&&latest.at<=now&&now-latest.at<=300000;
+ return {latestAt:latest?.at??null,state:!latest?'empty':recent?'recent':'stale',metrics:TENDENCIES.map(([label,key,minutes,unit,cls])=>({label,key,minutes,unit,cls,result:recent?tendency(rows,minutes,key,now):null}))};
+}
+function sparkSeries(rows,metric){
+ const r=metric.result;if(!r||metric.key==='direction')return [];
+ const get=s=>metric.key==='spread'?spread(s):s.values[metric.key];
+ let segments=[],current=[],last=null;
+ for(const s of rows){
+  if(s.at<r.fromAt||s.at>r.toAt)continue;
+  const v=get(s);
+  if(!finite(v)||last!==null&&s.at-last>180000){if(current.length)segments.push(current);current=[];}
+  if(!finite(v)){last=null;continue;}
+  current.push({at:s.at,value:v});last=s.at;
+ }
+ if(current.length)segments.push(current);
+ return segments;
+}
+const api={parseHistory,direction,circularChange,tendency,evolution,sparkSeries};
 if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
 root.TitanAwosHistory=api;
 const el=id=>document.getElementById(id);
@@ -118,9 +146,9 @@ function plot(rows,start,end,track,models=[],options={}){
  card.append(legend);return card;
 }
 let data=null,controller=null,timer=null,sequence=0,lastRequest=0;
-function visible(){return document.visibilityState==='visible'&&['tab-intel','tab-observations','tab-meteogram'].some(id=>el(id)?.classList.contains('active'));}
+function visible(){return document.visibilityState==='visible'&&['tab-intel','tab-observations','tab-meteogram','tab-nowcast'].some(id=>el(id)?.classList.contains('active'));}
 function clear(message){
- data=null;unifiedSignature='';if(el('brief-history-status'))el('brief-history-status').textContent=message;el('brief-history-tracks')?.replaceChildren();el('awos-history-status').textContent=message;el('awos-history-tracks').replaceChildren();el('awos-history-tendency').replaceChildren();el('awos-history-reports').replaceChildren();
+ data=null;unifiedSignature='';if(el('brief-history-status'))el('brief-history-status').textContent=message;el('brief-history-tracks')?.replaceChildren();el('nowcast-evolution-metrics')?.replaceChildren();if(el('nowcast-evolution-status'))el('nowcast-evolution-status').textContent=message;el('awos-history-status').textContent=message;el('awos-history-tracks').replaceChildren();el('awos-history-tendency').replaceChildren();el('awos-history-reports').replaceChildren();
  renderMeteogram(true);
 }
 let unifiedState=null,selectedTime=null,unifiedSignature='';
@@ -191,35 +219,55 @@ function renderMeteogram(force=false){
 }
 root.syncUnifiedForecastTime=t=>{if(unifiedState&&Number.isFinite(t)&&t>unifiedState.now&&t>=unifiedState.start&&t<=unifiedState.end)selectUnifiedTime(t,true);};
 root.refreshUnifiedMeteogram=()=>renderMeteogram(true);
-function paintBrief(){
- const mount=el('brief-history-tracks'),status=el('brief-history-status');
- if(!mount||!status||!el('tab-intel')?.classList.contains('active')||!data)return;
- const now=Date.now(),hours=Math.min(6,data.hours),start=now-hours*HOUR;
- if(now-data.generated>600000){mount.replaceChildren();status.textContent='History retrieval expired — trends withheld.';return;}
- const rows=data.rows.filter(s=>s.at>=start&&s.at<=now);
- mount.replaceChildren();
- const latest=rows.at(-1);
- status.textContent=latest?hours+' h window · '+rows.length+' samples · last '+stamp(latest.at)+' · '+(now-latest.at>300000?'latest sample stale':'recent sample'):'No samples in the recent '+hours+' h window.';
- if(latest)for(const track of [tracks[0],tracks[1],tracks[5]])mount.append(plot(rows,start,now,track));
+function paintMetrics(mount,summary,rows,{compact=false,sparks=false}={}){
+ if(!mount)return;mount.replaceChildren();
+ for(const m of (compact?summary.metrics.slice(0,4):summary.metrics)){
+  const item=document.createElement('div');item.className='obs-metric evolution-metric';item.dataset.metric=m.key;
+  const name=document.createElement('span');name.textContent=m.label+' · '+m.minutes+' min';
+  const n=document.createElement('strong'),r=m.result;
+  n.textContent=r?(r.difference>0?'+':'')+r.difference.toFixed(m.key==='direction'?0:1)+' '+m.unit:'—';
+  const note=document.createElement('small');note.className='evolution-endpoints';
+  if(r){const f=v=>v.toFixed(m.key==='direction'?0:1);note.textContent=f(r.from)+' → '+f(r.to)+(m.key==='direction'?'°':'')+' · '+r.elapsedMinutes.toFixed(0)+' min';n.title='Endpoint difference, '+stamp(r.fromAt)+' → '+stamp(r.toAt);}
+  else note.textContent=summary.state==='recent'?'No matching valid endpoints':'No recent sample';
+  item.append(name,n,note);
+  const segments=sparks?sparkSeries(rows,m):[];
+  if(segments.length){
+   const pts=segments.flat(),lo=Math.min(...pts.map(p=>p.value)),hi=Math.max(...pts.map(p=>p.value)),ns='http://www.w3.org/2000/svg';
+   const svg=document.createElementNS(ns,'svg');svg.setAttribute('viewBox','0 0 120 25');svg.setAttribute('aria-hidden','true');svg.classList.add('evolution-spark');
+   const x=p=>2+116*(p.at-r.fromAt)/(r.toAt-r.fromAt),y=p=>hi===lo?12.5:23-21*(p.value-lo)/(hi-lo);
+   for(const seg of segments){const path=document.createElementNS(ns,'path');path.setAttribute('d',seg.map((p,i)=>(i?'L':'M')+x(p).toFixed(2)+' '+y(p).toFixed(2)).join(' ')+(seg.length===1?' h0.8':''));path.setAttribute('class','awos-history-line '+m.cls);svg.append(path);}
+   item.append(svg);
+  }
+  mount.append(item);
+ }
+}
+function evolutionStatus(summary,rows){
+ const count=summary.metrics.filter(m=>m.result).length;
+ return summary.state==='empty'?'No AWOS samples in the selected window.':summary.state==='stale'?'Latest AWOS sample stale — tendencies withheld · last '+stamp(summary.latestAt):'Last '+stamp(summary.latestAt)+' · '+count+'/6 endpoint pairs available · '+rows.length+' samples. Changes are descriptive, not event detection.';
+}
+function paintEvolution(rows,now){
+ const summary=evolution(rows,now);
+ for(const [tab,mount,status,opts] of [
+  ['tab-intel','brief-history-tracks','brief-history-status',{compact:true,sparks:true}],
+  ['tab-nowcast','nowcast-evolution-metrics','nowcast-evolution-status',{}]
+ ]){
+  if(!el(tab)?.classList.contains('active'))continue;
+  paintMetrics(el(mount),summary,rows,opts);if(el(status))el(status).textContent=evolutionStatus(summary,rows);
+ }
+ if(el('tab-observations')?.classList.contains('active'))paintMetrics(el('awos-history-tendency'),summary,rows);
 }
 function paint(){
  if(!data)return;
- paintBrief();
+ const now=Date.now();if(now-data.generated>600000){clear('History retrieval expired — trends withheld.');return;}
+ const start=now-data.hours*HOUR,rows=data.rows.filter(s=>s.at>=start&&s.at<=now);
+ paintEvolution(rows,now);
  if(!el('tab-observations')?.classList.contains('active')){renderMeteogram();return;}
  const mount=el('awos-history-tracks');mount.replaceChildren();
  const axis=el('awos-history-axis-zone');if(axis)axis.textContent=titanPreviewSettings().zone;
- const now=Date.now(),start=now-data.hours*HOUR,rows=data.rows.filter(s=>s.at>=start&&s.at<=now),reports=data.reports.filter(r=>r.at>=start&&r.at<=now);
+ const reports=data.reports.filter(r=>r.at>=start&&r.at<=now);
  const latest=rows[rows.length-1];
  el('awos-history-status').textContent=rows.length?rows.length+' unique samples · last '+stamp(latest.at)+' · '+(now-latest.at>300000?'latest sample stale':'recent sample')+' · '+data.hours+' h window':'No samples collected yet in this window.';
  if(el('tab-observations')?.classList.contains('active'))for(const track of tracks)mount.append(plot(rows,start,now,track));
- const t=el('awos-history-tendency');t.replaceChildren();
- for(const [label,key,minutes,unit] of [['Temperature','temperature_c',30,'°C'],['Altimeter','altimeter_setting_hpa',60,'hPa'],['Wind speed','wind_speed_kt',15,'kt'],['Source bearing shift','direction',15,'°']]){
-  const v=tendency(rows,minutes,key,now),item=document.createElement('div');item.className='obs-metric';
-  const name=document.createElement('span');name.textContent=label+' · '+minutes+' min';
-  const n=document.createElement('strong');n.textContent=v?(v.difference>0?'+':'')+v.difference.toFixed(1)+' '+unit:'—';
-  if(v)n.title='Actual elapsed '+v.elapsedMinutes.toFixed(1)+' min';
-  item.append(name,n);t.append(item);
- }
  const out=el('awos-history-reports');out.replaceChildren();
  if(!reports.length)out.textContent='No reports in this window.';
  for(const r of reports){const p=document.createElement('pre');p.textContent=stamp(r.at)+' · '+r.text;out.append(p);}
@@ -255,7 +303,7 @@ function setup(){
  window.addEventListener('titan-preview-settings',()=>{if(data)paint();renderMeteogram(true);});
  el('awos-history-refresh').addEventListener('click',()=>{stop();refresh();});
  document.addEventListener('visibilitychange',schedule);
- const watch=new MutationObserver(schedule);for(const id of ['tab-intel','tab-observations','tab-meteogram']){const p=el(id);if(p)watch.observe(p,{attributes:true,attributeFilter:['class']});}
+ const watch=new MutationObserver(schedule);for(const id of ['tab-intel','tab-observations','tab-meteogram','tab-nowcast']){const p=el(id);if(p)watch.observe(p,{attributes:true,attributeFilter:['class']});}
  timer=setInterval(()=>{if(visible()){if(data&&Date.now()-data.generated>600000)clear('History retrieval expired — trends withheld.');else if(data)paint();schedule();}},30000);
  window.addEventListener('pagehide',stop);window.addEventListener('pageshow',schedule);
  schedule();
