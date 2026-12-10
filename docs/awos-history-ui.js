@@ -117,7 +117,23 @@ function plot(rows,start,end,track,models=[],options={}){
  legend.append(document.createTextNode(' · Axis: '+zone));
  card.append(legend);return card;
 }
-let data=null,controller=null,timer=null,sequence=0,lastRequest=0;
+let data=null,controller=null,timer=null,sequence=0,lastRequest=0,reportCache=null;
+root.reportAwosSnapshot=(now,period)=>{
+ const start=Date.parse(period?.start_utc),end=Math.min(now,Date.parse(period?.end_utc));
+ const c=[reportCache,data].filter(d=>d&&d.generated<=now&&now-d.generated<=600000).sort((a,b)=>b.hours-a.hours||b.generated-a.generated)[0];
+ if(!c||!Number.isFinite(start)||!Number.isFinite(end)||end<start)return null;
+ const rows=c.rows.filter(r=>r.at>=start&&r.at<=end).map(r=>({at:r.at,values:Object.fromEntries(['temperature_c','dewpoint_c','wind_speed_kt','gust_kt'].map(k=>[k,finite(r.values[k])?r.values[k]:null]))}));
+ return {source:'AWOSnet',generated_at_utc:new Date(c.generated).toISOString(),window_hours:c.hours,rows};
+};
+root.refreshReportAwos=async()=>{
+ const raw=document.querySelector('meta[name="titan-awos-proxy"]')?.content,u=new URL(raw,location.origin);
+ if(u.protocol!=='https:'||u.pathname!=='/awos'||u.username||u.password)throw Error('Sumber AWOS belum tersedia');
+ u.pathname='/awos-history';u.search='hours=24';
+ const res=await fetch(u,{credentials:'omit',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(12000)});
+ if(!res.ok)throw Error('Riwayat AWOS tidak tersedia');
+ reportCache=parseHistory(await res.json(),24,Date.now(),TitanObservation);
+ return reportCache.rows.length;
+};
 function visible(){return document.visibilityState==='visible'&&['tab-intel','tab-observations','tab-meteogram'].some(id=>el(id)?.classList.contains('active'));}
 function clear(message){
  data=null;unifiedSignature='';if(el('brief-history-status'))el('brief-history-status').textContent=message;el('brief-history-tracks')?.replaceChildren();el('awos-history-status').textContent=message;el('awos-history-tracks').replaceChildren();el('awos-history-tendency').replaceChildren();el('awos-history-reports').replaceChildren();
