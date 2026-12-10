@@ -2041,3 +2041,12 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
 .report-chart-options input[type=checkbox]{width:auto;flex:none;accent-color:#2877a5}
 .report-chart-options label:has(input:disabled){opacity:.55;cursor:default}
 .report-chart-picker small{display:block;margin-top:5px;font-size:.75rem}
+
+/* Native report evidence, on-demand only. */
+#report-library .report-period-controls{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));}
+#report-library select{max-width:100%;min-width:0;}
+#report-library-thumb{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:8px auto;background:#fff;}
+#report-library-thumb[hidden]{display:none!important;}
+.report-library-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:.8rem;}
+.report-library-item span{min-width:0;overflow-wrap:anywhere;}
+#report-library-status{overflow-wrap:anywhere;}

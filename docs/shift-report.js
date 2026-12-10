@@ -9,6 +9,7 @@ const iso = value => Number.isFinite(value) ? new Date(value).toISOString() : nu
 const pretty = (value, offset, zone) => Number.isFinite(value) ? `${new Date(value + offset * 3600000).toISOString().slice(0, 16).replace('T', ' ')} ${zone}` : '—';
 const reference = typeof module !== 'undefined' && module.exports ? require('./forecast-reference.js') : root.TitanForecastReference;
 const evidence = typeof module !== 'undefined' && module.exports ? require('./report-evidence.js') : root.TitanReportEvidence;
+const library = typeof module !== 'undefined' && module.exports ? require('./report-library.js') : root.TitanReportLibrary;
 
 // Render emphasis after escaping prose. Original notes and aviation codes stay in the manifest.
 const prose = value => escape(value).replace(
@@ -66,6 +67,7 @@ function manifestFor(report) {
         report_id: report.id, implementation: 'titan-shift-report-brief-v1',
         review_period: report.period ?? null, visualization: evidence.chartSelection(report.visualizations ?? report.visualization)[0] || 'none',
         visualizations: evidence.chartSelection(report.visualizations ?? report.visualization),
+        visual_evidence: library.selectedAssets(report.visualEvidence,evidence.chartSelection(report.visualizations ?? report.visualization).length).map(library.snapshotMetadata),
         issued_taf: sources.taf, issued_taf_history: sources.tafHistory ?? [],
         bmkg_aviation_snapshot: sources.airport ?? null,
         observation_snapshot: report.observations,
@@ -104,14 +106,17 @@ function renderReport(report) {
     const duplicate=latest&&applicable.some(m=>m.raw===latest.raw&&m.issued===latest.issued);
     const chartNames={rain:'Hujan per jam',wind:'Kecepatan angin',dir:'Arah angin',gust:'Wind gust',temp:'Suhu udara'};
     const visualization=evidence.chartSelection(report.visualizations ?? report.visualization).map(id=>evidence.visualization(g,id)||'<p class="chart-unavailable">'+prose(chartNames[id])+': data belum tersedia pada periode ini.</p>').join('');
+    const assets=library.selectedAssets(report.visualEvidence,evidence.chartSelection(report.visualizations ?? report.visualization).length);
+    const visualEvidence=assets.map(a=>'<figure class="report-native-evidence"><img src="'+escape(a.image)+'" alt="'+escape(a.title+' · '+a.model)+'"><figcaption>'+prose(a.title)+' · '+escape(a.model+' · '+a.domain)+'<br>'+escape(a.source)+'<br>Inisialisasi '+escape(evidence.wita(a.init_utc))+' · Berlaku '+escape(evidence.wita(a.valid_utc))+(a.window_utc&&a.window_utc[0]!==a.window_utc[1]?'<br>Periode akumulasi '+escape(evidence.wita(a.window_utc[0]))+' – '+escape(evidence.wita(a.window_utc[1])):'')+(a.kind==='skewt'?'<br>Titik grid '+escape(a.grid_lat+'°, '+a.grid_lon+'°'):'')+(a.caption?'<br>Catatan prakirawan: '+prose(a.caption):'')+'<br>Gambar disalin '+escape(evidence.wita(a.captured_utc))+(library.current(a,report.created)?'':' · Sumber telah kedaluwarsa saat laporan dibuat; bukti tinjauan sebelumnya.')+'</figcaption></figure>').join('');
     const embeddedManifest = JSON.stringify(manifestFor(report)).replaceAll('<', '\\u003c');
     return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.id)}</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:14px/1.38 system-ui,sans-serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1.08rem;border-bottom:1px solid #cedbe5;margin:12px 0 5px;padding-bottom:4px;break-after:avoid}p{margin:5px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}.analysis,pre{white-space:pre-wrap;overflow-wrap:anywhere}.analysis{margin:7px 0 10px}pre{background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em;table-layout:fixed;overflow-wrap:anywhere}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}caption{text-align:left;font-weight:bold;margin-bottom:4px}figure{margin:6px 0;break-inside:avoid;min-width:0}figure svg{display:block;width:100%;max-height:52mm}figcaption{font-size:.82em;overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:10pt;line-height:1.38}button{display:none}header{break-inside:avoid}h2,h3,caption{break-after:avoid}thead{display:table-header-group}tfoot{display:table-footer-group}table{break-inside:auto}tr,figure{break-inside:avoid;page-break-inside:avoid}figure svg{max-height:52mm}p,li,dd{orphans:3;widows:3}p.analysis{break-inside:auto}dl{display:block}dl>div{margin:0 0 5px}pre{break-inside:auto;overflow:visible;white-space:pre-wrap}a{overflow-wrap:anywhere}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:14px/1.38 system-ui,sans-serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1.08rem;border-bottom:1px solid #cedbe5;margin:12px 0 5px;padding-bottom:4px;break-after:avoid}p{margin:5px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}.analysis,pre{white-space:pre-wrap;overflow-wrap:anywhere}.analysis{margin:7px 0 10px}pre{background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em;table-layout:fixed;overflow-wrap:anywhere}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}caption{text-align:left;font-weight:bold;margin-bottom:4px}figure{margin:6px 0;break-inside:avoid;min-width:0}figure svg{display:block;width:100%;max-height:52mm}.report-native-evidence img{display:block;max-width:100%;max-height:155mm;width:auto;height:auto;object-fit:contain;margin:0 auto}figcaption{font-size:.82em;overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:10pt;line-height:1.38}button{display:none}header{break-inside:avoid}h2,h3,caption{break-after:avoid}thead{display:table-header-group}tfoot{display:table-footer-group}table{break-inside:auto}tr,figure{break-inside:avoid;page-break-inside:avoid}figure svg{max-height:52mm}p,li,dd{orphans:3;widows:3}p.analysis{break-inside:auto}dl{display:block}dl>div{margin:0 0 5px}pre{break-inside:auto;overflow:visible;white-space:pre-wrap}a{overflow-wrap:anywhere}}
 </style><body class="wawp-report"><header><button type="button" onclick="window.print()">Cetak atau simpan PDF</button><h1>Laporan Analisis Cuaca WAWP</h1><p>Stasiun Meteorologi Sangia Nibandera</p><small>Disusun ${escape(pretty(report.created, 8, 'WITA'))} · ${escape(pretty(report.created, 0, 'UTC'))} · ${escape(report.id)}</small>
 ${report.period ? '<p><b>Periode analisis</b> · '+escape(evidence.wita(report.period.start_utc))+' – '+escape(evidence.wita(report.period.end_utc))+'</p>':''}${note('Review period','Catatan periode analisis')}</header>
 <main><section><h2>1. Diagnosis atmosfer</h2>
 ${note('Atmospheric drivers','Kondisi atmosfer dan pemicu cuaca') || '<p>Catatan diagnosis belum diisi.</p>'}
+${visualEvidence}
 </section>
 <section><h2>2. Pengamatan terakhir dan <em lang="en">nowcast</em></h2>
 <dl>${line('Waktu METAR / SPECI', observationText(observations.metarTime))}${line('Waktu data AWOS', observations.awosTime)}${line('Angin AWOS', observations.wind)}${line('Suhu / titik embun', observations.temperature)}</dl>
@@ -147,12 +152,13 @@ else root.TitanShiftReport = api;
 function setupShiftReport(snapshot) {
     const el=id=>document.getElementById(id), status=el('shift-report-status'), evidence=TitanReportEvidence;
     const key='titan:wawp:report-period:v2', lifetime=12*3600000;
-    let frozen=null;
+    let frozen=null, libraryPicker=null;
     const getPeriod=()=>evidence.period(el('report-period-start').value,el('report-period-end').value);
     const frame=el('report-inline-preview'), picker=el('report-visualization');
     const boxes=()=>[...picker.querySelectorAll('input[type=checkbox]')];
     const selected=()=>evidence.chartSelection(boxes().filter(b=>b.checked).map(b=>b.value));
-    function syncPicker(){const n=selected().length;boxes().forEach(b=>{b.disabled=n>=3&&!b.checked;});el('report-chart-count').textContent=n+'/3 dipilih';}
+    const total=()=>selected().length+(libraryPicker?.assets().length??0);
+    function syncPicker(){const n=total();boxes().forEach(b=>{b.disabled=n>=3&&!b.checked;});el('report-chart-count').textContent=n+'/3 dipilih';libraryPicker?.sync();}
     function setCharts(value){const ids=evidence.chartSelection(value);boxes().forEach(b=>{b.checked=ids.includes(b.value);});syncPicker();}
     const invalidate=(message='')=>{frozen=null;el('shift-export-manifest').disabled=true;frame.hidden=true;status.textContent=message;};
     const draftChanged=()=>invalidate(frozen?'Draf berubah. Klik Pratinjau untuk memperbarui laporan.':'');
@@ -166,6 +172,7 @@ function setupShiftReport(snapshot) {
     }catch(_){}
     el('report-period-preset').onchange=()=>{setPreset();save();invalidate();};
     for(const id of ['report-period-start','report-period-end'])el(id).onchange=()=>{el('report-period-preset').value='custom';save();invalidate();};
+    libraryPicker=setupReportLibrary(()=>{syncPicker();refreshPreview();},()=>3-total());
     syncPicker();picker.addEventListener('change',()=>{syncPicker();save();refreshPreview();});
     const notesPanel=document.querySelector('.shift-notes');
     notesPanel.addEventListener('input',e=>{if(e.target.id?.startsWith('shift-'))draftChanged();});
@@ -180,7 +187,7 @@ function setupShiftReport(snapshot) {
     function makeReport(){
       const period=getPeriod();if(!period){status.textContent='Periksa waktu mulai dan selesai (WITA).';return null;}
       const created=Date.now(),id='WAWP-analysis-'+new Date(created).toISOString().replace(/[:.]/g,'-');
-      return {id,created,...snapshot(created,period),period,visualizations:selected()};
+      return {id,created,...snapshot(created,period),period,visualizations:selected(),visualEvidence:libraryPicker.assets()};
     }
     function refreshPreview(){
       try{
@@ -201,5 +208,5 @@ function setupShiftReport(snapshot) {
       el('shift-export-manifest').disabled=false;status.textContent='Laporan diunduh.';
     };
     el('shift-export-manifest').onclick=()=>{if(frozen)download(JSON.stringify(TitanShiftReport.manifestFor(frozen),null,2),'application/json',frozen.id+'.json');};
-    return {clear(){invalidate();el('report-period-preset').value='shift';setCharts([]);setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};
+    return {clear(){invalidate();el('report-period-preset').value='shift';libraryPicker.clear();setCharts([]);setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};
 }

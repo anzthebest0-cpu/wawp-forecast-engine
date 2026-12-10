@@ -16,7 +16,8 @@
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
     <script src="report-evidence.js?v=4-circular-direction"></script>
-    <script src="shift-report.js?v=11-multichart"></script>
+    <script src="report-library.js?v=1-native"></script>
+    <script src="shift-report.js?v=12-visual-evidence"></script>
     <script src="forecast-workflow.js?v=p22-single-metar"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
@@ -28,7 +29,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p9-trace-pointer"></script>
-    <link rel="stylesheet" href="style.css?v=p32-report-charts">
+    <link rel="stylesheet" href="style.css?v=p33-visual-evidence">
 </head>
 <body>
 
@@ -188,8 +189,20 @@
   <label>Ketidakpastian<textarea id="shift-uncertainty" rows="2" maxlength="3000"></textarea></label>
   <label>Pemeriksaan data<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
-   <fieldset id="report-visualization" class="report-chart-picker"><legend>Grafik perbandingan model (opsional)</legend><p id="report-chart-count" role="status">0/3 dipilih</p><div class="report-chart-options">
-<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><small>Tanpa pilihan grafik, laporan hanya memuat tabel panduan.</small></fieldset>
+   <fieldset id="report-visualization" class="report-chart-picker"><legend>Bukti visual laporan (opsional)</legend><p id="report-chart-count" role="status">0/3 dipilih</p><div class="report-chart-options">
+<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><small>Maksimal tiga grafik atau gambar, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap ringkas.</small></fieldset>
+ <details id="report-library" class="report-chart-picker"><summary>Peta spasial dan profil <em lang="en">Skew-T</em></summary>
+ <div class="report-period-controls">
+ <label>Sumber<select id="report-library-kind"><option value="spatial">Peta spasial TITAN</option><option value="skewt">Skew-T WAWP</option></select></label>
+ <label>Parameter<select id="report-library-product" disabled></select></label>
+ <label>Wilayah<select id="report-library-domain" disabled></select></label>
+ <label>Waktu berlaku / periode<select id="report-library-time" disabled></select></label>
+ <label>Model<select id="report-library-model" disabled></select></label>
+ </div><div class="shift-actions"><button type="button" id="report-library-reload">Muat ulang katalog</button><button type="button" id="report-library-preview" disabled>Muat gambar</button><button type="button" id="report-library-add" disabled>Tambahkan ke laporan</button></div>
+ <p id="report-library-status" role="status" class="section-note">Katalog dimuat saat dibuka.</p>
+ <img id="report-library-thumb" alt="Pratinjau gambar asli dari katalog" hidden><label class="report-caption-label">Catatan gambar (opsional)<input id="report-library-caption" maxlength="300" placeholder="Alasan gambar dipilih"></label>
+ <small>Gambar dipilih dari produk model yang masih berlaku. Gambar asli disalin ke laporan, maksimum 2 MiB per gambar. Pilihan gambar tidak disimpan setelah tab ditutup.</small></details>
+ <div id="report-library-selected" aria-label="Gambar terpilih"></div>
   <p class="section-note">Tabel panduan terisi otomatis untuk periode yang dipilih. Pratinjau diperbarui saat pilihan grafik berubah.</p>
   <div class="shift-actions"><button id="shift-preview-report" type="button">Pratinjau</button><button id="shift-print-report" type="button">Cetak atau simpan PDF</button><button id="shift-export" type="button">Unduh laporan</button><button id="shift-export-manifest" type="button" disabled>Unduh data JSON</button><button id="shift-reset" type="button">Hapus draf</button></div>
  <p id="shift-report-status" role="status" class="section-note"></p>

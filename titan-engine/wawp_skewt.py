@@ -6,6 +6,7 @@ and valid times. Raw messages are processed in memory, never archived.
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import argparse
+import hashlib
 import io
 import json
 import math
@@ -264,7 +265,8 @@ def collect(output,now=None,seconds=210,slots=3):
                 plot(rows,model,cycle,valid,point,output/name)
                 result["profiles"].append({"model":model,"init_utc":cycle.isoformat(),"valid_utc":valid.isoformat(),
                   "grid_lat":point[0],"grid_lon":point[1],"path":name,"levels":rows,
-                  "source_bytes":budget.used-start,"image_bytes":(output/name).stat().st_size})
+                  "source_bytes":budget.used-start,"image_bytes":(output/name).stat().st_size,
+                  "image_sha256":hashlib.sha256((output/name).read_bytes()).hexdigest()})
                 chosen[model]=cycle
                 print("PROFILE_OK",model,valid.isoformat(),len(rows),budget.used-start,flush=True)
                 break
