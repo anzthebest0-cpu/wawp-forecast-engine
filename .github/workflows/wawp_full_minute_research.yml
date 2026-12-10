@@ -1,4 +1,4 @@
-name: WAWP Full Minute Archive Research QC
+name: WAWP Full Minute Archive and Meteorological Signature Research
 on:
   push:
     branches: [codex/local-weather-signature-research]
@@ -6,6 +6,8 @@ on:
       - '.github/workflows/wawp_full_minute_research.yml'
       - 'scripts/audit_full_minute_archive.py'
       - 'tests/test_full_minute_archive.py'
+      - 'scripts/research_meteorological_signatures.py'
+      - 'tests/test_research_meteorological_signatures.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -16,7 +18,7 @@ jobs:
   full-archive-qc:
     if: github.ref == 'refs/heads/codex/local-weather-signature-research'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -24,8 +26,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Install research-only dependencies
+        run: python -m pip install numpy==2.2.6 pandas==2.2.3 scikit-learn==1.6.1
       - name: Validate synthetic contracts
-        run: PYTHONPATH=. python -m unittest discover -s tests -p test_full_minute_archive.py -v
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_full_minute_archive.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_meteorological_signatures.py -v
       - name: Retrieve original observations read-only
         env:
           WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
@@ -77,11 +83,16 @@ jobs:
           set -euo pipefail
           work="$RUNNER_TEMP/full-minute-research"
           PYTHONPATH=. python scripts/audit_full_minute_archive.py --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --out artifacts/full-minute-research/qc.json
-      - name: Publish aggregate QC only
+      - name: Calculate historical meteorological signatures
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/full-minute-research"
+          PYTHONPATH=. python scripts/research_meteorological_signatures.py --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --out artifacts/full-minute-research/signatures.json
+      - name: Publish aggregate QC and research only
         uses: actions/upload-artifact@v4
         with:
-          name: wawp-full-minute-research-qc
-          path: artifacts/full-minute-research/qc.json
+          name: wawp-full-minute-signature-research
+          path: artifacts/full-minute-research/*.json
           if-no-files-found: error
           retention-days: 30
       - name: Remove temporary source observations
