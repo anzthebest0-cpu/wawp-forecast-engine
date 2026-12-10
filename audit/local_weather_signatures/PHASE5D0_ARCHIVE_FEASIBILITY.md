@@ -1,0 +1,19 @@
+# Phase 5D0 — Multiscale archive feasibility gate
+
+No predictive fitting or AWOS retrieval at this stage. Phase 5C found promising pressure anomalies but only 39 qualifying test events, high false alarms and unresolved historical sensor equivalence. Current forecast availability must be established before a new multiscale experiment.
+
+## Existing evidence (11 Dec 2026)
+- Private Drive historical-single-runs: 150 ZIP files, 50,320,319 bytes. Prior verified retrospective export accepted 3,846/4,248 planned model-cycle combinations in 147 bundles, matched valid times 2 Apr–27 Nov 2026. The new audit independently verifies all current bundles and deduplicates immutable run keys. Actual historical dissemination/receipt unknown.
+- Representative 23–25 Sep bundle: 54 accepted runs, six each for nine feeds. CAPE populated in eight feeds (not JMA); CIN in CMA, IFS 9 km, GFS, UKMO; BLH in IFS 9 km and GFS; lifted index absent. Counts are sample-level availability, not all lead-hour coverage.
+- Point schema includes near-surface state, cloud cover, precipitation and optional instability fields. Does not contain pressure-level winds/humidity, PWV, spatial divergence or VIMFC. Do not synthesize these from one point.
+- Private Drive spatial-numerical-v1: 31 files, 473,155,021 bytes, observed creation dates 26–30 Nov; partial generations possible. Automatic Drive archive paused in favor of R2. R2 audit lists objects and reads only generation/restore receipt JSON, validates marker digest, identity and referenced pack sizes; no re-read of numerical fields. Existing regional acquisition includes mfc925/mfc850, shear, rh850/rh700 and model-dependent instability/PWV. Model-specific MFC is not automatically vertically integrated MFC.
+- Source-responses: 101 operational run folders dated 23 Nov–10 Dec. Folder count alone not evidence of field-level completeness. Point receipt archive and recovered historical runs must not be conflated.
+- BMKG satellite viewer is documented as nonpersistent image review, not a numerical archive. No existing historical numerical cloud-top cooling or radar predictors verified. External satellite archive backfill needs separate license/access, time and domain audit; retrieval today does not prove historical receipt.
+
+## Execution
+Read-only copy of existing small point bundles; verify existing bundle contracts and SHA256, quarantine conflicting model/init keys. Estimate theoretical hourly coverage 2 Apr–23 Nov using exact expected common 00/12 UTC initialization at assumed minimum 6h and 12h lag. No fallback to another cycle to improve a field. Use predictor values valid at issue; next-hour forecast precipitation valid t+1 is a forecast, not the observed label. Report per-field unit and nonnull coverage, monthly counts, invalid bundles and conflicts. R2 metadata separately checked; no large spatial downloads or provider requests. Output aggregate point and R2 feasibility JSON. No AWOS raw data or production changes.
+
+## Decision gates
+1. Establish point predictor coverage and overlap before selecting a single model/fixed feature set. Recovered cycles support hypothetical lag-conditioned retrospective evaluation only, not proof of historical dissemination.
+2. Existing spatial inventory is recent and possibly nonoverlapping with 2026 minute archive ending 23 Nov. Do not claim paired event coverage from calendar-hour coverage. To test spatial convergence/PWV/VIMFC, verify actual source cycles and validity, then design bounded historical recovery or prospective collection with issue-time receipts.
+3. No automatic model promotion. Prefer prospective shadow evidence for new datasets; if reusing 2026, treat results as exploratory, report same-case comparison and small positive counts. Longer reanalysis-based physical process study is separate from operational predictive verification.
