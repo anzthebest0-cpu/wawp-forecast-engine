@@ -15,16 +15,17 @@
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
-    <script src="report-evidence.js?v=5-report-modes"></script>
-    <script src="report-external.js?v=1-reviewed"></script>
-    <script src="report-library.js?v=3-external"></script>
-    <script src="shift-report.js?v=14-external-evidence"></script>
-    <script src="forecast-workflow.js?v=p22-single-metar"></script>
+    <script src="report-evidence.js?v=6-optional-parameters"></script>
+    <script src="report-meteogram.js?v=1"></script>
+    <script src="report-external.js?v=2-aviation"></script>
+    <script src="report-library.js?v=4-aviation"></script>
+    <script src="shift-report.js?v=15-meteogram"></script>
+    <script src="forecast-workflow.js?v=report-awos-snapshot"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
     <script src="observation-ui.js?v=p23-briefing-layout"></script>
     <script src="brief-comparison.js?v=2"></script>
-    <script src="awos-history-ui.js?v=p11-mobile"></script>
+    <script src="awos-history-ui.js?v=report-awos-snapshot"></script>
     <script src="remote-observations.js?v=7-map-desk"></script>
     <script src="research-ui.js?v=2"></script>
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
@@ -192,7 +193,7 @@
  </div></details>
    <div class="report-period-controls"><label>Jenis laporan<select id="report-mode"><option value="ringkas">Ringkas · maksimal 3 visual</option><option value="lengkap">Lengkap · maksimal 6 visual</option><option value="khusus">Khusus · maksimal 10 visual</option></select></label></div>
    <fieldset id="report-visualization" class="report-chart-picker"><legend>Bukti visual laporan (opsional)</legend><p id="report-chart-count" role="status">0/3 dipilih</p><div class="report-chart-options">
-<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><small>Batas visual mengikuti jenis laporan, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap tanpa gambar.</small></fieldset>
+<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><details><summary>Parameter tambahan dan meteogram</summary><div class="report-chart-options"><label><input type="checkbox" value="dew"> Titik embun</label><label><input type="checkbox" value="spread"> Selisih suhu dan titik embun</label><label><input type="checkbox" value="rh"> Kelembapan relatif model</label><label><input type="checkbox" value="pressure"> Tekanan model</label><label><input type="checkbox" value="cloud-low"> Tutupan awan rendah</label><label><input type="checkbox" value="cloud-mid"> Tutupan awan menengah</label><label><input type="checkbox" value="cloud-high"> Tutupan awan tinggi</label><label><input type="checkbox" value="awos"> Meteogram AWOS</label><label><input type="checkbox" value="integrated"> Meteogram pengamatan dan panduan model</label></div><div class="shift-actions"><button id="report-refresh-awos" type="button">Muat riwayat AWOS (24 jam)</button></div><p id="report-awos-status" role="status" class="section-note">Menggunakan data AWOS tervalidasi jika tersedia. Muat ulang bila diperlukan.</p></details><small>Batas visual mengikuti jenis laporan, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap tanpa gambar.</small></fieldset>
  <details id="report-library" class="report-chart-picker"><summary>Peta spasial dan profil <em lang="en">Skew-T</em></summary>
  <div class="report-period-controls">
  <label>Sumber<select id="report-library-kind"><option value="spatial">Peta spasial TITAN</option><option value="skewt">Skew-T WAWP</option></select></label>
@@ -205,8 +206,8 @@
  <img id="report-library-thumb" alt="Pratinjau gambar asli dari katalog" hidden><label class="report-caption-label">Catatan gambar (opsional)<input id="report-library-caption" maxlength="300" placeholder="Alasan gambar dipilih"></label>
  <small>Gambar dipilih dari produk model yang masih berlaku. Gambar asli disalin ke laporan, maksimum 2 MiB per gambar. Pilihan gambar tidak disimpan setelah tab ditutup.</small></details>
  <details id="report-external" class="report-chart-picker"><summary>Produk atmosfer dan citra satelit dari penyedia</summary>
- <div class="report-period-controls"><label>Kelompok<select id="report-external-kind"><option value="atmosphere">Dinamika atmosfer</option><option value="satellite">Citra satelit / petir</option><option value="upperair">BMKG Upper Air</option></select></label><label>Produk<select id="report-external-product" disabled></select></label></div>
- <div class="shift-actions"><button type="button" id="report-external-reload">Muat ulang daftar</button><button type="button" id="report-external-preview" disabled>Muat gambar asli</button><a id="report-external-source" target="_blank" rel="noopener noreferrer" hidden>Buka sumber resmi ↗</a></div>
+ <div class="report-period-controls"><label>Kelompok<select id="report-external-kind"><option value="atmosphere">Dinamika atmosfer</option><option value="satellite">Citra satelit / petir</option><option value="upperair">BMKG Upper Air</option><option value="aviation">Produk penerbangan</option></select></label><label>Produk<select id="report-external-product" disabled></select></label></div>
+ <div id="report-external-aviation" class="report-period-controls" hidden><label id="report-external-date-label">Tanggal produk<input id="report-external-date" type="date"></label><label id="report-external-hour-label">Jam produk (UTC)<select id="report-external-hour"><option>00</option><option>06</option><option>12</option><option>18</option></select></label><label id="report-external-level-label">Level (hPa)<select id="report-external-level"><option>850</option><option>700</option><option>600</option><option>500</option><option>400</option><option>300</option><option>250</option><option>200</option><option>150</option><option>100</option></select></label></div><div class="shift-actions"><button type="button" id="report-external-reload">Muat ulang daftar</button><button type="button" id="report-external-preview" disabled>Muat gambar asli</button><a id="report-external-source" target="_blank" rel="noopener noreferrer" hidden>Buka sumber resmi ↗</a></div>
  <label class="report-caption-label">Jika penyedia membatasi akses, pilih gambar statis dari sumber yang ditinjau (PNG, JPEG, WebP; maksimal 2 MiB)<input id="report-external-file" type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
  <p id="report-external-status" role="status" class="section-note"></p><img id="report-external-thumb" alt="Gambar yang akan dilampirkan" hidden>
  <label id="report-external-time-label" hidden><span id="report-external-time-text">Waktu tercetak (UTC)</span><input type="datetime-local" id="report-external-time"></label>

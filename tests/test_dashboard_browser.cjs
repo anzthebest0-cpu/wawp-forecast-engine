@@ -43,6 +43,11 @@ async function fixture(browser,mode,viewport){
       return route.fulfill({json:{schema:'titan-bmkg-aviation-v1',station:'WAWP',checked_at_utc:iso(now),taf:automaticTaf,
         observation:{raw:'METAR WAWP '+group(observed)+iso(observed).slice(14,16)+'Z 09008KT 9999 SCT020 29/25 Q1010=',observed_at_utc:iso(observed)}},headers});
     }
+    if(u.href===proxy+'-history?hours=24'){
+      const at=Date.now(),stamp=t=>iso(t).slice(0,19)+'Z';
+      const samples=[10,5,1].map((m,i)=>({schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:stamp(at-m*60000),retrieved_at_utc:stamp(at-m*60000+1000),wind_average_minutes:2,wind_reference:'true',units_confirmed:true,temperature_c:28+i/2,dewpoint_c:24,wind_speed_kt:5+i,gust_kt:10+i}));
+      return route.fulfill({json:{schema:'titan-awos-history-v1',station:'WAWP',source:'AWOSnet',retention_hours:24,window_hours:24,wind_reference:'unverified_source_bearing',generated_at_utc:stamp(at),rows:samples,reports:[]},headers:{'Access-Control-Allow-Origin':root}});
+    }
     if(u.href===proxy){awosRequests++;return route.fulfill({json:{schema:'titan-local-awos-v1',station:'WAWP',source:'AWOSnet',observed_at_utc:iso(Date.now()-2000).slice(0,19)+'Z',retrieved_at_utc:iso(Date.now()-1000).slice(0,19)+'Z',wind_average_minutes:2,wind_reference:'true',units_confirmed:true,wind_speed_kt:awosRequests===1?7:0,altimeter_setting_hpa:1012.5,rain_current_hour_mm:0,source_epoch_offset_seconds:28900},headers:{'Access-Control-Allow-Origin':root}});}
     if(/\/clim_data\/IDCK000072\/(rnino_3\.4|iod1)\.png$/.test(u.pathname)){
       chartRequests.push(u.href);
@@ -181,8 +186,39 @@ async function fixture(browser,mode,viewport){
       assert(await loc('#report-visualization input[value="wind"]').isDisabled());
       await loc('#report-library-selected button').first().click();await loc('#report-library-selected button').first().click();
       assert.equal(await loc('#report-chart-count').textContent(),'1/3 dipilih');
+      await loc('#report-external-kind').selectOption('aviation');
+      await loc('#report-external-product').selectOption('sigwx-medium');
+      await loc('#report-external-date').fill('2026-12-08');
+      await loc('#report-external-hour').selectOption('06');
+      await loc('#report-external-file').setInputFiles({name:'reviewed-sigwx.png',mimeType:'image/png',buffer:nativePng});
+      await loc('#report-external-thumb').waitFor({state:'visible'});
+      await loc('#report-external-period').fill('Fixture valid 06 UTC');
+      await loc('#report-external-confirm').check();
+      await loc('#report-external-add').click();
+      assert.equal(await loc('#report-chart-count').textContent(),'2/3 dipilih');
+      await page.frameLocator('#report-inline-preview').locator('main section:nth-of-type(4) figure img').waitFor({state:'visible'});
+      await loc('#report-library-selected button').first().click();
+      await loc('#report-external-product').selectOption('cbloop');
+      assert(await loc('#report-external-preview').isDisabled());
       await loc('#report-external > summary').click();
-
+      await loc('#report-visualization details > summary').click();
+      await loc('#report-visualization input[value="awos"]').check();
+      const oldProxy=await page.evaluate(v=>{const el=document.querySelector('meta[name="titan-awos-proxy"]');const old=el.content;el.content=v;return old;},proxy);
+      await loc('#report-refresh-awos').click();
+      await page.waitForFunction(()=>document.getElementById('report-awos-status').textContent.includes('3 sampel tervalidasi'));
+      await page.frameLocator('#report-inline-preview').locator('main section:nth-of-type(2) .report-meteogram svg').waitFor({state:'visible'});
+      await loc('#report-visualization input[value="integrated"]').check();
+      assert.equal(await loc('#report-chart-count').textContent(),'3/3 dipilih');
+      await page.frameLocator('#report-inline-preview').locator('main section:nth-of-type(3) .report-meteogram svg').waitFor({state:'visible'});
+      const mh=await loc('#report-inline-preview').getAttribute('srcdoc');
+      const mm=JSON.parse(mh.match(/<script type="application\/json" id="titan-report-manifest">([\s\S]*?)<\/script>/)[1]);
+      assert.equal(mm.awos_history.rows.length,3);
+      await loc('#report-visualization input[value="integrated"]').uncheck();
+      await loc('#report-visualization input[value="awos"]').uncheck();
+      await loc('#report-visualization input[value="spread"]').check();
+      await loc('#report-visualization input[value="spread"]').uncheck();
+      await page.evaluate(v=>{document.querySelector('meta[name="titan-awos-proxy"]').content=v;},oldProxy);
+      await loc('#report-visualization details > summary').click();
       await loc('#report-library > summary').click();
       await page.setViewportSize({width:390,height:844});
       assert(await loc('#handover-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'Report dialog must fit on mobile');
