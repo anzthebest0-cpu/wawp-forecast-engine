@@ -8,6 +8,9 @@ const selectSection=(p,id)=>p.locator('#mobile-section-select').isVisible().then
 const root='http://127.0.0.1:8765';
 const mapFixture='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jD3sAAAAASUVORK5CYII=';
 const now=Date.now(),hour=Math.floor(now/3600000)*3600000;
+const nativeWebp=Buffer.from('UklGRjQAAABXRUJQVlA4ICgAAACQAQCdASoQABAAAUAmJZACdLoAA5gA/vHcj7U2Kqed3+LaR0KjQAAA','base64');
+const nativePng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAIAAACQkWg2AAAAGUlEQVR4nGPUjapgIAUwkaR6VMOohiGlAQA+5AEfJr2QDQAAAABJRU5ErkJggg==','base64');
+const panelId='b'.repeat(64),panelHash=require('node:crypto').createHash('sha256').update(nativeWebp).digest('hex');
 const iso=t=>new Date(t).toISOString();
 const wita=t=>iso(t+8*3600000).slice(0,19).replace('T',' ');
 const manifest={contract:'raw-model-preview-v1',status:'model_only',as_of_utc:iso(now-60000),expires_at_utc:iso(now+3600000),models:{ECMWF_HRES:{},GFS_GLOBAL:{}},rows_sha256:'a'.repeat(64),taf_status:'withheld_pending_independent_validation'};
@@ -46,6 +49,16 @@ async function fixture(browser,mode,viewport){
     }
     if(u.hostname==='ncics.org'||u.hostname==='cews.bmkg.go.id'||/\/model\/highsigwx\//.test(u.pathname)){chartRequests.push(u.href);return route.abort();}
     if(u.origin!==root)return route.abort();
+    if(u.pathname==='/titan/catalog.json'){
+      const init=iso(hour-3600000),valid=iso(hour+3600000),window=[iso(hour),valid],panel={id:panelId,sha256:panelHash,path:'panels/'+panelId+'.webp',bytes:nativeWebp.length,model:'gfs',product:'rain',domain:'kolaka',init_utc:init,valid_utc:valid,window_utc:window,lead:2,qc:[]};
+      return route.fulfill({json:{report:{passed:true,sources:{gfs:{cycle:init}}},labels:{gfs:'Fixture GFS'},products:{rain:{title:'Fixture rainfall',unit:'mm'}},comparisons:[{product:'rain',domain:'kolaka',valid_utc:valid,window_utc:window,panels:[panel]}]}});
+    }
+    if(u.pathname==='/titan/panels/'+panelId+'.webp')return route.fulfill({contentType:'image/webp',body:nativeWebp});
+    if(u.pathname==='/data/wawp-skewt/manifest.json'){
+      const valid=iso(hour+3600000),stamp=valid.slice(0,13).replace(/[-T]/g,'');
+      return route.fulfill({json:{schema:'titan-wawp-skewt-v1',station:'WAWP',generated_at_utc:iso(now),expires_at_utc:iso(now+3600000),profiles:[{model:'gfs',init_utc:iso(hour-3600000),valid_utc:valid,path:'gfs-'+stamp+'.png',image_bytes:nativePng.length,levels:Array(8).fill({}),grid_lat:-4.25,grid_lon:121.5}]}});
+    }
+    if(/^\/data\/wawp-skewt\/gfs-\d{10}\.png$/.test(u.pathname))return route.fulfill({contentType:'image/png',body:nativePng});
     if(u.pathname==='/titan/catalog.js'){
       const catalog={labels:{ifs:'Fixture IFS',gfs:'Fixture GFS'},products:{rain:{title:'Fixture rainfall',unit:'mm'}},comparisons:[1,2,3,4].map((h,i)=>({product:'rain',domain:'kolaka',valid_utc:iso(hour+h*3600000),window_utc:[iso(hour+(h-1)*3600000),iso(hour+h*3600000)],panels:[{model:i%2?'gfs':'ifs',init_utc:iso(hour-3600000),path:'fixture-map.png?frame='+i,scale:i%2?'0–50 mm':'0–100 mm',legend:'fixture',extent:[120,123,-5,-2]}]}))};
       return route.fulfill({contentType:'application/javascript',body:'window.TITAN_CATALOG='+JSON.stringify(catalog)});
@@ -103,6 +116,25 @@ async function fixture(browser,mode,viewport){
       await loc('#report-visualization input[value="rain"]').check();
       await loc('#shift-preview-report').click();
       assert((await loc('#report-inline-preview').getAttribute('srcdoc')).includes('<svg'));
+      await loc('#report-library > summary').click();
+      const addNative=async()=>{await loc('#report-library-preview').click();await loc('#report-library-add:not([disabled])').waitFor({state:'visible'});await loc('#report-library-add').click();};
+      await addNative();
+      await loc('#report-library-kind').selectOption('skewt');
+      await addNative();
+      assert.equal(await loc('#report-chart-count').textContent(),'3/3 dipilih');
+      assert(await loc('#report-visualization input[value="wind"]').isDisabled());
+      assert(await loc('#report-library-add').isDisabled());
+      const reportFrame=page.frameLocator('#report-inline-preview');
+      await reportFrame.locator('figure.report-native-evidence img').last().waitFor({state:'visible'});
+      assert.equal(await reportFrame.locator('figure.report-native-evidence img').count(),2);
+      await page.waitForFunction(()=>document.getElementById('report-inline-preview').srcdoc.includes('data:image/webp;base64,'));
+      const embedded=await loc('#report-inline-preview').getAttribute('srcdoc');
+      const evidenceManifest=JSON.parse(embedded.match(/<script type="application\/json" id="titan-report-manifest">([\s\S]*?)<\/script>/)[1]);
+      assert.equal(evidenceManifest.visual_evidence.length,2);assert.equal(evidenceManifest.visual_evidence[0].sha256,panelHash);assert(!('image' in evidenceManifest.visual_evidence[0]));
+      const fileWait=page.waitForEvent('download');await loc('#shift-export').click();const saved=await fileWait;assert.equal(fs.readFileSync(await saved.path(),'utf8'),embedded);
+      await loc('#report-library-selected button').first().click();await loc('#report-library-selected button').first().click();
+      assert.equal(await loc('#report-chart-count').textContent(),'1/3 dipilih');
+      await loc('#report-library > summary').click();
       await page.setViewportSize({width:390,height:844});
       assert(await loc('#handover-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'Report dialog must fit on mobile');
       await page.screenshot({path:'browser-audit/brief-report-mobile.png'});
