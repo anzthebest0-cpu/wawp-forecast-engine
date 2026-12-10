@@ -293,6 +293,7 @@ function stop(){sequence++;if(controller){controller.abort();lastRequest=0;}cont
 function schedule(){if(!visible()){stop();return;}if(data)paint();else renderMeteogram();if(Date.now()-lastRequest>=300000)refresh();}
 function setup(){
  if(!el('awos-history-hours'))return;
+ el('nowcast-evolution-open')?.addEventListener('click',()=>{const dialog=el('nowcast-evolution');if(dialog&&!dialog.open){dialog.showModal();schedule();}});
  el('awos-track-select')?.addEventListener('change',e=>{el('awos-history-tracks').dataset.track=e.target.value;});
  const change=e=>{const v=e.target.value;el('awos-history-hours').value=v;if(el('unified-history-hours'))el('unified-history-hours').value=v;stop();clear('Retrieving selected history window…');refresh();};
  el('awos-history-hours').addEventListener('change',change);el('unified-history-hours')?.addEventListener('change',change);
