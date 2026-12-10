@@ -76,7 +76,7 @@ function manifestFor(report) {
         bmkg: { adm4: '74.01.18.2002', source: sources.bmkgUrl, analysis_utc: iso(sources.bmkg.analysis),
             retrieved_utc: iso(sources.bmkg.readAt), comparison_slots: sources.bmkg.rows },
         point_guidance: sources.bmkg.point,
-        guidance_summary: report.guidance ?? null,
+        guidance_summary: report.guidance?{...report.guidance,extra_points:(report.guidance.extra_points??[]).filter(p=>charts.includes(p.id)||charts.includes('integrated')&&p.id==='dew')}:null,
         awos_history: charts.some(id=>['awos','integrated'].includes(id))?report.awosHistory??null:null,
         forecaster_notes: report.notes,
         reviewed: report.reviewed
@@ -145,8 +145,7 @@ ${sources.taf.segments?.length ? '<p><b>Masa berlaku TAF dalam periode analisis<
 ${note('Issued TAF and warnings','Catatan TAF dan peringatan')}
 <p><a href="${escape(sources.bmkgPage)}">BMKG Desa Tanggetada</a> · Diperbarui ${escape(pretty(sources.bmkg.analysis, 8, 'WITA'))}</p>
 ${tableRows ? `<table><caption>Prakiraan Tanggetada dan panduan WAWP pada jam yang sama</caption><thead><tr><th>Waktu berlaku (WITA)</th><th>BMKG Desa Tanggetada</th><th>Panduan model WAWP</th></tr></thead><tbody>${tableRows}</tbody></table><small>Kecepatan angin dalam kt. Angka hujan TITAN adalah akumulasi per jam. Tabel menampilkan hingga empat waktu prakiraan pertama.</small>` : '<p>Prakiraan Tanggetada untuk perbandingan belum tersedia.</p>'}
-${note('Forecast consistency','Perbandingan TAF, pengamatan, dan panduan model')}</section>
-${aviationEvidence}
+${note('Forecast consistency','Perbandingan TAF, pengamatan, dan panduan model')}${aviationEvidence}</section>
 <section><h2>5. Kesimpulan prakirawan dan tindak lanjut</h2>
 ${note('Forecaster synthesis','Perkiraan cuaca di WAWP') || '<p>Kesimpulan prakirawan belum diisi.</p>'}
 ${note('Uncertainty','Ketidakpastian')}${note('Monitoring and handover','Hal yang perlu dipantau dan catatan serah terima')}${note('QC and review reference','Catatan pemeriksaan data')}
