@@ -15,16 +15,17 @@
     <script src="preview-ui.js?v=p8-ergonomics"></script>
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
-    <script src="report-evidence.js?v=5-report-modes"></script>
+    <script src="report-evidence.js?v=6-optional-parameters"></script>
+    <script src="report-meteogram.js?v=1"></script>
     <script src="report-external.js?v=1-reviewed"></script>
     <script src="report-library.js?v=3-external"></script>
-    <script src="shift-report.js?v=14-external-evidence"></script>
-    <script src="forecast-workflow.js?v=p22-single-metar"></script>
+    <script src="shift-report.js?v=15-meteogram"></script>
+    <script src="forecast-workflow.js?v=report-awos-snapshot"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
     <script src="observation-ui.js?v=p23-briefing-layout"></script>
     <script src="brief-comparison.js?v=2"></script>
-    <script src="awos-history-ui.js?v=p11-mobile"></script>
+    <script src="awos-history-ui.js?v=report-awos-snapshot"></script>
     <script src="remote-observations.js?v=7-map-desk"></script>
     <script src="research-ui.js?v=2"></script>
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
@@ -192,7 +193,7 @@
  </div></details>
    <div class="report-period-controls"><label>Jenis laporan<select id="report-mode"><option value="ringkas">Ringkas · maksimal 3 visual</option><option value="lengkap">Lengkap · maksimal 6 visual</option><option value="khusus">Khusus · maksimal 10 visual</option></select></label></div>
    <fieldset id="report-visualization" class="report-chart-picker"><legend>Bukti visual laporan (opsional)</legend><p id="report-chart-count" role="status">0/3 dipilih</p><div class="report-chart-options">
-<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><small>Batas visual mengikuti jenis laporan, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap tanpa gambar.</small></fieldset>
+<label><input type="checkbox" value="rain"> Hujan per jam</label><label><input type="checkbox" value="wind"> Kecepatan angin</label><label><input type="checkbox" value="dir"> Arah angin</label><label><input type="checkbox" value="gust"> <em lang="en">Wind gust</em></label><label><input type="checkbox" value="temp"> Suhu udara</label></div><details><summary>Parameter tambahan dan meteogram</summary><div class="report-chart-options"><label><input type="checkbox" value="dew"> Titik embun</label><label><input type="checkbox" value="spread"> Selisih suhu dan titik embun</label><label><input type="checkbox" value="rh"> Kelembapan relatif model</label><label><input type="checkbox" value="pressure"> Tekanan model</label><label><input type="checkbox" value="cloud-low"> Tutupan awan rendah</label><label><input type="checkbox" value="cloud-mid"> Tutupan awan menengah</label><label><input type="checkbox" value="cloud-high"> Tutupan awan tinggi</label><label><input type="checkbox" value="awos"> Meteogram AWOS</label><label><input type="checkbox" value="integrated"> Meteogram pengamatan dan panduan model</label></div><div class="shift-actions"><button id="report-refresh-awos" type="button">Muat riwayat AWOS (24 jam)</button></div><p id="report-awos-status" role="status" class="section-note">Menggunakan data AWOS tervalidasi jika tersedia. Muat ulang bila diperlukan.</p></details><small>Batas visual mengikuti jenis laporan, termasuk peta dan profil di bawah. Tanpa pilihan, laporan tetap tanpa gambar.</small></fieldset>
  <details id="report-library" class="report-chart-picker"><summary>Peta spasial dan profil <em lang="en">Skew-T</em></summary>
  <div class="report-period-controls">
  <label>Sumber<select id="report-library-kind"><option value="spatial">Peta spasial TITAN</option><option value="skewt">Skew-T WAWP</option></select></label>
