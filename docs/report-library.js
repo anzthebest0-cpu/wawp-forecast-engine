@@ -17,8 +17,8 @@ function spatial(c,now){
 function skewt(c,now){
  if(c?.schema!=='titan-wawp-skewt-v1'||c.station!=='WAWP'||!recent(c.generated_at_utc,now,12)||!Number.isFinite(ts(c.expires_at_utc))||ts(c.expires_at_utc)<=now||ts(c.expires_at_utc)-ts(c.generated_at_utc)>12*H||!Array.isArray(c.profiles))return [];
  return c.profiles.flatMap(p=>{
-  if(!labels[p.model]||!new RegExp('^'+p.model+'-\\d{10}\\.png$').test(p.path)||!sizeOk(p.image_bytes)||!recent(p.init_utc,ts(c.generated_at_utc),24)||ts(p.valid_utc)<Math.max(now-3*H,ts(p.init_utc))||!Number.isFinite(ts(p.valid_utc))||!Array.isArray(p.levels)||p.levels.length<8||!Number.isFinite(p.grid_lat)||!Number.isFinite(p.grid_lon))return [];
-  return [{id:'skewt:'+p.path+':'+p.init_utc,kind:'skewt',product:'skewt',title:'Skew-T WAWP',domain:'WAWP',model:labels[p.model],model_id:p.model,init_utc:p.init_utc,valid_utc:p.valid_utc,source:'TITAN · profil model, bukan radiosonde',path:'data/wawp-skewt/'+p.path,bytes:p.image_bytes,expires_at_utc:new Date(Math.min(ts(c.expires_at_utc),ts(p.valid_utc)+3*H)).toISOString(),grid_lat:p.grid_lat,grid_lon:p.grid_lon}];
+  if(!labels[p.model]||!new RegExp('^'+p.model+'-\\d{10}\\.png$').test(p.path)||!sizeOk(p.image_bytes)||!hex.test(p.image_sha256)||!recent(p.init_utc,ts(c.generated_at_utc),24)||ts(p.valid_utc)<Math.max(now-3*H,ts(p.init_utc))||!Number.isFinite(ts(p.valid_utc))||!Array.isArray(p.levels)||p.levels.length<8||!Number.isFinite(p.grid_lat)||!Number.isFinite(p.grid_lon))return [];
+  return [{id:'skewt:'+p.path+':'+p.init_utc,kind:'skewt',product:'skewt',title:'Skew-T WAWP',domain:'WAWP',model:labels[p.model],model_id:p.model,init_utc:p.init_utc,valid_utc:p.valid_utc,source:'TITAN · profil model, bukan radiosonde',path:'data/wawp-skewt/'+p.path,bytes:p.image_bytes,sha256:p.image_sha256,expires_at_utc:new Date(Math.min(ts(c.expires_at_utc),ts(p.valid_utc)+3*H)).toISOString(),grid_lat:p.grid_lat,grid_lon:p.grid_lon}];
  });
 }
 function current(a,now=Date.now()){return a&&ts(a.expires_at_utc)>now;}
@@ -29,13 +29,13 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.Tita
 })(typeof globalThis!=='undefined'?globalThis:this);
 
 function setupReportLibrary(onChange,remaining){
- const lib=TitanReportLibrary,el=id=>document.getElementById(id),panel=el('report-library'),kind=el('report-library-kind'),product=el('report-library-product'),domain=el('report-library-domain'),valid=el('report-library-time'),model=el('report-library-model'),status=el('report-library-status'),thumb=el('report-library-thumb'),preview=el('report-library-preview'),add=el('report-library-add'),list=el('report-library-selected');
+ const lib=TitanReportLibrary,el=id=>document.getElementById(id),panel=el('report-library'),kind=el('report-library-kind'),product=el('report-library-product'),domain=el('report-library-domain'),valid=el('report-library-time'),model=el('report-library-model'),status=el('report-library-status'),caption=el('report-library-caption'),thumb=el('report-library-thumb'),preview=el('report-library-preview'),add=el('report-library-add'),list=el('report-library-selected');
  let catalog=[],assets=[],candidate=null,request=0,busy=false;
  const fmt=t=>new Date(Date.parse(t)+8*3600000).toISOString().slice(0,16).replace('T',' ')+' WITA';
  function options(select,values){const before=select.value;select.replaceChildren();for(const [value,label] of values){const o=document.createElement('option');o.value=value;o.textContent=label;select.append(o);}if(values.some(([v])=>v===before))select.value=before;select.disabled=!values.length;}
  const unique=(rows,key,label=key)=>[...new Map(rows.map(r=>[r[key],r[label]])).entries()];
  function sync(){const item=choice();preview.disabled=busy||!item||!lib.current(item);add.disabled=busy||!candidate||!lib.current(candidate)||remaining()<=0||assets.some(a=>a.id===candidate.id);}
- function clearCandidate(){++request;busy=false;candidate=null;thumb.hidden=true;thumb.removeAttribute('src');sync();}
+ function clearCandidate(){++request;busy=false;candidate=null;caption.value='';thumb.hidden=true;thumb.removeAttribute('src');sync();}
  const timeKey=a=>JSON.stringify([a.valid_utc,a.window_utc??null]);
  const timeLabel=a=>fmt(a.valid_utc)+(a.window_utc&&a.window_utc[0]!==a.window_utc[1]?' · '+fmt(a.window_utc[0])+' – '+fmt(a.window_utc[1]):'');
  function choice(){return catalog.find(a=>a.product===product.value&&a.domain===domain.value&&timeKey(a)===valid.value&&a.model_id===model.value);}
@@ -56,7 +56,7 @@ function setupReportLibrary(onChange,remaining){
   return {...item,sha256,image,captured_utc:new Date().toISOString()};
  }
  preview.onclick=async()=>{const item=choice();if(!lib.current(item))return;clearCandidate();const token=++request;busy=true;sync();status.textContent='Memeriksa gambar asli…';try{const a=await readImage(item);if(token!==request)return;if(!lib.current(a))throw Error('Produk kedaluwarsa');candidate=a;thumb.src=a.image;thumb.hidden=false;status.textContent=a.model+' · '+fmt(a.valid_utc)+' · '+Math.ceil(a.bytes/1024)+' KiB · sumber model, bukan pengamatan.';}catch(e){if(token===request)status.textContent='Gambar tidak dapat dilampirkan: '+e.message;}finally{if(token===request){busy=false;sync();}}};
- add.onclick=()=>{if(!candidate||!lib.current(candidate)||remaining()<=0||assets.some(a=>a.id===candidate.id))return;assets=[...assets,candidate];renderList();onChange();};
+ add.onclick=()=>{if(!candidate||!lib.current(candidate)||remaining()<=0||assets.some(a=>a.id===candidate.id))return;assets=[...assets,{...candidate,caption:caption.value.trim().slice(0,300)}];renderList();onChange();};
  panel.addEventListener('toggle',()=>{if(panel.open&&!catalog.length&&!busy)load();});kind.onchange=load;product.onchange=()=>filters(1);domain.onchange=()=>filters(2);valid.onchange=()=>filters(3);model.onchange=()=>{clearCandidate();status.textContent='Muat gambar untuk model yang dipilih.';};
  el('report-library-reload').onclick=load;renderList();
  return {assets:()=>assets.slice(),sync,clear(){assets=[];clearCandidate();renderList();}};
