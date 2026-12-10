@@ -2050,3 +2050,13 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
 .report-library-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:.8rem;}
 .report-library-item span{min-width:0;overflow-wrap:anywhere;}
 #report-library-status{overflow-wrap:anywhere;}
+
+#report-external-thumb{display:block;max-width:100%;max-height:300px;object-fit:contain;margin:8px auto;background:#fff}
+#report-external-thumb[hidden],#report-external [hidden]{display:none!important}
+#report-external .report-period-controls{margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+#report-external label{display:block;margin:6px 0;font-size:.82rem;overflow-wrap:anywhere}
+#report-external .report-external-confirm{display:flex;gap:6px;align-items:flex-start}
+#report-external .report-external-confirm input{width:auto;flex:none}
+#report-external input[type=file]{max-width:100%;font-size:.8rem}
+#report-external small{display:block;margin-top:7px}
+#report-external-status{overflow-wrap:anywhere}
