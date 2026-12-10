@@ -95,12 +95,12 @@ async function fixture(browser,mode,viewport){
       await loc('#global-handover').click();
       assert.equal(await loc('#report-capture-spatial').count(),0);
       assert.equal(await loc('#report-capture-point').count(),0);
-      assert.equal(await loc('#report-visualization').inputValue(),'none');
+      assert.equal(await loc('#report-visualization input:checked').count(),0);
       await loc('#shift-preview-report').click();
       await loc('#report-inline-preview').waitFor({state:'visible'});
       const brief=await loc('#report-inline-preview').getAttribute('srcdoc');
       assert(brief.includes('Rentang terlebar pada jam yang sama')&&!brief.includes('<figure'));
-      await loc('#report-visualization').selectOption('rain');
+      await loc('#report-visualization input[value="rain"]').check();
       await loc('#shift-preview-report').click();
       assert((await loc('#report-inline-preview').getAttribute('srcdoc')).includes('<svg'));
       await page.setViewportSize({width:390,height:844});
