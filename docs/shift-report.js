@@ -12,7 +12,7 @@ const evidence = typeof module !== 'undefined' && module.exports ? require('./re
 
 // Render emphasis after escaping prose. Original notes and aviation codes stay in the manifest.
 const prose = value => escape(value).replace(
-    /\b(?:low[- ]level wind shear|wind shear|wind gust|sea breeze|nowcast|Skew[-‑–]T)\b/gi,
+    /\b(?:low[- ]level wind shear|wind shear|wind gust|sea breeze|land breeze|nowcast(?:ing)?|Skew[-‑– ]T|outflow boundary|gust front|downburst|microburst|thunderstorm|streamline|hodograph|meteogram|model disagreement|crosswind|tailwind|headwind|squall line|cold pool)\b/gi,
     term => `<em lang="en">${term}</em>`
 );
 const tafStatuses = new Map([
@@ -64,7 +64,8 @@ function manifestFor(report) {
     return {
         schema: 'wawp-shift-report-v2', station: 'WAWP', created_utc: iso(report.created),
         report_id: report.id, implementation: 'titan-shift-report-brief-v1',
-        review_period: report.period ?? null, visualization: report.visualization || 'none',
+        review_period: report.period ?? null, visualization: evidence.chartSelection(report.visualizations ?? report.visualization)[0] || 'none',
+        visualizations: evidence.chartSelection(report.visualizations ?? report.visualization),
         issued_taf: sources.taf, issued_taf_history: sources.tafHistory ?? [],
         bmkg_aviation_snapshot: sources.airport ?? null,
         observation_snapshot: report.observations,
@@ -96,16 +97,17 @@ function renderReport(report) {
     const g=report.guidance;
     const fmt=(v,id)=>Number.isFinite(v)?(id==='rain'?(v>0&&v<.1?'<0.1':Number(v.toFixed(1)).toString()):String(Math.round(v))):'—';
     const range=(values,id)=>values?values.map(v=>fmt(v,id)).join('–'):'—';
-    const guidanceRows=g?.points.map(p=>'<tr><td>'+prose(p.id==='gust'?'Wind gust':p.label)+' ('+escape(p.unit)+')</td><td>'+escape(range(p.range,p.id))+(p.peak?' · puncak '+escape(evidence.wita(p.peak.valid_utc)):'')+'</td><td>'+(p.widest?escape(range([p.widest.min,p.widest.max],p.id))+' · '+escape(evidence.wita(p.widest.valid_utc)):'—')+'</td><td>'+p.matched_hours+'/'+g.slots+'</td></tr>').join('')||'';
+    const arcLabel=a=>a?`${Math.round(a.start)%360}°–${Math.round(a.end)%360}° (${Math.round(a.width)}°)`: '—';
+    const directionRow=p=>{const c=p.circular_guidance,w=p.widest;return '<tr><td>Arah angin (°)</td><td>'+escape(c?arcLabel(c.arc)+(c.mean===null?' · rerata tidak terdefinisi':' · rerata '+Math.round(c.mean)%360+'°'):'—')+'</td><td>'+escape(w?arcLabel(w.circular.arc)+' · '+evidence.wita(w.valid_utc):'—')+'</td><td>'+p.matched_hours+'/'+g.slots+'</td></tr>';};
+    const guidanceRows=g?.points.map(p=>p.circular?directionRow(p):'<tr><td>'+prose(p.id==='gust'?'Wind gust':p.label)+' ('+escape(p.unit)+')</td><td>'+escape(range(p.range,p.id))+(p.peak?' · puncak '+escape(evidence.wita(p.peak.valid_utc)):'')+'</td><td>'+(p.widest?escape(range([p.widest.min,p.widest.max],p.id))+' · '+escape(evidence.wita(p.widest.valid_utc)):'—')+'</td><td>'+p.matched_hours+'/'+g.slots+'</td></tr>').join('')||'';
     const applicable=sources.taf.applicable??(active?[active]:[]);
     const duplicate=latest&&applicable.some(m=>m.raw===latest.raw&&m.issued===latest.issued);
-    const visualization = report.visualization && report.visualization !== 'none'
-        ? evidence.visualization(g, report.visualization) || '<p>Data untuk grafik yang dipilih belum tersedia pada periode ini.</p>'
-        : '';
+    const chartNames={rain:'Hujan per jam',wind:'Kecepatan angin',dir:'Arah angin',gust:'Wind gust',temp:'Suhu udara'};
+    const visualization=evidence.chartSelection(report.visualizations ?? report.visualization).map(id=>evidence.visualization(g,id)||'<p class="chart-unavailable">'+prose(chartNames[id])+': data belum tersedia pada periode ini.</p>').join('');
     const embeddedManifest = JSON.stringify(manifestFor(report)).replaceAll('<', '\\u003c');
     return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.id)}</title>
 <style>
-*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:14px/1.38 system-ui,sans-serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1.08rem;border-bottom:1px solid #cedbe5;margin:12px 0 5px;padding-bottom:4px;break-after:avoid}p{margin:5px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}.analysis,pre{white-space:pre-wrap;overflow-wrap:anywhere}.analysis{margin:7px 0 10px}pre{background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em;table-layout:fixed;overflow-wrap:anywhere}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}caption{text-align:left;font-weight:bold;margin-bottom:4px}figure{margin:6px 0;break-inside:avoid;min-width:0}figure svg{display:block;width:100%;max-height:52mm}figcaption{font-size:.82em;overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:10pt}button{display:none}}
+*{box-sizing:border-box}body{margin:0 auto;max-width:900px;padding:22px;color:#172b3c;background:#fff;font:14px/1.38 system-ui,sans-serif}header{border-bottom:2px solid #245679;margin-bottom:12px;padding:0 0 10px}h1{font-size:1.55rem;margin:0;color:#173d5b}h2{font-size:1.08rem;border-bottom:1px solid #cedbe5;margin:12px 0 5px;padding-bottom:4px;break-after:avoid}p{margin:5px 0}small,figcaption{color:#445a6c}a{color:#1b5b88}.analysis,pre{white-space:pre-wrap;overflow-wrap:anywhere}.analysis{margin:7px 0 10px}pre{background:#edf4f8;padding:8px;font:12px/1.4 ui-monospace,monospace}dl{display:grid;grid-template-columns:1fr 1fr;gap:5px 14px;margin:6px 0}dt{font-weight:650}dd{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;font-size:.89em;table-layout:fixed;overflow-wrap:anywhere}th,td{padding:5px 7px;border-bottom:1px solid #cedbe5;text-align:left}th{background:#eef4f8}caption{text-align:left;font-weight:bold;margin-bottom:4px}figure{margin:6px 0;break-inside:avoid;min-width:0}figure svg{display:block;width:100%;max-height:52mm}figcaption{font-size:.82em;overflow-wrap:anywhere}button{float:right;font:inherit;padding:5px 10px}tr,dl>div,pre{break-inside:avoid}@media(max-width:530px){body{padding:12px}dl{grid-template-columns:1fr}}@media print{@page{size:A4;margin:13mm}body{padding:0;max-width:none;font-size:10pt;line-height:1.38}button{display:none}header{break-inside:avoid}h2,h3,caption{break-after:avoid}thead{display:table-header-group}tfoot{display:table-footer-group}table{break-inside:auto}tr,figure{break-inside:avoid;page-break-inside:avoid}figure svg{max-height:52mm}p,li,dd{orphans:3;widows:3}p.analysis{break-inside:auto}dl{display:block}dl>div{margin:0 0 5px}pre{break-inside:auto;overflow:visible;white-space:pre-wrap}a{overflow-wrap:anywhere}}
 </style><body class="wawp-report"><header><button type="button" onclick="window.print()">Cetak atau simpan PDF</button><h1>Laporan Analisis Cuaca WAWP</h1><p>Stasiun Meteorologi Sangia Nibandera</p><small>Disusun ${escape(pretty(report.created, 8, 'WITA'))} · ${escape(pretty(report.created, 0, 'UTC'))} · ${escape(report.id)}</small>
 ${report.period ? '<p><b>Periode analisis</b> · '+escape(evidence.wita(report.period.start_utc))+' – '+escape(evidence.wita(report.period.end_utc))+'</p>':''}${note('Review period','Catatan periode analisis')}</header>
 <main><section><h2>1. Diagnosis atmosfer</h2>
@@ -119,7 +121,7 @@ ${note('Atmospheric drivers','Kondisi atmosfer dan pemicu cuaca') || '<p>Catatan
 <p><small>Data pengamatan yang tersedia saat laporan disusun.</small></p>${note('Observation evidence','Perubahan cuaca yang teramati')}${note('Nowcast','Catatan nowcast')}</section>
 <section><h2>3. Panduan model untuk WAWP</h2>
 ${point ? '<p>Panduan WAWP per '+escape(evidence.wita(point.as_of_utc))+' · '+escape(names.join(', ')||'daftar model tidak tersedia')+'. '+(point.provider_initialization_available?'Waktu inisialisasi tiap model tercatat dalam berkas JSON.':'Waktu inisialisasi model belum tercatat.')+'</p>':'<p>Panduan model WAWP yang masih berlaku belum tersedia.</p>'}
-${g ? '<p>Cakupan panduan pada periode analisis · '+escape(evidence.wita(g.valid_start_utc))+' – '+escape(evidence.wita(g.valid_end_utc))+' ('+g.slots+' jam prakiraan).</p><table><thead><tr><th>Parameter</th><th>Rentang panduan TITAN</th><th>Rentang terlebar pada jam yang sama (min–maks)</th><th>Jam dengan ≥2 model</th></tr></thead><tbody>'+guidanceRows+'</tbody></table><small>Rentang menunjukkan nilai terendah hingga tertinggi, tanpa taksiran peluang. Tanda — berarti nilainya tidak tersedia.'+(g.member_status==='unavailable / mismatched snapshot'?' Data tiap model yang sesuai belum tersedia.':'')+'</small>':'<p>Panduan model WAWP belum mencakup periode yang dipilih.</p>'}
+${g ? '<p>Cakupan panduan pada periode analisis · '+escape(evidence.wita(g.valid_start_utc))+' – '+escape(evidence.wita(g.valid_end_utc))+' ('+g.slots+' jam prakiraan).</p><table><thead><tr><th>Parameter</th><th>Rentang panduan TITAN</th><th>Rentang terlebar pada jam yang sama</th><th>Jam dengan ≥2 model</th></tr></thead><tbody>'+guidanceRows+'</tbody></table><small>Rentang bukan peluang kejadian. Untuk arah angin, rentang adalah busur terkecil yang mencakup seluruh arah; rerata dihitung secara sirkular. Arah saat angin tenang atau data kecepatan tidak tersedia dikeluarkan. Tanda — berarti data tidak tersedia.'+(g.member_status==='unavailable / mismatched snapshot'?' Data tiap model yang sesuai belum tersedia.':'')+'</small>':'<p>Panduan model WAWP belum mencakup periode yang dipilih.</p>'}
 ${visualization}
 </section>
 <section><h2>4. TAF WAWP dan prakiraan Tanggetada</h2><p>${escape(tafStatuses.get(sources.taf.status) ?? sources.taf.status)}</p>
@@ -147,20 +149,24 @@ function setupShiftReport(snapshot) {
     const key='titan:wawp:report-period:v2', lifetime=12*3600000;
     let frozen=null;
     const getPeriod=()=>evidence.period(el('report-period-start').value,el('report-period-end').value);
-    const frame=el('report-inline-preview');
+    const frame=el('report-inline-preview'), picker=el('report-visualization');
+    const boxes=()=>[...picker.querySelectorAll('input[type=checkbox]')];
+    const selected=()=>evidence.chartSelection(boxes().filter(b=>b.checked).map(b=>b.value));
+    function syncPicker(){const n=selected().length;boxes().forEach(b=>{b.disabled=n>=3&&!b.checked;});el('report-chart-count').textContent=n+'/3 dipilih';}
+    function setCharts(value){const ids=evidence.chartSelection(value);boxes().forEach(b=>{b.checked=ids.includes(b.value);});syncPicker();}
     const invalidate=(message='')=>{frozen=null;el('shift-export-manifest').disabled=true;frame.hidden=true;status.textContent=message;};
     const draftChanged=()=>invalidate(frozen?'Draf berubah. Klik Pratinjau untuk memperbarui laporan.':'');
     function setPreset(){const t=Date.now(),v=el('report-period-preset').value;if(v==='custom')return;const [a,b]=v==='past12'?[-12,0]:v==='next12'?[0,12]:[-6,12];el('report-period-start').value=evidence.local(t+a*3600000);el('report-period-end').value=evidence.local(t+b*3600000);}
-    function save(){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),preset:el('report-period-preset').value,start:el('report-period-start').value,end:el('report-period-end').value,visualization:el('report-visualization').value}));}catch(_){}}
+    function save(){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),preset:el('report-period-preset').value,start:el('report-period-start').value,end:el('report-period-end').value,visualizations:selected()}));}catch(_){}}
     setPreset();
     try{
       const saved=JSON.parse(sessionStorage.getItem(key)||sessionStorage.getItem('titan:wawp:report-period:v1'));
-      if(saved&&Date.now()>=saved.at&&Date.now()-saved.at<lifetime&&evidence.period(saved.start,saved.end)){el('report-period-preset').value=saved.preset;el('report-period-start').value=saved.start;el('report-period-end').value=saved.end;if(['none','rain','wind','gust','temp'].includes(saved.visualization))el('report-visualization').value=saved.visualization;}
+      if(saved&&Date.now()>=saved.at&&Date.now()-saved.at<lifetime&&evidence.period(saved.start,saved.end)){el('report-period-preset').value=saved.preset;el('report-period-start').value=saved.start;el('report-period-end').value=saved.end;setCharts(saved.visualizations ?? saved.visualization);}
       sessionStorage.removeItem('titan:wawp:report-charts:v1');sessionStorage.removeItem('titan:wawp:report-period:v1');
     }catch(_){}
     el('report-period-preset').onchange=()=>{setPreset();save();invalidate();};
     for(const id of ['report-period-start','report-period-end'])el(id).onchange=()=>{el('report-period-preset').value='custom';save();invalidate();};
-    el('report-visualization').onchange=()=>{save();refreshPreview();};
+    syncPicker();picker.addEventListener('change',()=>{syncPicker();save();refreshPreview();});
     const notesPanel=document.querySelector('.shift-notes');
     notesPanel.addEventListener('input',e=>{if(e.target.id?.startsWith('shift-'))draftChanged();});
     notesPanel.addEventListener('change',e=>{if(e.target.id?.startsWith('shift-')&&frozen)draftChanged();});
@@ -174,7 +180,7 @@ function setupShiftReport(snapshot) {
     function makeReport(){
       const period=getPeriod();if(!period){status.textContent='Periksa waktu mulai dan selesai (WITA).';return null;}
       const created=Date.now(),id='WAWP-analysis-'+new Date(created).toISOString().replace(/[:.]/g,'-');
-      return {id,created,...snapshot(created,period),period,visualization:el('report-visualization').value};
+      return {id,created,...snapshot(created,period),period,visualizations:selected()};
     }
     function refreshPreview(){
       try{
@@ -195,5 +201,5 @@ function setupShiftReport(snapshot) {
       el('shift-export-manifest').disabled=false;status.textContent='Laporan diunduh.';
     };
     el('shift-export-manifest').onclick=()=>{if(frozen)download(JSON.stringify(TitanShiftReport.manifestFor(frozen),null,2),'application/json',frozen.id+'.json');};
-    return {clear(){invalidate();el('report-period-preset').value='shift';el('report-visualization').value='none';setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};
+    return {clear(){invalidate();el('report-period-preset').value='shift';setCharts([]);setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};
 }
