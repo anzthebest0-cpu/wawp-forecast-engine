@@ -80,23 +80,27 @@ def clock_features(month,hour):
     return [math.sin(2*math.pi*(month-1)/12),math.cos(2*math.pi*(month-1)/12),
             math.sin(2*math.pi*hour/24),math.cos(2*math.pi*hour/24)]
 
-def groups_summary(records,keys):
-    """Numeric quantiles with explicit number of independent local dates."""
-    if not records:return []
-    df=pd.DataFrame(records)
-    g=df.groupby(keys,sort=True,observed=True)
-    n=g.size().rename("samples")
-    distinct=g["day"].nunique().rename("days")
-    quant=g["value"].quantile([.05,.25,.5,.75,.95]).unstack()
-    quant.columns=["q05","q25","q50","q75","q95"]
-    result=pd.concat([n,distinct,quant],axis=1).reset_index()
-    result=result[result.days>=20]
-    return json.loads(result.round(4).to_json(orient="records"))
+def add_sample(groups,key,day,value):
+    # Chronological input: one count per distinct local date in each group.
+    if key not in groups:groups[key]=[[],None,0]
+    g=groups[key]
+    g[0].append(value)
+    if day!=g[1]:g[1]=day;g[2]+=1
+
+def groups_summary(groups):
+    result=[]
+    keys=("split","era","month","hour","regime","window","field")
+    for key,(values,_,n_days) in sorted(groups.items()):
+        if n_days<20:continue
+        q=np.quantile(values,[.05,.25,.5,.75,.95])
+        result.append({**dict(zip(keys,key)),"samples":len(values),"days":n_days,
+                       **dict(zip(("q05","q25","q50","q75","q95"),[round(float(x),4) for x in q]))})
+    return result
 
 def collect(drive,release,hourly):
     # Per-group aggregate input remains ephemeral, no original rows exported.
     # 15-min grid for tendency distributions; fixed UTC hours for next-hour target.
-    climo=[];wind=[];issues=[];boundaries={};previous={};previous_era=None;counts=collections.Counter()
+    climo={};wind=[];issues=[];boundaries={};previous={};previous_era=None;counts=collections.Counter()
     for day,rows,era in iter_observed_days(drive,release):
         if not rows:
             previous={};previous_era=None;continue
@@ -113,7 +117,7 @@ def collect(drive,release,hourly):
                 k=minute-w
                 old=rows.get(k,{}) if k>=0 else previous.get(k+1440,{}) if previous_era==era else {}
                 for f,val in tendencies(current,old,era).items():
-                    climo.append({**base,"regime":regime,"window":w,"field":f,"value":val})
+                    add_sample(climo,(group,era,local.month,local.hour,regime,w,f),str(local.date()),val)
                     features[f+"_"+str(w)]=val
             if direction_ok(era) and current.get("WS") is not None and current.get("WD") is not None:
                 s,d=current["WS"],current["WD"]
@@ -228,13 +232,7 @@ def main():
     a=p.parse_args()
     hourly=load_hourly(a.drive,a.release,a.checkpoint)
     climo,wind,labels,counts=collect(a.drive,a.release,hourly)
-    # Reduce peak memory: aggregate each window before concatenating outputs.
-    climo_df=pd.DataFrame(climo);del climo
-    group_keys=["split","era","month","hour","regime","window","field"]
-    summaries=[]
-    for w,frame in climo_df.groupby("window",sort=True):
-        summaries.extend(groups_summary(frame.to_dict("records"),group_keys))
-    del climo_df
+    summaries=groups_summary(climo);del climo
     result={"schema":"wawp-signature-phase5a-v1","status":"research_only_no_promotion","coverage":counts,
             "tendencies":summaries,"wind_sectors":wind_summary(wind),
             "rain_experiment":experiment(labels),
