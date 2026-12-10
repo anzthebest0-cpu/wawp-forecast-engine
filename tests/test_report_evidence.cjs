@@ -23,4 +23,13 @@ assert.equal(tafForPeriod([old,amend],p,Date.parse('2026-12-08T04:00:00Z')).appl
 const mirror='TAF WAWP 072300Z 0800/0900 27004KT 9999 FEW020|TEMPO 0807/0809 TS FEW018CB=';
 const imported=parseTaf(mirror,'2026-12-07','BMKG mirror fixture');
 assert.equal(imported.raw,mirror);assert.equal(imported.normalized,mirror.replace('|',' '));
+const north=e.circular([350,10]);assert.equal(north.arc.width,20);assert.equal(north.arc.start,350);assert.equal(north.arc.end,10);assert(Math.abs(north.mean)<1e-9);assert(north.resultant>.98);
+assert.equal(e.circular([0,180]).mean,null);assert.equal(e.circular([90,90]).arc.width,0);
+assert.deepEqual(e.chartSelection(['wind','none','wind','dir','rain','temp']),['wind','dir','rain']);
+assert.deepEqual(e.chartSelection('gust'),['gust']);assert.deepEqual(e.chartSelection('none'),[]);
+const t0=rows[0].Datetime,t1=rows[1].Datetime;
+const drows=[{...rows[0],'Wind Dir.':350},{...rows[1],'Wind Dir.':10,Wind:0}];
+const dm={'Wind Dir.':{A:{[t0]:350,[t1]:270},B:{[t0]:10,[t1]:90}},'Wind Speed':{A:{[t0]:5,[t1]:0},B:{[t0]:6,[t1]:null}}};
+const ds=e.summarize(drows,dm,p,Date.parse,manifest),dp=ds.points.find(x=>x.id==='dir');
+assert.equal(dp.series[0].circular.arc.width,20);assert.equal(dp.series[1].count,0);assert.equal(dp.series[1].guidance,null);assert.equal(dp.matched_hours,1);assert.equal(dp.widest.circular.arc.width,20);assert.equal(dp.range,null);assert(!('min' in dp.series[0]));assert(e.visualization(ds,'dir').includes('busur arah'));
 console.log('REPORT_EVIDENCE_PASS');
