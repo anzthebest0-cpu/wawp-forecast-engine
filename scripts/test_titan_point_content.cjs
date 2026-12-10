@@ -22,7 +22,7 @@ const base='http://127.0.0.1:8765';
    await page.waitForSelector('#chart-wind .apexcharts-canvas',{state:'visible',timeout:25000});assert(await page.locator('#chart-wind .apexcharts-series path').count()>0,'Wind chart missing actual series');
    assert.equal(await page.locator('#report-capture-point').count(),0,'Legacy attachment control must not return');
    await page.locator('#global-handover').click();
-   assert.equal(await page.locator('#report-visualization').inputValue(),'none');
+   assert.equal(await page.locator('#report-visualization input:checked').count(),0);
    const local=t=>new Date(t+8*3600000).toISOString().slice(0,16);
    const start=epoch(rows[0].Datetime),end=epoch(rows.at(-1).Datetime);
    await page.locator('#report-period-start').fill(local(Math.floor(start/60000)*60000));
@@ -60,33 +60,42 @@ const base='http://127.0.0.1:8765';
     assert.equal(s.max,expected.length>=2?Math.max(...expected):null);
    }
    const preview=page.frameLocator('#report-inline-preview');
-   async function chooseChart(id){
-    await page.locator('#report-visualization').selectOption(id);
-    // Verify the loaded iframe itself, not only its srcdoc attribute.
+   async function chooseChart(id,checked,expected){
+    await page.locator('#report-visualization input[value="'+id+'"]').setChecked(checked);
     const frameHandle=await page.locator('#report-inline-preview').elementHandle();
     const loadedFrame=await frameHandle.contentFrame();
     assert(loadedFrame,'Report iframe must have a browsing context');
     await loadedFrame.waitForFunction(expected=>{
       const node=document.getElementById('titan-report-manifest');
-      return node&&JSON.parse(node.textContent).visualization===expected;
-    },id);
+      return node&&JSON.stringify(JSON.parse(node.textContent).visualizations)===JSON.stringify(expected);
+    },expected);
     await preview.locator('h1').waitFor({state:'visible'});
     assert.equal(await page.locator('#shift-export-manifest').isEnabled(),true);
    }
-   await chooseChart('gust');
-   await chooseChart('none');
+   await chooseChart('gust',true,['gust']);
+   await chooseChart('gust',false,[]);
    assert.equal(await preview.locator('figure').count(),0);
-   await chooseChart('wind');
-   await preview.locator('figure svg').waitFor({state:'visible'});
+   await chooseChart('wind',true,['wind']);
+   await chooseChart('dir',true,['wind','dir']);
+   await chooseChart('gust',true,['wind','dir','gust']);
+   assert(await page.locator('#report-visualization input[value="rain"]').isDisabled());
+   assert.equal(await preview.locator('figure,.chart-unavailable').count(),3);
    await page.locator('#handover-close').click();
    await page.locator('#global-handover').click();
-   await preview.locator('figure svg').waitFor({state:'visible'});
+   await preview.locator('figure svg').first().waitFor({state:'visible'});
+   assert.equal(await preview.locator('figure,.chart-unavailable').count(),3);
    const visual=await page.locator('#report-inline-preview').getAttribute('srcdoc');
    assert(visual.includes('<svg')&&!visual.includes('data:image/'));
    const download=page.waitForEvent('download');await page.locator('#shift-export').click();
    const report=await download;const html=require('node:fs').readFileSync(await report.path(),'utf8');
    assert.equal(html,visual,'Export must match the frozen preview');
    assert.equal(extract(html).visualization,'wind');
+   assert.deepEqual(extract(html).visualizations,['wind','dir','gust']);
+   const printPage=await browser.newPage();await printPage.setContent(html);
+   await printPage.locator('main section').first().evaluate(section=>{const p=document.createElement('p');p.className='analysis';p.textContent=('Catatan pengujian panjang untuk pemenggalan halaman. '.repeat(350));section.append(p);});
+   const pdf=await printPage.pdf({preferCSSPageSize:true,printBackground:true});
+   assert((pdf.toString('latin1').match(/\\/Type\\s*\\/Page\\b/g)||[]).length>1,'Long report must paginate');
+   await printPage.close();
    assert(html.includes(m.rows_sha256));
    await page.locator('#handover-close').click();
   }
