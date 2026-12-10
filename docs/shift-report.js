@@ -62,12 +62,13 @@ function observationText(value) {
 
 function manifestFor(report) {
     const { sources } = report;
+    const mode=evidence.reportMode(report.reportMode),charts=evidence.chartSelection(report.visualizations ?? report.visualization,mode);
     return {
         schema: 'wawp-shift-report-v2', station: 'WAWP', created_utc: iso(report.created),
         report_id: report.id, implementation: 'titan-shift-report-brief-v1',
-        review_period: report.period ?? null, visualization: evidence.chartSelection(report.visualizations ?? report.visualization)[0] || 'none',
-        visualizations: evidence.chartSelection(report.visualizations ?? report.visualization),
-        visual_evidence: library.selectedAssets(report.visualEvidence,evidence.chartSelection(report.visualizations ?? report.visualization).length).map(library.snapshotMetadata),
+        review_period: report.period ?? null, report_mode:mode, visual_limit:evidence.visualLimit(mode), visualization:charts[0] || 'none',
+        visualizations:charts,
+        visual_evidence: library.selectedAssets(report.visualEvidence,charts.length,mode).map(library.snapshotMetadata),
         issued_taf: sources.taf, issued_taf_history: sources.tafHistory ?? [],
         bmkg_aviation_snapshot: sources.airport ?? null,
         observation_snapshot: report.observations,
@@ -105,8 +106,9 @@ function renderReport(report) {
     const applicable=sources.taf.applicable??(active?[active]:[]);
     const duplicate=latest&&applicable.some(m=>m.raw===latest.raw&&m.issued===latest.issued);
     const chartNames={rain:'Hujan per jam',wind:'Kecepatan angin',dir:'Arah angin',gust:'Wind gust',temp:'Suhu udara'};
-    const visualization=evidence.chartSelection(report.visualizations ?? report.visualization).map(id=>evidence.visualization(g,id)||'<p class="chart-unavailable">'+prose(chartNames[id])+': data belum tersedia pada periode ini.</p>').join('');
-    const assets=library.selectedAssets(report.visualEvidence,evidence.chartSelection(report.visualizations ?? report.visualization).length);
+    const mode=evidence.reportMode(report.reportMode),charts=evidence.chartSelection(report.visualizations ?? report.visualization,mode);
+    const visualization=charts.map(id=>evidence.visualization(g,id)||'<p class="chart-unavailable">'+prose(chartNames[id])+': data belum tersedia pada periode ini.</p>').join('');
+    const assets=library.selectedAssets(report.visualEvidence,charts.length,mode);
     const visualEvidence=assets.map(a=>'<figure class="report-native-evidence"><img src="'+escape(a.image)+'" alt="'+escape(a.title+' · '+a.model)+'"><figcaption>'+prose(a.title)+' · '+escape(a.model+' · '+a.domain)+'<br>'+escape(a.source)+'<br>Inisialisasi '+escape(evidence.wita(a.init_utc))+' · Berlaku '+escape(evidence.wita(a.valid_utc))+(a.window_utc&&a.window_utc[0]!==a.window_utc[1]?'<br>Periode akumulasi '+escape(evidence.wita(a.window_utc[0]))+' – '+escape(evidence.wita(a.window_utc[1])):'')+(a.kind==='skewt'?'<br>Titik grid '+escape(a.grid_lat+'°, '+a.grid_lon+'°'):'')+(a.caption?'<br>Catatan prakirawan: '+prose(a.caption):'')+'<br>Gambar disalin '+escape(evidence.wita(a.captured_utc))+(library.current(a,report.created)?'':' · Sumber telah kedaluwarsa saat laporan dibuat; bukti tinjauan sebelumnya.')+'</figcaption></figure>').join('');
     const embeddedManifest = JSON.stringify(manifestFor(report)).replaceAll('<', '\\u003c');
     return `<!doctype html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escape(report.id)}</title>
@@ -152,27 +154,30 @@ else root.TitanShiftReport = api;
 function setupShiftReport(snapshot) {
     const el=id=>document.getElementById(id), status=el('shift-report-status'), evidence=TitanReportEvidence;
     const key='titan:wawp:report-period:v2', lifetime=12*3600000;
-    let frozen=null, libraryPicker=null;
+    let frozen=null, libraryPicker=null,mode='ringkas';
+    const modeSelect=el('report-mode');
+    const limit=()=>evidence.visualLimit(mode);
     const getPeriod=()=>evidence.period(el('report-period-start').value,el('report-period-end').value);
     const frame=el('report-inline-preview'), picker=el('report-visualization');
     const boxes=()=>[...picker.querySelectorAll('input[type=checkbox]')];
-    const selected=()=>evidence.chartSelection(boxes().filter(b=>b.checked).map(b=>b.value));
+    const selected=()=>evidence.chartSelection(boxes().filter(b=>b.checked).map(b=>b.value),mode);
     const total=()=>selected().length+(libraryPicker?.assets().length??0);
-    function syncPicker(){const n=total();boxes().forEach(b=>{b.disabled=n>=3&&!b.checked;});el('report-chart-count').textContent=n+'/3 dipilih';libraryPicker?.sync();}
-    function setCharts(value){const ids=evidence.chartSelection(value);boxes().forEach(b=>{b.checked=ids.includes(b.value);});syncPicker();}
+    function syncPicker(){const n=total();boxes().forEach(b=>{b.disabled=n>=limit()&&!b.checked;});el('report-chart-count').textContent=n+'/'+limit()+' dipilih';modeSelect.value=mode;libraryPicker?.sync();}
+    function setCharts(value){const ids=evidence.chartSelection(value,mode);boxes().forEach(b=>{b.checked=ids.includes(b.value);});syncPicker();}
     const invalidate=(message='')=>{frozen=null;el('shift-export-manifest').disabled=true;frame.hidden=true;status.textContent=message;};
     const draftChanged=()=>invalidate(frozen?'Draf berubah. Klik Pratinjau untuk memperbarui laporan.':'');
     function setPreset(){const t=Date.now(),v=el('report-period-preset').value;if(v==='custom')return;const [a,b]=v==='past12'?[-12,0]:v==='next12'?[0,12]:[-6,12];el('report-period-start').value=evidence.local(t+a*3600000);el('report-period-end').value=evidence.local(t+b*3600000);}
-    function save(){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),preset:el('report-period-preset').value,start:el('report-period-start').value,end:el('report-period-end').value,visualizations:selected()}));}catch(_){}}
+    function save(){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),preset:el('report-period-preset').value,start:el('report-period-start').value,end:el('report-period-end').value,reportMode:mode,visualizations:selected()}));}catch(_){}}
     setPreset();
     try{
       const saved=JSON.parse(sessionStorage.getItem(key)||sessionStorage.getItem('titan:wawp:report-period:v1'));
-      if(saved&&Date.now()>=saved.at&&Date.now()-saved.at<lifetime&&evidence.period(saved.start,saved.end)){el('report-period-preset').value=saved.preset;el('report-period-start').value=saved.start;el('report-period-end').value=saved.end;setCharts(saved.visualizations ?? saved.visualization);}
+      if(saved&&Date.now()>=saved.at&&Date.now()-saved.at<lifetime&&evidence.period(saved.start,saved.end)){el('report-period-preset').value=saved.preset;el('report-period-start').value=saved.start;el('report-period-end').value=saved.end;mode=evidence.reportMode(saved.reportMode);setCharts(saved.visualizations ?? saved.visualization);}
       sessionStorage.removeItem('titan:wawp:report-charts:v1');sessionStorage.removeItem('titan:wawp:report-period:v1');
     }catch(_){}
     el('report-period-preset').onchange=()=>{setPreset();save();invalidate();};
     for(const id of ['report-period-start','report-period-end'])el(id).onchange=()=>{el('report-period-preset').value='custom';save();invalidate();};
-    libraryPicker=setupReportLibrary(()=>{syncPicker();refreshPreview();},()=>3-total());
+    libraryPicker=setupReportLibrary(()=>{syncPicker();refreshPreview();},()=>limit()-total());
+    modeSelect.onchange=()=>{const next=evidence.reportMode(modeSelect.value),cap=evidence.visualLimit(next);if(total()>cap){modeSelect.value=mode;status.textContent='Hapus '+(total()-cap)+' pilihan visual sebelum beralih ke jenis laporan ini.';return;}mode=next;syncPicker();save();refreshPreview();};
     syncPicker();picker.addEventListener('change',()=>{syncPicker();save();refreshPreview();});
     const notesPanel=document.querySelector('.shift-notes');
     notesPanel.addEventListener('input',e=>{if(e.target.id?.startsWith('shift-'))draftChanged();});
@@ -187,7 +192,7 @@ function setupShiftReport(snapshot) {
     function makeReport(){
       const period=getPeriod();if(!period){status.textContent='Periksa waktu mulai dan selesai (WITA).';return null;}
       const created=Date.now(),id='WAWP-analysis-'+new Date(created).toISOString().replace(/[:.]/g,'-');
-      return {id,created,...snapshot(created,period),period,visualizations:selected(),visualEvidence:libraryPicker.assets()};
+      return {id,created,...snapshot(created,period),period,reportMode:mode,visualizations:selected(),visualEvidence:libraryPicker.assets()};
     }
     function refreshPreview(){
       try{
@@ -208,5 +213,5 @@ function setupShiftReport(snapshot) {
       el('shift-export-manifest').disabled=false;status.textContent='Laporan diunduh.';
     };
     el('shift-export-manifest').onclick=()=>{if(frozen)download(JSON.stringify(TitanShiftReport.manifestFor(frozen),null,2),'application/json',frozen.id+'.json');};
-    return {clear(){invalidate();el('report-period-preset').value='shift';libraryPicker.clear();setCharts([]);setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};
+    return {clear(){invalidate();el('report-period-preset').value='shift';libraryPicker.clear();mode='ringkas';setCharts([]);setPreset();try{sessionStorage.removeItem(key);}catch(_){}}};
 }
