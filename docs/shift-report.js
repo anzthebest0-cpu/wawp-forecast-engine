@@ -147,7 +147,9 @@ function setupShiftReport(snapshot) {
     const key='titan:wawp:report-period:v2', lifetime=12*3600000;
     let frozen=null;
     const getPeriod=()=>evidence.period(el('report-period-start').value,el('report-period-end').value);
-    const invalidate=()=>{frozen=null;el('shift-export-manifest').disabled=true;el('report-inline-preview').hidden=true;status.textContent='';};
+    const frame=el('report-inline-preview');
+    const invalidate=(message='')=>{frozen=null;el('shift-export-manifest').disabled=true;frame.hidden=true;status.textContent=message;};
+    const draftChanged=()=>invalidate(frozen?'Draf berubah. Klik Pratinjau untuk memperbarui laporan.':'');
     function setPreset(){const t=Date.now(),v=el('report-period-preset').value;if(v==='custom')return;const [a,b]=v==='past12'?[-12,0]:v==='next12'?[0,12]:[-6,12];el('report-period-start').value=evidence.local(t+a*3600000);el('report-period-end').value=evidence.local(t+b*3600000);}
     function save(){try{sessionStorage.setItem(key,JSON.stringify({at:Date.now(),preset:el('report-period-preset').value,start:el('report-period-start').value,end:el('report-period-end').value,visualization:el('report-visualization').value}));}catch(_){}}
     setPreset();
@@ -158,9 +160,12 @@ function setupShiftReport(snapshot) {
     }catch(_){}
     el('report-period-preset').onchange=()=>{setPreset();save();invalidate();};
     for(const id of ['report-period-start','report-period-end'])el(id).onchange=()=>{el('report-period-preset').value='custom';save();invalidate();};
-    el('report-visualization').onchange=()=>{save();invalidate();};
-    document.querySelector('.shift-notes').addEventListener('input',e=>{if(e.target.id?.startsWith('shift-'))invalidate();});
-    document.querySelector('.shift-notes').addEventListener('change',e=>{if(e.target.id?.startsWith('shift-'))invalidate();});
+    el('report-visualization').onchange=()=>{save();refreshPreview();};
+    const notesPanel=document.querySelector('.shift-notes');
+    notesPanel.addEventListener('input',e=>{if(e.target.id?.startsWith('shift-'))draftChanged();});
+    notesPanel.addEventListener('change',e=>{if(e.target.id?.startsWith('shift-')&&frozen)draftChanged();});
+    // Moving the iframe between the workflow and dialog can recreate its browsing context.
+    notesPanel.addEventListener('titan-report-open',()=>{if(frozen&&!frame.hidden)frame.srcdoc=TitanShiftReport.renderReport(frozen);});
     function download(content,mime,name,preview=false){
       const url=URL.createObjectURL(new Blob([content],{type:mime})),a=document.createElement('a');a.href=url;
       if(preview){a.target='_blank';a.rel='noopener';}else a.download=name;
@@ -171,11 +176,15 @@ function setupShiftReport(snapshot) {
       const created=Date.now(),id='WAWP-analysis-'+new Date(created).toISOString().replace(/[:.]/g,'-');
       return {id,created,...snapshot(created,period),period,visualization:el('report-visualization').value};
     }
-    el('shift-preview-report').onclick=()=>{
-      const report=makeReport();if(!report)return;
-      frozen=report;const frame=el('report-inline-preview');frame.srcdoc=TitanShiftReport.renderReport(report);frame.hidden=false;
-      el('shift-export-manifest').disabled=false;status.textContent='Unduhan mengikuti pratinjau ini. Buat pratinjau baru untuk mengambil data terbaru.';
-    };
+    function refreshPreview(){
+      try{
+        const report=makeReport();if(!report){invalidate(status.textContent);return;}
+        const html=TitanShiftReport.renderReport(report);
+        frame.srcdoc=html;frame.hidden=false;frozen=report;
+        el('shift-export-manifest').disabled=false;status.textContent='Unduhan mengikuti pratinjau ini. Buat pratinjau baru untuk mengambil data terbaru.';
+      }catch(error){console.error('Shift report preview:',error);invalidate('Pratinjau gagal dibuat. Klik Pratinjau untuk mencoba lagi.');}
+    }
+    el('shift-preview-report').onclick=refreshPreview;
     el('shift-print-report').onclick=()=>{
       if(!frozen){frozen=makeReport();if(!frozen)return;}
       download(TitanShiftReport.renderReport(frozen),'text/html;charset=utf-8',frozen.id+'.html',true);el('shift-export-manifest').disabled=false;

@@ -59,8 +59,28 @@ const base='http://127.0.0.1:8765';
     assert.equal(s.min,expected.length>=2?Math.min(...expected):null);
     assert.equal(s.max,expected.length>=2?Math.max(...expected):null);
    }
-   await page.locator('#report-visualization').selectOption('wind');
-   await page.locator('#shift-preview-report').click();
+   const preview=page.frameLocator('#report-inline-preview');
+   async function chooseChart(id){
+    await page.locator('#report-visualization').selectOption(id);
+    // Verify the loaded iframe itself, not only its srcdoc attribute.
+    const frameHandle=await page.locator('#report-inline-preview').elementHandle();
+    const loadedFrame=await frameHandle.contentFrame();
+    assert(loadedFrame,'Report iframe must have a browsing context');
+    await loadedFrame.waitForFunction(expected=>{
+      const node=document.getElementById('titan-report-manifest');
+      return node&&JSON.parse(node.textContent).visualization===expected;
+    },id);
+    await preview.locator('h1').waitFor({state:'visible'});
+    assert.equal(await page.locator('#shift-export-manifest').isEnabled(),true);
+   }
+   await chooseChart('gust');
+   await chooseChart('none');
+   assert.equal(await preview.locator('figure').count(),0);
+   await chooseChart('wind');
+   await preview.locator('figure svg').waitFor({state:'visible'});
+   await page.locator('#handover-close').click();
+   await page.locator('#global-handover').click();
+   await preview.locator('figure svg').waitFor({state:'visible'});
    const visual=await page.locator('#report-inline-preview').getAttribute('srcdoc');
    assert(visual.includes('<svg')&&!visual.includes('data:image/'));
    const download=page.waitForEvent('download');await page.locator('#shift-export').click();

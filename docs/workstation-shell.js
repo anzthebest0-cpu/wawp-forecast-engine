@@ -46,7 +46,7 @@ function renderBriefComparison(){
 function setupWorkstationShell(){
  const el=id=>document.getElementById(id),dialog=el('handover-dialog'),notes=document.querySelector('.shift-notes'),placeholder=document.createComment('handover original location');
  notes.before(placeholder);
- el('global-handover').onclick=()=>{el('handover-mount').append(notes);notes.open=true;dialog.showModal();};
+ el('global-handover').onclick=()=>{el('handover-mount').append(notes);notes.open=true;dialog.showModal();notes.dispatchEvent(new Event('titan-report-open'));};
  el('handover-close').onclick=()=>dialog.close();
  el('mobile-section-select')?.addEventListener('change',e=>switchTab(e.target.value));
  const mobile=matchMedia('(max-width:900px)');
@@ -54,7 +54,7 @@ function setupWorkstationShell(){
   document.querySelectorAll('.collection-details').forEach(d=>{d.open=!mobile.matches;});
  }
  compactLayout();mobile.addEventListener('change',compactLayout);
- dialog.addEventListener('close',()=>placeholder.after(notes));
+ dialog.addEventListener('close',()=>{if(!dialog.open)placeholder.after(notes);});
  const read=id=>el(id)?.textContent?.trim()||'—';
  function syncTime(target,source){
   const time=el(target),utc=el(source).dataset.utc;

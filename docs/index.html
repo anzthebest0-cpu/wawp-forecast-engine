@@ -16,7 +16,7 @@
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
     <script src="report-evidence.js?v=3-report-id"></script>
-    <script src="shift-report.js?v=9-report-id-validated-release"></script>
+    <script src="shift-report.js?v=10-live-preview"></script>
     <script src="forecast-workflow.js?v=p22-single-metar"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
@@ -189,11 +189,12 @@
   <label>Pemeriksaan data<textarea id="shift-qc" rows="2" maxlength="3000"></textarea></label>
  </div></details>
    <div class="report-period-controls"><label>Grafik perbandingan model (opsional)<select id="report-visualization"><option value="none">Tanpa grafik</option><option value="rain">Hujan per jam</option><option value="wind">Kecepatan angin</option><option value="gust">Wind gust</option><option value="temp">Suhu</option></select></label></div>
-  <p class="section-note">Tabel panduan terisi otomatis untuk periode yang dipilih.</p>
-  <iframe id="report-inline-preview" title="Pratinjau laporan" sandbox hidden></iframe>
+  <p class="section-note">Tabel panduan terisi otomatis untuk periode yang dipilih. Pratinjau diperbarui saat pilihan grafik berubah.</p>
   <div class="shift-actions"><button id="shift-preview-report" type="button">Pratinjau</button><button id="shift-print-report" type="button">Cetak atau simpan PDF</button><button id="shift-export" type="button">Unduh laporan</button><button id="shift-export-manifest" type="button" disabled>Unduh data JSON</button><button id="shift-reset" type="button">Hapus draf</button></div>
+ <p id="shift-report-status" role="status" class="section-note"></p>
+  <iframe id="report-inline-preview" title="Pratinjau laporan" sandbox hidden></iframe>
  <p class="section-note">Draf tersimpan di tab ini hingga 12 jam. Simpan laporan dan data JSON di arsip stasiun.</p>
- <p id="shift-note-status" role="status" class="section-note"></p><p id="shift-report-status" role="status" class="section-note"></p></details>
+ <p id="shift-note-status" role="status" class="section-note"></p></details>
  </div>
             
         </section>
@@ -977,7 +978,7 @@
     <dialog id="analysis-image-viewer" aria-labelledby="analysis-viewer-title"><div class="analysis-full-toolbar"><h3 id="analysis-viewer-title">Diagnostic image</h3><div class="analysis-actions"><a id="analysis-viewer-original" target="_blank" rel="noopener noreferrer">Original ↗</a><button type="button" id="analysis-viewer-close">Close</button></div></div><p id="analysis-viewer-status" class="section-note"></p><div id="analysis-viewer-media"></div></dialog>
 
     <dialog id="remote-image-viewer" aria-labelledby="remote-viewer-title"><div class="remote-viewer-toolbar"><h3 id="remote-viewer-title">Source image</h3><div class="remote-viewer-actions"><button type="button" id="remote-fit" aria-pressed="true">Fit</button><button type="button" id="remote-native" aria-pressed="false">Actual size</button><button type="button" id="remote-viewer-close">Close</button></div></div><div id="remote-viewer-media"></div><p class="section-note">Original source image. Verify the printed time, coverage and legend.</p></dialog>
-    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p23-briefing-layout"></script><script src="dashboard.js?v=p17-climate-desk"></script>
+    <dialog id="handover-dialog" aria-labelledby="shift-report-heading"><div class="handover-header"><h3 id="shift-report-heading">WAWP shift report</h3><button id="handover-close" type="button">Close</button></div><div id="handover-mount"></div></dialog><script src="workstation-shell.js?v=p24-report-preview"></script><script src="dashboard.js?v=p17-climate-desk"></script>
 </body>
 </html>
 
