@@ -24,13 +24,13 @@
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
     <script src="observation-ui.js?v=p23-briefing-layout"></script>
     <script src="brief-comparison.js?v=2"></script>
-    <script src="awos-history-ui.js?v=p12-shared-evolution"></script>
+    <script src="awos-history-ui.js?v=p13-evolution-dialog"></script>
     <script src="remote-observations.js?v=7-map-desk"></script>
     <script src="research-ui.js?v=2"></script>
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p9-trace-pointer"></script>
-    <link rel="stylesheet" href="style.css?v=p35-shared-evolution">
+    <link rel="stylesheet" href="style.css?v=p36-evolution-dialog">
 </head>
 <body>
 
@@ -417,11 +417,11 @@
 
  <section id="tab-nowcast" class="tab-pane" aria-labelledby="remote-heading">
  <div class="remote-toolbar">
-  <div class="remote-heading"><h2 id="remote-heading">Nowcast &amp; Remote Sensing</h2><span>Kolaka / WAWP</span></div>
+  <div class="remote-heading"><h2 id="remote-heading">Nowcast &amp; Remote Sensing</h2><span>Kolaka / WAWP</span><button type="button" id="nowcast-evolution-open" aria-haspopup="dialog" aria-label="Open surface weather evolution">Evolution</button></div>
   <div class="remote-nav-links observation-links"><button type="button" data-open-tab="tab-observations">Station observations</button><button type="button" data-open-tab="tab-regional">Atmospheric analysis</button></div>
   <div class="nowcast-warning-links observation-links" aria-label="Official warning sources"><strong>Official warnings</strong><a href="https://web-aviation.bmkg.go.id/web/sigmet.php" target="_blank" rel="noopener noreferrer">BMKG SIGMET ↗</a><a href="https://www.bmkg.go.id/cuaca/peringatan-dini-cuaca" target="_blank" rel="noopener noreferrer">BMKG weather warnings ↗</a></div>
  </div>
- <details class="panel nowcast-evolution" id="nowcast-evolution"><summary>Surface weather evolution · WAWP <span class="section-note" id="nowcast-evolution-status" role="status">Retrieving rolling AWOS history…</span></summary><div id="nowcast-evolution-metrics" class="evolution-grid"></div><p class="section-note">Endpoint changes only, not a thunderstorm or gust-front diagnosis. Altimeter setting is not verified MSL pressure; source wind bearing reference is unverified; humidity change in percentage points. Use Station observations for full tracks.</p></details>
+ <dialog class="nowcast-evolution" id="nowcast-evolution" aria-labelledby="nowcast-evolution-title"><div class="brief-heading"><h3 id="nowcast-evolution-title">Surface weather evolution · WAWP</h3><form method="dialog"><button type="submit">Close</button></form></div><p class="section-note" id="nowcast-evolution-status" role="status">Retrieving rolling AWOS history…</p><div id="nowcast-evolution-metrics" class="evolution-grid"></div><p class="section-note">Endpoint changes only, not a thunderstorm or gust-front diagnosis. Altimeter setting is not verified MSL pressure; source wind bearing reference is unverified; humidity change in percentage points. Use Station observations for full tracks.</p></dialog>
  <div class="remote-layout">
   <aside class="panel remote-rail" aria-label="Nowcast source products">
    <h3>Source products</h3><div id="remote-products"></div>
