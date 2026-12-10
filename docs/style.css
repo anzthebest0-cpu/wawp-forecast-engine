@@ -2060,3 +2060,17 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
 #report-external input[type=file]{max-width:100%;font-size:.8rem}
 #report-external small{display:block;margin-top:7px}
 #report-external-status{overflow-wrap:anywhere}
+
+/* Shared AWOS evolution: compact summary; full histories remain in observation/meteogram. */
+.evolution-links{display:flex;flex-wrap:wrap;gap:4px;align-items:center;}
+.brief-trend-grid,.evolution-grid,#awos-history-tendency{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;}
+.evolution-metric{min-width:0;display:flex;flex-direction:column;gap:3px;padding:6px 8px;}
+.evolution-metric strong{font-variant-numeric:tabular-nums;}
+.evolution-endpoints{font-size:.68rem;line-height:1.3;color:var(--text-secondary);overflow-wrap:anywhere;}
+.evolution-spark{display:block;width:100%;height:22px;max-width:150px;}
+.nowcast-evolution{flex:none;margin:0;padding:6px 8px;min-width:0;}
+.nowcast-evolution summary{cursor:pointer;font-size:.83rem;font-weight:600;line-height:1.35;}
+.nowcast-evolution summary .section-note{font-weight:400;margin-left:8px;display:inline;}
+.nowcast-evolution[open] .evolution-grid{margin-top:6px;max-height:108px;overflow:auto;}
+.nowcast-evolution[open]>p{margin:4px 0 0;}
+@media(max-width:660px){.brief-trend-grid,.evolution-grid,#awos-history-tendency{grid-template-columns:repeat(2,minmax(0,1fr));}.nowcast-evolution[open] .evolution-grid{max-height:150px;}.nowcast-evolution summary .section-note{display:block;margin-left:0;}.evolution-links button{font-size:.72rem;}}
