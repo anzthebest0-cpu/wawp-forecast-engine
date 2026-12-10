@@ -61,7 +61,10 @@ async function render(browser, theme, width, height) {
     return route.abort();
   });
   await page.goto(base+'/?hours=24&tz=WITA',{waitUntil:'domcontentloaded'});
-  await page.waitForFunction(()=>document.getElementById('pull-status').textContent==='Current'&&document.getElementById('brief-qnh').textContent==='1010 hPa'&&document.querySelectorAll('#brief-history-tracks .awos-history-track').length===3);
+  await page.waitForFunction(()=>document.getElementById('pull-status').textContent==='Current'&&document.getElementById('brief-qnh').textContent==='1010 hPa'&&document.querySelectorAll('#brief-history-tracks .evolution-metric').length===4);
+  assert.equal(await page.locator('#brief-history-tracks .awos-history-track').count(),0,'Briefing must not duplicate full history tracks');
+  assert.equal(await page.locator('#brief-history-tracks [data-metric="temperature_c"] strong').textContent(),((historyRows.at(-1).temperature_c-historyRows.at(-4).temperature_c)>0?'+':'')+(historyRows.at(-1).temperature_c-historyRows.at(-4).temperature_c).toFixed(1)+' °C');
+  assert.equal(await page.locator('#brief-history-tracks [data-metric="direction"] strong').textContent(),'—','Sparse ten-minute samples do not supply a 15-minute endpoint');
   assert.equal(await page.locator('#tab-intel #brief-comparison').count(),0);
   assert.equal(await page.locator('#brief-rain').textContent(),'0 mm');
   assert.equal(await page.locator('#design-review').count(),0);

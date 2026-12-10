@@ -63,3 +63,24 @@ assert.equal(parsed.rows.length,2);assert.equal(h.tendency(parsed.rows,15,'direc
 assert.equal(h.tendency(parsed.rows,15,'direction',t+360000),null);
 assert.throws(()=>h.parseHistory({...hist,rows:[hist.rows[0],hist.rows[0]]},6,t,p));
 assert.throws(()=>h.parseHistory({...hist,rows:[histSample(t-7*3600000,90)]},6,t,p));
+
+const rows=Array.from({length:61},(_,i)=>({at:t-(61-i)*60000,values:{temperature_c:30-i/30,dewpoint_c:24,altimeter_setting_hpa:1010+i/60,relative_humidity_pct:60+i/6,wind_speed_kt:3+i/15,wind_direction_deg:i<46?350:10}}));
+const ev=h.evolution(rows,t),by=k=>ev.metrics.find(m=>m.key===k);
+assert.equal(ev.state,'recent');assert.equal(ev.metrics.length,6);
+assert.equal(by('temperature_c').result.difference,-1);
+assert.equal(by('altimeter_setting_hpa').result.difference,1);
+assert.equal(by('direction').result.difference,20);
+assert.equal(by('relative_humidity_pct').result.difference,5);
+assert.equal(by('spread').result.difference,-1);
+assert.equal(by('temperature_c').result.elapsedMinutes,30);
+assert.equal(h.evolution(rows,t+600000).state,'stale');
+assert(h.evolution(rows,t+600000).metrics.every(m=>m.result===null));
+assert.equal(h.evolution([],t).state,'empty');
+assert.equal(h.tendency([{...rows.at(-1),at:t+60000}],15,'direction',t),null);
+const calmRows=rows.map((s,i)=>i===60?{...s,values:{...s.values,wind_speed_kt:0}}:s);
+assert.equal(h.evolution(calmRows,t).metrics.find(m=>m.key==='direction').result,null);
+assert.equal(h.sparkSeries(rows,by('direction')).length,0);
+const gap=rows.filter((_,i)=>i<40||i>46);
+assert.equal(h.sparkSeries(gap,by('temperature_c')).length,2);
+assert.equal(h.evolution([rows[0],rows.at(-1)],t).metrics.find(m=>m.key==='temperature_c').result,null);
+console.log('TITAN shared evolution checks passed');
