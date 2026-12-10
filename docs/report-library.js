@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const H=3600000, MAX=2*1024*1024, hex=/^[0-9a-f]{64}$/;
+const evidence=typeof module!=='undefined'&&module.exports?require('./report-evidence.js'):root.TitanReportEvidence;
 const labels={'gfs':'GFS 0.25°','ifs-025':'IFS 0.25°','ifs-010':'IFS 0.10°'};
 const ts=x=>typeof x==='string'?Date.parse(x):NaN;
 const recent=(v,now,h)=>Number.isFinite(ts(v))&&ts(v)<=now&&now-ts(v)<=h*H;
@@ -23,7 +24,7 @@ function skewt(c,now){
 }
 function current(a,now=Date.now()){return a&&ts(a.expires_at_utc)>now;}
 function snapshotMetadata(a){const {image,...meta}=a;return meta;}
-function selectedAssets(assets,pointCount=0){return [...new Map((Array.isArray(assets)?assets:[]).filter(a=>a&&['spatial','skewt'].includes(a.kind)&&hex.test(a.sha256)&&sizeOk(a.bytes)&&typeof a.image==='string'&&a.image.length<=Math.ceil(MAX/3)*4+64&&/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.image)).map(a=>[a.id,a])).values()].slice(0,Math.max(0,3-pointCount));}
+function selectedAssets(assets,pointCount=0,mode){return [...new Map((Array.isArray(assets)?assets:[]).filter(a=>a&&['spatial','skewt'].includes(a.kind)&&hex.test(a.sha256)&&sizeOk(a.bytes)&&typeof a.image==='string'&&a.image.length<=Math.ceil(MAX/3)*4+64&&/^data:image\/(?:png|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(a.image)).map(a=>[a.id,a])).values()].slice(0,Math.max(0,evidence.visualLimit(mode)-pointCount));}
 const api={spatial,skewt,current,snapshotMetadata,selectedAssets,MAX};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.TitanReportLibrary=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
