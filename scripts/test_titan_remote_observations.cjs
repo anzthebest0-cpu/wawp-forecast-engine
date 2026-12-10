@@ -52,6 +52,8 @@ const n=Date.parse("2026-11-27T03:00:00Z");assert.equal(age("2026-11-27T02:30",n
  const historyBeforeNowcast=historyRequests;
  await p.locator('#nowcast-evolution-open').click();
  assert.equal(await p.locator('#nowcast-evolution-metrics .evolution-metric').count(),6);
+ const layout=await p.locator('#nowcast-evolution-metrics').evaluate(g=>({columns:getComputedStyle(g).gridTemplateColumns.split(' ').length, cards:[...g.querySelectorAll('.evolution-metric')].map(c=>({top:c.offsetTop,nowrap:getComputedStyle(c.querySelector('strong')).whiteSpace,fit:c.querySelector('strong').scrollWidth<=c.querySelector('strong').clientWidth+1}))}));
+ assert.equal(layout.columns,width<=600?2:3);assert.equal(new Set(layout.cards.map(c=>c.top)).size,width<=600?3:2);assert(layout.cards.every(c=>c.nowrap==='nowrap'&&c.fit),JSON.stringify(layout));
  assert.equal(await p.locator('#nowcast-evolution-metrics [data-metric="direction"] strong').textContent(),'+20 °');
  assert.equal(await p.locator('#nowcast-evolution-metrics [data-metric="relative_humidity_pct"] strong').textContent(),'—');
  assert.equal(historyRequests,historyBeforeNowcast,'Nowcast reuses cached history on navigation');
