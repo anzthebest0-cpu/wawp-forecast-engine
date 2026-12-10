@@ -9,7 +9,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import average_precision_score, roc_auc_score
 from scripts.research_meteorological_signatures import (
     CORE, WINDOWS, WITA, eligible_label, iter_observed_days, load_hourly,
-    split, tendencies, clock_features, baseline, choose_threshold, metrics,
+    split, tendencies, clock_features, baseline, choose_threshold, metrics, direction_ok,
 )
 MIN_REF_DAYS=20
 N_STATE=len(CORE)
@@ -190,9 +190,9 @@ def main():
             "experiments":{
                 "pooled_development_transfer":experiment(refs,rows,"pooled",("development",),"selection"),
                 "strict_development_reference":experiment(refs,rows,"same_header",("development",),"selection"),
-                "same_header_2025_sensitivity":experiment(refs,rows,"same_header",("selection",),None)},
+                "same_header_2025_sensitivity":experiment([r for r in refs if direction_ok(r["era"])],[r for r in rows if direction_ok(r["era"])],"same_header",("selection",),None)},
             "notes":["Reference uses only three preceding observed dry hours, exact past endpoints and complete core variables; no future rain outcome required. Median month/hour reference from training only, >=20 distinct dates; fallback hour-only in same reference mode, otherwise withhold.",
-                     "Pooled reference ignores header differences for exploratory transfer; strict development does not fall back to other headers. Separate 2025-only same-header sensitivity changes training period and withholds thresholds (no independent selection set); not directly comparable to primary.",
+                     "Pooled reference ignores header differences for exploratory transfer; strict development does not fall back to other headers. Separate 2025-only explicit-degree-header sensitivity changes training period and withholds thresholds (no independent selection set); not directly comparable to primary.",
                      "All model comparisons within each experiment use identical reference-eligible complete cases. Light rain is negative for >=1.5 mm next-hour outcome, consistent with 5A.",
                      "Frozen logistic C=1; state, raw 30 tendencies, centered 30 tendencies, pressure-only 5 raw or centered tendencies, month/hour baseline. No direction/gust, feature selection or tuning on test.",
                      "Nominal 7/14-day paired block intervals for Brier/AP/AUC gains, minimum 20 positive dates and 8 positive blocks; exploratory, multiple comparisons and storm dependence remain. 2026 already inspected, no prospective validation. No production changes."]}
