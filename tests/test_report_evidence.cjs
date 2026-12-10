@@ -55,4 +55,13 @@ const nativeHtml=renderReport(nativeReport),nativeManifest=manifestFor(nativeRep
 assert.equal(nativeManifest.visual_evidence.length,1);assert.equal(nativeManifest.visual_evidence[0].sha256,sha);assert(!('image' in nativeManifest.visual_evidence[0]));assert(nativeHtml.includes('data:image/webp;base64,AAAA'));assert(nativeHtml.includes('Pantau <em lang="en">sea breeze</em> &lt;script&gt;'));
 assert(nativeHtml.indexOf('report-native-evidence"><img')<nativeHtml.indexOf('2. Pengamatan terakhir'));
 assert.equal(manifestFor({...nativeReport,visualizations:['wind','dir','rain']}).visual_evidence.length,0);
+assert.equal(e.visualLimit(),3);assert.equal(e.visualLimit('lengkap'),6);assert.equal(e.visualLimit('khusus'),10);assert.equal(e.visualLimit('constructor'),3);
+const manyAssets=Array.from({length:12},(_,i)=>({...selectedNative,id:'fixture-'+i}));
+const chartChoices=['wind','dir','rain','gust','temp'];
+for(const [mode,cap] of [['ringkas',3],['lengkap',6],['khusus',10],['invalid',3]]){
+ const draft={...nativeReport,reportMode:mode,visualizations:chartChoices,visualEvidence:manyAssets};
+ const data=manifestFor(draft);assert.equal(data.visual_limit,cap);assert.equal(data.visualizations.length+data.visual_evidence.length,cap);
+ assert.equal((renderReport(draft).match(/<figure /g)||[]).length,cap);
+}
+assert.equal(library.selectedAssets(manyAssets,0,'khusus').length,10);assert.equal(library.selectedAssets(manyAssets,0,'lengkap').length,6);assert.equal(manifestFor(report).report_mode,'ringkas');
 console.log('REPORT_EVIDENCE_PASS');
