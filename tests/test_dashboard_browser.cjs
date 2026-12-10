@@ -56,7 +56,7 @@ async function fixture(browser,mode,viewport){
     if(u.pathname==='/titan/panels/'+panelId+'.webp')return route.fulfill({contentType:'image/webp',body:nativeWebp});
     if(u.pathname==='/data/wawp-skewt/manifest.json'){
       const valid=iso(hour+3600000),stamp=valid.slice(0,13).replace(/[-T]/g,'');
-      return route.fulfill({json:{schema:'titan-wawp-skewt-v1',station:'WAWP',generated_at_utc:iso(now),expires_at_utc:iso(now+3600000),profiles:[{model:'gfs',init_utc:iso(hour-3600000),valid_utc:valid,path:'gfs-'+stamp+'.png',image_bytes:nativePng.length,levels:Array(8).fill({}),grid_lat:-4.25,grid_lon:121.5}]}});
+      return route.fulfill({json:{schema:'titan-wawp-skewt-v1',station:'WAWP',generated_at_utc:iso(now),expires_at_utc:iso(now+3600000),profiles:[{model:'gfs',init_utc:iso(hour-3600000),valid_utc:valid,path:'gfs-'+stamp+'.png',image_bytes:nativePng.length,image_sha256:require('node:crypto').createHash('sha256').update(nativePng).digest('hex'),levels:Array(8).fill({}),grid_lat:-4.25,grid_lon:121.5}]}});
     }
     if(/^\/data\/wawp-skewt\/gfs-\d{10}\.png$/.test(u.pathname))return route.fulfill({contentType:'image/png',body:nativePng});
     if(u.pathname==='/titan/catalog.js'){
