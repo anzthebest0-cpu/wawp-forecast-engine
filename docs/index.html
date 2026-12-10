@@ -17,8 +17,8 @@
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
     <script src="report-evidence.js?v=6-optional-parameters"></script>
     <script src="report-meteogram.js?v=1"></script>
-    <script src="report-external.js?v=1-reviewed"></script>
-    <script src="report-library.js?v=3-external"></script>
+    <script src="report-external.js?v=2-aviation"></script>
+    <script src="report-library.js?v=4-aviation"></script>
     <script src="shift-report.js?v=15-meteogram"></script>
     <script src="forecast-workflow.js?v=report-awos-snapshot"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
@@ -206,8 +206,8 @@
  <img id="report-library-thumb" alt="Pratinjau gambar asli dari katalog" hidden><label class="report-caption-label">Catatan gambar (opsional)<input id="report-library-caption" maxlength="300" placeholder="Alasan gambar dipilih"></label>
  <small>Gambar dipilih dari produk model yang masih berlaku. Gambar asli disalin ke laporan, maksimum 2 MiB per gambar. Pilihan gambar tidak disimpan setelah tab ditutup.</small></details>
  <details id="report-external" class="report-chart-picker"><summary>Produk atmosfer dan citra satelit dari penyedia</summary>
- <div class="report-period-controls"><label>Kelompok<select id="report-external-kind"><option value="atmosphere">Dinamika atmosfer</option><option value="satellite">Citra satelit / petir</option><option value="upperair">BMKG Upper Air</option></select></label><label>Produk<select id="report-external-product" disabled></select></label></div>
- <div class="shift-actions"><button type="button" id="report-external-reload">Muat ulang daftar</button><button type="button" id="report-external-preview" disabled>Muat gambar asli</button><a id="report-external-source" target="_blank" rel="noopener noreferrer" hidden>Buka sumber resmi ↗</a></div>
+ <div class="report-period-controls"><label>Kelompok<select id="report-external-kind"><option value="atmosphere">Dinamika atmosfer</option><option value="satellite">Citra satelit / petir</option><option value="upperair">BMKG Upper Air</option><option value="aviation">Produk penerbangan</option></select></label><label>Produk<select id="report-external-product" disabled></select></label></div>
+ <div id="report-external-aviation" class="report-period-controls" hidden><label id="report-external-date-label">Tanggal produk<input id="report-external-date" type="date"></label><label id="report-external-hour-label">Jam produk (UTC)<select id="report-external-hour"><option>00</option><option>06</option><option>12</option><option>18</option></select></label><label id="report-external-level-label">Level (hPa)<select id="report-external-level"><option>850</option><option>700</option><option>600</option><option>500</option><option>400</option><option>300</option><option>250</option><option>200</option><option>150</option><option>100</option></select></label></div><div class="shift-actions"><button type="button" id="report-external-reload">Muat ulang daftar</button><button type="button" id="report-external-preview" disabled>Muat gambar asli</button><a id="report-external-source" target="_blank" rel="noopener noreferrer" hidden>Buka sumber resmi ↗</a></div>
  <label class="report-caption-label">Jika penyedia membatasi akses, pilih gambar statis dari sumber yang ditinjau (PNG, JPEG, WebP; maksimal 2 MiB)<input id="report-external-file" type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
  <p id="report-external-status" role="status" class="section-note"></p><img id="report-external-thumb" alt="Gambar yang akan dilampirkan" hidden>
  <label id="report-external-time-label" hidden><span id="report-external-time-text">Waktu tercetak (UTC)</span><input type="datetime-local" id="report-external-time"></label>
