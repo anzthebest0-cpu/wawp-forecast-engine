@@ -35,6 +35,7 @@ async function fixture(browser,mode,viewport){
       const slot=hour+3600000;
       return route.fulfill({json:{schema:'titan-bmkg-tanggetada-v1',source:'https://api.bmkg.go.id/publik/prakiraan-cuaca?adm4=74.01.18.2002',retrieved_at_utc:iso(now),forecast:{lokasi:{adm4:'74.01.18.2002'},data:[{cuaca:[[{utc_datetime:iso(slot).slice(0,19),analysis_date:iso(hour-3600000).slice(0,19),weather_desc:'Berawan',t:29.7,ws:7.4,wd:'NW'}]]}]}}});
     }
+    if(u.href==='https://inderaja.bmkg.go.id/IMAGE/HIMA/H08_EH_Indonesia.png')return route.fulfill({contentType:'image/png',body:nativePng,headers:{'Access-Control-Allow-Origin':root}});
     if(u.href===aviationProxy){
       const headers={'Access-Control-Allow-Origin':root};
       if(mode!=='fresh')return route.fulfill({status:503,json:{status:'disabled'},headers});
@@ -154,6 +155,34 @@ async function fixture(browser,mode,viewport){
       await loc('#report-library-selected button').first().click();await loc('#report-library-selected button').first().click();
       await loc('#report-mode').selectOption('ringkas');
       assert.equal(await loc('#report-chart-count').textContent(),'1/3 dipilih');
+      await loc('#report-external > summary').click();
+      await loc('#report-external-kind').selectOption('satellite');
+      await loc('#report-external-product').selectOption('ir');
+      await loc('#report-external-preview').click();
+      await loc('#report-external-thumb').waitFor({state:'visible'});
+      assert(await loc('#report-external-add').isDisabled());
+      await loc('#report-external-time').fill(iso(Date.now()-10*60000).slice(0,16));
+      await loc('#report-external-confirm').check();
+      await loc('#report-external-add').click();
+      assert.equal(await loc('#report-chart-count').textContent(),'2/3 dipilih');
+      const obsFrame=page.frameLocator('#report-inline-preview');
+      await obsFrame.locator('main section:nth-of-type(2) figure img').waitFor({state:'visible'});
+      await loc('#report-external-kind').selectOption('atmosphere');
+      await loc('#report-external-product').selectOption('mjo');
+      await loc('#report-external-file').setInputFiles({name:'reviewed.png',mimeType:'image/png',buffer:nativePng});
+      await loc('#report-external-thumb').waitFor({state:'visible'});
+      await loc('#report-external-period').fill('Fixture: printed MJO period');
+      await loc('#report-external-confirm').check();
+      await loc('#report-external-add').click();
+      assert.equal(await loc('#report-chart-count').textContent(),'3/3 dipilih');
+      const externalHtml=await loc('#report-inline-preview').getAttribute('srcdoc');
+      const externalManifest=JSON.parse(externalHtml.match(/<script type="application\/json" id="titan-report-manifest">([\s\S]*?)<\/script>/)[1]);
+      assert.deepEqual(externalManifest.visual_evidence.map(x=>x.retrieval),['provider_fetch','forecaster_file']);
+      assert(await loc('#report-visualization input[value="wind"]').isDisabled());
+      await loc('#report-library-selected button').first().click();await loc('#report-library-selected button').first().click();
+      assert.equal(await loc('#report-chart-count').textContent(),'1/3 dipilih');
+      await loc('#report-external > summary').click();
+
       await loc('#report-library > summary').click();
       await page.setViewportSize({width:390,height:844});
       assert(await loc('#handover-dialog').evaluate(d=>d.scrollWidth<=d.clientWidth+1),'Report dialog must fit on mobile');

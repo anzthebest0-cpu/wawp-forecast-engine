@@ -64,4 +64,23 @@ for(const [mode,cap] of [['ringkas',3],['lengkap',6],['khusus',10],['invalid',3]
  assert.equal((renderReport(draft).match(/<figure /g)||[]).length,cap);
 }
 assert.equal(library.selectedAssets(manyAssets,0,'khusus').length,10);assert.equal(library.selectedAssets(manyAssets,0,'lengkap').length,6);assert.equal(manifestFor(report).report_mode,'ringkas');
+const external=require('../docs/report-external.js');
+const atmosphere=external.catalog('atmosphere',null,evidenceNow),satellite=external.catalog('satellite',null,evidenceNow);
+assert(atmosphere.some(x=>x.id==='mjo'));assert(atmosphere.some(x=>x.id==='sst-alternate'));assert(satellite.some(x=>x.id==='ir'));assert(!satellite.some(x=>x.id==='radar'||x.id==='cbloop'));
+const ir=satellite.find(x=>x.id==='ir'),lightning=satellite.find(x=>x.id==='lightning-image');
+assert.equal(external.review(ir,{printed:'2026-12-08T05:50',confirmed:true},evidenceNow).source_time_utc,'2026-12-08T05:50:00.000Z');
+assert.equal(external.review(lightning,{printed:'2026-12-08T12:50',confirmed:true},evidenceNow).source_time_utc,'2026-12-08T05:50:00.000Z');
+assert.equal(external.review(ir,{printed:'2026-12-08T04:50',confirmed:true},evidenceNow),null);
+assert.equal(external.review(ir,{printed:'2026-12-08T06:01',confirmed:true},evidenceNow),null);
+assert.equal(external.review(ir,{printed:'2026-12-08T05:50',confirmed:false},evidenceNow),null);
+assert.equal(external.review(atmosphere[0],{period:'8 Des 2026',confirmed:true},evidenceNow).freshness,'not_automatically_verified');
+const upper={schema:'titan-bmkg-upper-air-v1',source:'https://web-aviation.bmkg.go.id/web/upper_air.php',retrieved_utc:init,groups:{stability:{date:'08122026',products:['SWEAT_Surface_cubic.png','../bad.png']}}};
+assert.equal(external.catalog('upperair',upper,evidenceNow).length,1);assert.equal(external.catalog('upperair',upper,evidenceNow+25*3600000).length,0);
+assert.equal(external.imageType(new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0])),'image/png');
+assert.equal(external.imageType(new Uint8Array(12)),null);
+const extAsset={...selectedNative,...ir,...external.review(ir,{printed:'2026-12-08T05:50',confirmed:true},evidenceNow),id:'satellite:ir:'+sha,retrieval:'forecaster_file',image:'data:image/png;base64,AAAA',description:ir.note};
+const extReport={...nativeReport,visualEvidence:[extAsset],visualizations:['rain'],created:evidenceNow};
+const extHtml=renderReport(extReport);assert(extHtml.includes('Berkas dari prakirawan'));assert(extHtml.includes('bukan verifikasi otomatis'));assert(extHtml.indexOf('satellite')>=0);
+assert(extHtml.indexOf('2. Pengamatan terakhir')<extHtml.indexOf('report-native-evidence"><img'));assert(extHtml.indexOf('report-native-evidence"><img')<extHtml.indexOf('3. Panduan model'));
+assert.equal(manifestFor(extReport).visual_evidence[0].retrieval,'forecaster_file');assert(!('image' in manifestFor(extReport).visual_evidence[0]));
 console.log('REPORT_EVIDENCE_PASS');

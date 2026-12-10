@@ -16,8 +16,9 @@
     <script src="analysis-workspace.js?v=p21-bmkg-upper-air"></script>
     <script src="forecast-reference.js?v=9-same-origin-bmkg"></script>
     <script src="report-evidence.js?v=5-report-modes"></script>
-    <script src="report-library.js?v=2-report-modes"></script>
-    <script src="shift-report.js?v=13-report-modes"></script>
+    <script src="report-external.js?v=1-reviewed"></script>
+    <script src="report-library.js?v=3-external"></script>
+    <script src="shift-report.js?v=14-external-evidence"></script>
     <script src="forecast-workflow.js?v=p22-single-metar"></script>
     <meta name="titan-awos-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/awos">
     <meta name="titan-bmkg-aviation-proxy" content="https://wawp-forecast-engine.anzthebest0.workers.dev/bmkg-aviation">
@@ -29,7 +30,7 @@
     <script src="retrospective-ui.js?v=p17-climate-desk"></script>
     <script src="apexcharts-theme.js?v=p8-ergonomics"></script>
     <script src="terminal-charts.js?v=p9-trace-pointer"></script>
-    <link rel="stylesheet" href="style.css?v=p33-visual-evidence">
+    <link rel="stylesheet" href="style.css?v=p34-external-evidence">
 </head>
 <body>
 
@@ -203,6 +204,17 @@
  <p id="report-library-status" role="status" class="section-note">Katalog dimuat saat dibuka.</p>
  <img id="report-library-thumb" alt="Pratinjau gambar asli dari katalog" hidden><label class="report-caption-label">Catatan gambar (opsional)<input id="report-library-caption" maxlength="300" placeholder="Alasan gambar dipilih"></label>
  <small>Gambar dipilih dari produk model yang masih berlaku. Gambar asli disalin ke laporan, maksimum 2 MiB per gambar. Pilihan gambar tidak disimpan setelah tab ditutup.</small></details>
+ <details id="report-external" class="report-chart-picker"><summary>Produk atmosfer dan citra satelit dari penyedia</summary>
+ <div class="report-period-controls"><label>Kelompok<select id="report-external-kind"><option value="atmosphere">Dinamika atmosfer</option><option value="satellite">Citra satelit / petir</option><option value="upperair">BMKG Upper Air</option></select></label><label>Produk<select id="report-external-product" disabled></select></label></div>
+ <div class="shift-actions"><button type="button" id="report-external-reload">Muat ulang daftar</button><button type="button" id="report-external-preview" disabled>Muat gambar asli</button><a id="report-external-source" target="_blank" rel="noopener noreferrer" hidden>Buka sumber resmi ↗</a></div>
+ <label class="report-caption-label">Jika penyedia membatasi akses, pilih gambar statis dari sumber yang ditinjau (PNG, JPEG, WebP; maksimal 2 MiB)<input id="report-external-file" type="file" accept="image/png,image/jpeg,image/webp" disabled></label>
+ <p id="report-external-status" role="status" class="section-note"></p><img id="report-external-thumb" alt="Gambar yang akan dilampirkan" hidden>
+ <label id="report-external-time-label" hidden><span id="report-external-time-text">Waktu tercetak (UTC)</span><input type="datetime-local" id="report-external-time"></label>
+ <label id="report-external-period-label" hidden>Tanggal / periode yang tercetak pada gambar<input id="report-external-period" maxlength="160" placeholder="Contoh: 8–10 Des 2026, UTC"></label>
+ <label class="report-external-confirm"><input type="checkbox" id="report-external-confirm"> Saya telah memeriksa sumber, waktu/periode, dan legenda gambar.</label>
+ <label class="report-caption-label">Catatan gambar (opsional)<input id="report-external-caption" maxlength="300"></label>
+ <button type="button" id="report-external-add" disabled>Tambahkan ke laporan</button>
+ <small>Waktu dibaca oleh prakirawan, bukan diverifikasi otomatis. GIF dan peta interaktif tidak dilampirkan langsung; pilih satu gambar statis yang telah ditinjau.</small></details>
  <div id="report-library-selected" aria-label="Gambar terpilih"></div>
   <p class="section-note">Tabel panduan terisi otomatis untuk periode yang dipilih. Pratinjau diperbarui saat pilihan grafik berubah.</p>
   <div class="shift-actions"><button id="shift-preview-report" type="button">Pratinjau</button><button id="shift-print-report" type="button">Cetak atau simpan PDF</button><button id="shift-export" type="button">Unduh laporan</button><button id="shift-export-manifest" type="button" disabled>Unduh data JSON</button><button id="shift-reset" type="button">Hapus draf</button></div>
