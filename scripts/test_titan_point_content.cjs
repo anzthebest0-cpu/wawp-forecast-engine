@@ -94,7 +94,7 @@ const base='http://127.0.0.1:8765';
    const printPage=await browser.newPage();await printPage.setContent(html);
    await printPage.locator('main section').first().evaluate(section=>{const p=document.createElement('p');p.className='analysis';p.textContent=('Catatan pengujian panjang untuk pemenggalan halaman. '.repeat(350));section.append(p);});
    const pdf=await printPage.pdf({preferCSSPageSize:true,printBackground:true});
-   assert((pdf.toString('latin1').match(/\\/Type\\s*\\/Page\\b/g)||[]).length>1,'Long report must paginate');
+   assert((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length>1,'Long report must paginate');
    await printPage.close();
    assert(html.includes(m.rows_sha256));
    await page.locator('#handover-close').click();
