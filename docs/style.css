@@ -2031,3 +2031,13 @@ html:has(body.regional-active),body.regional-active{height:100dvh;min-height:0;o
 @media(max-width:450px){
  .brief-metar .brief-values{grid-template-columns:repeat(2,minmax(0,1fr));}
 }
+
+/* Shift report: optional chart choices, compact and keyboard accessible. */
+.report-chart-picker{min-width:0;margin:10px 0;padding:8px 12px;border:1px solid var(--border-glass);border-radius:6px}
+.report-chart-picker legend{font-weight:600;font-size:.85rem;padding:0 4px}
+#report-chart-count{font-size:.78rem;margin:0 0 5px;color:var(--text-secondary)}
+.report-chart-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px 12px}
+.report-chart-options label{display:flex;align-items:center;gap:6px;font-size:.85rem;cursor:pointer;min-height:28px}
+.report-chart-options input[type=checkbox]{width:auto;flex:none;accent-color:#2877a5}
+.report-chart-options label:has(input:disabled){opacity:.55;cursor:default}
+.report-chart-picker small{display:block;margin-top:5px;font-size:.75rem}
