@@ -1,0 +1,169 @@
+name: WAWP Phase 5R4B2b Bounded Multiscale Pilot
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_multiscale_pilot.yml'
+      - 'scripts/research_multiscale_pilot.py'
+      - 'tests/test_research_multiscale_pilot.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  bounded-pilot:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate matching and reconciliation contracts
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_reconcile_hourly_originals.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_multiscale_manifest.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_audit_minute_rain_reconstruction.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_multiscale_minute_qc.py -v
+      - name: Retrieve original hourly observations and pinned checkpoint
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone zstd
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/multiscale-pilot"
+          mkdir -p "$work/drive" "$work/release"
+          export RCLONE_CONFIG="$RUNNER_TEMP/multiscale-pilot.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          rclone lsjson wawp:awos-inbox --files-only --hash > "$work/inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]);rows=json.loads((w/'inventory.json').read_text())
+          selected=[r for r in rows if re.fullmatch(r'000HLY\.\d{6}\.dat',r['Name']) and '202412'<=r['Name'].split('.')[1]<='202611']
+          names=[r['Name'] for r in selected]
+          if not names or len(names)!=len(set(names)):raise ValueError('empty or duplicate hourly inventory')
+          (w/'selected.json').write_text(json.dumps(selected))
+          (w/'files.txt').write_text('\n'.join(names)+'\n')
+          print('Selected hourly Drive files:',len(names),'bytes:',sum(r['Size'] for r in selected),flush=True)
+          PY
+          rclone copy wawp:awos-inbox "$work/drive" --files-from "$work/files.txt" --transfers 4 --checkers 4 --retries 2 --log-level ERROR
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]);rows=json.loads((w/'selected.json').read_text())
+          for r in rows:
+              p=w/'drive'/r['Name']
+              if not p.is_file() or p.stat().st_size!=r['Size']:raise ValueError('incomplete hourly download')
+              md5=(r.get('Hashes') or {}).get('MD5')
+              if md5 and hashlib.md5(p.read_bytes()).hexdigest()!=md5:raise ValueError('hourly digest mismatch')
+          PY
+          gh release download awos-inbox --repo "$GITHUB_REPOSITORY" --pattern '000HLY.2024*.dat' --pattern '000HLY.2025*.dat' --pattern '000HLY.2026*.dat' --dir "$work/release"
+          rclone copyto wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst "$work/checkpoint.db.zst" --log-level ERROR
+      - name: Verify frozen manifest and plan targeted files
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/multiscale-pilot"
+          PYTHONPATH=. python scripts/research_multiscale_minute_qc.py --stage plan --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --private-dir "$work/private" --out artifacts/multiscale-pilot/aggregate.json
+      - name: Retrieve selected minute files read-only
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/multiscale-pilot"
+          export RCLONE_CONFIG="$RUNNER_TEMP/multiscale-pilot.conf"
+          export RCLONE_CONFIG_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          gh release view awos-inbox --repo "$GITHUB_REPOSITORY" --json assets > "$work/release-assets.json"
+          python - "$work" <<'PY'
+          import json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]);wanted=set((w/'private/needed.txt').read_text().splitlines())
+          drive=[r for r in json.loads((w/'inventory.json').read_text()) if r['Name'] in wanted]
+          release=[r for r in json.loads((w/'release-assets.json').read_text())['assets'] if r['name'] in wanted]
+          if len({r['Name'] for r in drive})!=len(drive) or len({r['name'] for r in release})!=len(release):raise ValueError('duplicate targeted inventory')
+          size=sum(r['Size'] for r in drive)+sum(r['size'] for r in release)
+          if size>40_000_000:raise ValueError('targeted minute transfer cap exceeded')
+          (w/'private/drive.json').write_text(json.dumps(drive))
+          (w/'private/release.json').write_text(json.dumps(release))
+          (w/'private/drive.txt').write_text('\n'.join(r['Name'] for r in drive)+'\n')
+          (w/'private/release.txt').write_text('\n'.join(r['name'] for r in release)+'\n')
+          print('Targeted UTC files:',len(wanted),'Drive:',len(drive),'release:',len(release),'listed bytes:',size,flush=True)
+          PY
+          if [ -s "$work/private/drive.json" ] && [ "$(cat "$work/private/drive.json")" != '[]' ]; then
+            rclone copy wawp:awos-inbox "$work/drive" --files-from "$work/private/drive.txt" --transfers 6 --checkers 6 --retries 2 --log-level ERROR > "$work/private/drive-transfer.log" 2>&1 || { echo 'Targeted Drive transfer failed'; exit 1; }
+          fi
+          if [ "$(cat "$work/private/release.json")" != '[]' ]; then
+            args=()
+            while IFS= read -r f; do [ -z "$f" ] || args+=(--pattern "$f"); done < "$work/private/release.txt"
+            gh release download awos-inbox --repo "$GITHUB_REPOSITORY" "${args[@]}" --dir "$work/release" > "$work/private/release-transfer.log" 2>&1 || { echo 'Targeted release transfer failed'; exit 1; }
+          fi
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1])
+          for r in json.loads((w/'private/drive.json').read_text()):
+              p=w/'drive'/r['Name']
+              if not p.is_file() or p.stat().st_size!=r['Size']:raise ValueError('incomplete targeted Drive file')
+              md5=(r.get('Hashes') or {}).get('MD5')
+              if md5 and hashlib.md5(p.read_bytes()).hexdigest()!=md5:raise ValueError('targeted Drive digest mismatch')
+          for r in json.loads((w/'private/release.json').read_text()):
+              p=w/'release'/r['name']
+              if not p.is_file() or p.stat().st_size!=r['size']:raise ValueError('incomplete targeted release file')
+          print('Targeted minute transfers verified',flush=True)
+          PY
+      - name: Validate both members of every frozen pair
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/multiscale-pilot"
+          PYTHONPATH=. python scripts/research_multiscale_minute_qc.py --stage validate --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --private-dir "$work/private" --out artifacts/multiscale-pilot/aggregate.json
+      - name: Install pinned numerical dependencies and test pilot
+        run: |
+          python -m pip install 'satpy==0.59.0' 'numpy==2.5.5' 'eccodes==2.50.1'
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_multiscale_pilot.py -v
+      - name: Retrieve public reference geometry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/multiscale-pilot"
+          gh run download 48805987213 --repo "$GITHUB_REPOSITORY" --name wawp-phase5r4b0a-himawari-repair --dir "$work/reference"
+      - name: Execute bounded external extraction
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/multiscale-pilot"
+          PYTHONPATH=. python scripts/research_multiscale_pilot.py --eligible "$work/private/eligible.json" --reference "$work/reference" --drive "$work/drive" --release "$work/release" --out artifacts/multiscale-pilot/pilot.json
+      - name: Publish aggregate QC and pilot results only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5r4b2b-pilot
+          path: artifacts/multiscale-pilot/*.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove temporary private observations
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/multiscale-pilot" "$RUNNER_TEMP/multiscale-pilot.conf"
