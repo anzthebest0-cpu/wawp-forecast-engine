@@ -1,0 +1,12 @@
+# Phase 5D1a — Paired NWP and AWOS feasibility gate
+
+Phase 5D0 established 150 verified point bundles, 4,872 accepted model/init keys, and high theoretical GFS/IFS/UKMO coverage. Phase 5C had only 39 complete positive 2026 events. Therefore do not fit a new integrated model merely because the NWP archive is large.
+
+## Prespecified audit
+- Target 2 Apr–23 Nov 2026 UTC, exact hourly issue, next-hour rain >=1.5 mm after three dry hours, existing four-boundary reconciliation and complete local features. Light rain negative. Explicit-degree header only. Reuse 2025-only same-header climatological median references (20 distinct dates, hour-only fallback) and frozen logistic local state and state+five QNH anomaly comparators from Phase 5C. No 2026 fitting or threshold selection.
+- GFS primary, IFS 9 km and UKMO secondary. Exact expected 00/12 initialization under both six and twelve hour lag assumptions, no fallback, same units and field QC. Forecast dewpoint/RH/CAPE/CIN at issue, BLH where supported (not UKMO), forecast hourly rain ending t+1. Forecast initialization is not actual dissemination proof.
+- Report local pre/post-reference support, per-field and joint complete-case support, event days, monthly coverage and early/late split at 1 Sep WITA. Every local-vs-NWP comparison uses the same joint cohort within model/lag; cross-model cohorts may differ. Report frozen local probability scores without thresholds, deterministic NWP rain >=1.5 mm contingency, and raw predictor rank AUC/medians where >=10 events. Raw rain amount is not probability. No comparison of Brier for deterministic rain amount.
+- Gate for subsequent integrated fit: >=50 training events across >=40 days before 1 Sep, >=20 test events across >=15 days thereafter. Prior 39-event total makes gate failure likely; explicitly report rather than relaxing thresholds or claiming a new fitted model. No actual new integrated fit until a separate prespecified protocol and adequate support. 2026 already inspected; prospective verification still required.
+
+## Resource handling
+Read only the 2025–2026 minute files plus 31 Dec 2024 UTC boundary, existing hourly files/pinned checkpoint and verified point bundles. Reuse existing QC reader and label logic; no repeated full 2021–2024 raw-minute transfer, no provider requests, spatial downloads, permanent cache, or production changes. Aggregate JSON only, ephemeral source cleanup. Historical sensor-header equality is not proof of sensor homogeneity.
