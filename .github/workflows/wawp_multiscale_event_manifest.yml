@@ -1,4 +1,4 @@
-name: WAWP Phase 5R4B1a Frozen Event Manifest
+name: WAWP Phase 5R4B1a-R1 Provenance Aware Manifest
 on:
   push:
     branches: [codex/local-weather-signature-research]
@@ -16,7 +16,7 @@ jobs:
   hourly-manifest-only:
     if: github.ref == 'refs/heads/codex/local-weather-signature-research'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,7 +28,7 @@ jobs:
         run: |
           PYTHONPATH=. python -m unittest discover -s tests -p test_reconcile_hourly_originals.py -v
           PYTHONPATH=. python -m unittest discover -s tests -p test_research_multiscale_manifest.py -v
-      - name: Retrieve original hourly observations only
+      - name: Retrieve original hourly observations and pinned checkpoint
         env:
           WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
           WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
@@ -36,7 +36,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update -qq
-          sudo apt-get install -y rclone
+          sudo apt-get install -y rclone zstd
           test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
           umask 077
           work="$RUNNER_TEMP/multiscale-event-manifest"
@@ -70,17 +70,18 @@ jobs:
               if md5 and hashlib.md5(p.read_bytes()).hexdigest()!=md5:raise ValueError('hourly digest mismatch')
           PY
           gh release download awos-inbox --repo "$GITHUB_REPOSITORY" --pattern '000HLY.2024*.dat' --pattern '000HLY.2025*.dat' --pattern '000HLY.2026*.dat' --dir "$work/release"
+          rclone copyto wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst "$work/checkpoint.db.zst" --log-level ERROR
       - name: Freeze matched event selection before external retrieval
         run: |
           set -euo pipefail
           umask 077
           work="$RUNNER_TEMP/multiscale-event-manifest"
-          PYTHONPATH=. python scripts/research_multiscale_manifest.py --drive "$work/drive" --release "$work/release" --private-manifest "$work/private.json" --out artifacts/multiscale-manifest/aggregate.json
+          PYTHONPATH=. python scripts/research_multiscale_manifest.py --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --private-manifest "$work/private.json" --out artifacts/multiscale-manifest/aggregate.json
       - name: Publish aggregate manifest digest only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wawp-phase5r4b1a-manifest-gate
+          name: wawp-phase5r4b1a-r1-manifest-gate
           path: artifacts/multiscale-manifest/aggregate.json
           if-no-files-found: warn
           retention-days: 30

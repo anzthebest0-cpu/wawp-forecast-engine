@@ -1,5 +1,5 @@
 import datetime as dt,unittest
-from scripts.research_multiscale_manifest import H,WITA,candidates,match,local,digest
+from scripts.research_multiscale_manifest import H,WITA,candidates,match,local,digest,merge_sources
 class ManifestTests(unittest.TestCase):
     def setUp(self):
         self.t=dt.datetime(2025,3,5,6)
@@ -33,3 +33,15 @@ class ManifestTests(unittest.TestCase):
         t=self.t;c=t+48*H
         pairs,_=match({(2025,3,14,"a"):[t]},{(2025,3,14,"b"):[c]},1)
         self.assertEqual(pairs,[])
+    def test_provenance_transition(self):
+        h=self.window(self.t,2,"checkpoint_legacy")
+        h[self.t-H]=(0,"original_hourly:a")
+        self.assertFalse(candidates(h)[0])
+    def test_provenance_pair(self):
+        t=self.t;c=t+48*H
+        e,d,_=candidates({**self.window(t,2,"checkpoint_legacy"),**self.window(c,0,"original_hourly:a")})
+        self.assertEqual(match(e,d,1)[0],[])
+    def test_no_legacy_fill_inside_original_or_quarantined_month(self):
+        a=dt.datetime(2025,3,1);b=dt.datetime(2025,4,1);c=dt.datetime(2025,5,1)
+        merged=merge_sources({a:(None,"original_hourly:a")},{a:1,a+H:2,b:3,c:4},{"202503","202504"})
+        self.assertEqual(merged,{a:(None,"original_hourly:a"),c:(4,"checkpoint_legacy")})
