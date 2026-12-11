@@ -1,0 +1,110 @@
+name: WAWP Phase 5R2 Hourly Episodes and Minute Encoding
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_hourly_episodes.yml'
+      - 'scripts/research_hourly_episodes.py'
+      - 'tests/test_research_hourly_episodes.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  full-archive-qc:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate synthetic contracts
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_full_minute_archive.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_hourly_episodes.py -v
+      - name: Retrieve hourly data and plan bounded sample
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone zstd
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/full-minute-research"
+          mkdir -p "$work/drive" "$work/release"
+          export RCLONE_CONFIG="$RUNNER_TEMP/full-minute-research.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          rclone lsjson wawp:awos-inbox --files-only --hash > "$work/inventory.json"
+          gh release view awos-inbox --repo "$GITHUB_REPOSITORY" --json assets > "$work/release-inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'inventory.json').read_text())
+          names=[r['Name'] for r in rows]
+          if len(names)!=len(set(names)):raise ValueError('duplicate Drive filenames')
+          release=[r['name'] for r in json.loads((w/'release-inventory.json').read_text())['assets']]
+          (w/'hourly-files.txt').write_text('\n'.join(n for n in names if re.fullmatch(r'000HLY\.\d{6}\.dat',n))+'\n')
+          days=sorted({m[1] for n in names+release if (m:=re.fullmatch(r'000OneMinute\.(\d{8})\.dat',n))})
+          if len(days)<1900:raise ValueError('minute inventory below expected support')
+          (w/'available-days.json').write_text(json.dumps(days))
+          PY
+          rclone copy wawp:awos-inbox "$work/drive" --files-from "$work/hourly-files.txt" --log-level ERROR
+          gh release download awos-inbox --repo "$GITHUB_REPOSITORY" --pattern '000HLY.*.dat' --dir "$work/release"
+          rclone copyto wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst "$work/checkpoint.db.zst" --log-level ERROR
+          PYTHONPATH=. python scripts/research_hourly_episodes.py --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --inventory "$work/available-days.json" --plan "$work/plan.json" --stage plan --out artifacts/full-minute-research/hourly-episodes.json
+          python - "$work" <<'PY'
+          import json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); selected=set((w/'sample-files.txt').read_text().splitlines())
+          names={r['Name'] for r in json.loads((w/'inventory.json').read_text())}
+          release={r['name'] for r in json.loads((w/'release-inventory.json').read_text())['assets']}
+          for src,available in [('drive',names),('release',release)]:
+              (w/(src+'-sample.txt')).write_text(''.join(n+'\n' for n in sorted(selected&available)))
+          PY
+          if test -s "$work/drive-sample.txt"; then
+            rclone copy wawp:awos-inbox "$work/drive" --files-from "$work/drive-sample.txt" --transfers 4 --log-level ERROR
+          fi
+          if test -s "$work/release-sample.txt"; then
+            args=()
+            while IFS= read -r name; do args+=(--pattern "$name"); done < "$work/release-sample.txt"
+            gh release download awos-inbox --repo "$GITHUB_REPOSITORY" "${args[@]}" --dir "$work/release"
+          fi
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); inventory={r['Name']:r for r in json.loads((w/'inventory.json').read_text())}
+          names=(w/'hourly-files.txt').read_text().splitlines()+(w/'drive-sample.txt').read_text().splitlines()
+          for n in names:
+              p=w/'drive'/n;r=inventory[n]
+              if not p.is_file() or p.stat().st_size!=r['Size']:raise ValueError('incomplete Drive transfer')
+              h=(r.get('Hashes') or {}).get('MD5')
+              if h and hashlib.md5(p.read_bytes()).hexdigest()!=h:raise ValueError('Drive hash mismatch')
+          print('Verified selected Drive files:',len(names))
+          PY
+      - name: Test sampled minute encoding
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/full-minute-research"
+          PYTHONPATH=. python scripts/research_hourly_episodes.py --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --plan "$work/plan.json" --stage sample --out artifacts/full-minute-research/minute-encoding.json
+      - name: Publish aggregate QC and research only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5r2-hourly-episodes
+          path: artifacts/full-minute-research/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove temporary source observations
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/full-minute-research" "$RUNNER_TEMP/full-minute-research.conf"
