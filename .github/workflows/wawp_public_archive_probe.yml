@@ -1,0 +1,37 @@
+name: WAWP Phase 5R4A Public Archive Probe
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_public_archive_probe.yml'
+      - 'scripts/probe_public_multiscale_archives.py'
+      - 'tests/test_probe_public_multiscale_archives.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wawp-public-multiscale-probe
+  cancel-in-progress: false
+jobs:
+  metadata-only:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate synthetic inventories
+        run: PYTHONPATH=. python -m unittest discover -s tests -p test_probe_public_multiscale_archives.py -v
+      - name: Probe public archive metadata and bounded byte ranges
+        run: PYTHONPATH=. python scripts/probe_public_multiscale_archives.py --out artifacts/public-archive/probe.json
+      - name: Publish aggregate archive feasibility
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5r4a-public-archive-probe
+          path: artifacts/public-archive/probe.json
+          if-no-files-found: error
+          retention-days: 30
