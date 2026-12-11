@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install research-only dependencies
-        run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt numpy==2.2.6 pandas==2.2.3 scikit-learn==1.6.1
+        run: python -m pip install -r requirements.txt numpy==2.2.6 pandas==2.2.3 scikit-learn==1.6.1
       - name: Validate synthetic contracts
         run: |
           PYTHONPATH=. python -m unittest discover -s tests -p test_full_minute_archive.py -v
