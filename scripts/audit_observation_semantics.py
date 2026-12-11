@@ -14,7 +14,7 @@ def rain_interval(series,t):
     a=[tick(x) for x in rr];end=a[-1]
     return {"boundary_t":end,"boundary_t_minus_1":a[-2],
             "sum_last_60":sum(a[1:]),"sum_previous_60":sum(a[:-1]),
-            "max_last_60":max(a[1:]),"nondecreasing_within_hour":all(x<=y for x,y in zip(a[1:-1],a[2:])),
+            "max_last_60":max(a[1:]),"nondecreasing_within_hour":all(x<=y for x,y in zip(a[:-2],a[1:-1])),
             "boundary_drop":a[-1]<a[-2]}
 
 def solar_summary(sums,counts):
