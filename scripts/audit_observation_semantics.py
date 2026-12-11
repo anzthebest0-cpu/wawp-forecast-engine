@@ -4,6 +4,8 @@ import argparse, collections as co, datetime as dt, json, math
 from pathlib import Path
 from scripts.audit_full_minute_archive import START,END,DAY,HOUR,days,index,read_day,sha,original_hourly,checkpoint_rain
 
+from scripts.reconcile_hourly_originals import reconcile
+
 def tick(x):
     return int(round(x*10))
 
@@ -27,12 +29,11 @@ def solar_summary(sums,counts):
             "mean_if_wita_night_hours":sum(means[h] for h in (20,21,22,23,0,1,2,3,4,5))/10}
 
 def audit(drive,release,checkpoint):
-    dm,rm=index(drive,DAY),index(release,DAY);dh,rh=index(drive,HOUR),index(release,HOUR)
-    months={**rh,**dh};base=checkpoint_rain(checkpoint)
-    hourly={t:(v,"checkpoint_legacy") for t,v in base.items() if t.strftime("%Y%m") not in months}
+    dm,rm=index(drive,DAY),index(release,DAY)
+    months,reconciliation,all_original_months=reconcile(drive,release)
+    base=checkpoint_rain(checkpoint)
+    hourly={t:(v,"checkpoint_legacy") for t,v in base.items() if t.strftime("%Y%m") not in all_original_months}
     for k,p in months.items():
-        if k in dh and k in rh and sha(dh[k])!=sha(rh[k]):
-            raise ValueError("conflicting original hourly copies; adjudicate before semantics audit")
         hourly.update({t:(v,"original_hourly") for t,v in original_hourly(p).items()})
     group=co.defaultdict(co.Counter);solar=co.defaultdict(lambda:([0.]*24,[0]*24))
     qnh=co.defaultdict(co.Counter);wind=co.defaultdict(co.Counter)
@@ -103,10 +104,11 @@ def audit(drive,release,checkpoint):
                 rr["wet_boundary_drop"]+=int(hyp["boundary_drop"])
         previous,prev_era=rows,era
     return {"schema":"wawp-phase5r1-observation-semantics-v1","status":"research_only_no_promotion",
-            "period":[str(START),str(END)],"qc":dict(qc),"groups":dict(group),
+            "period":[str(START),str(END)],"hourly_reconciliation":reconciliation,"quarantined_hourly_months":sorted(all_original_months-set(months)),"qc":dict(qc),"groups":dict(group),
             "solar":{k:solar_summary(*v) for k,v in solar.items()},"qnh":dict(qnh),"wind":dict(wind),
             "rain_hypotheses":dict(rain),"missingness_by_observed_hour":dict(availability),
             "notes":["All groups are header and file-clock year; header identity is not instrument identity.",
+            "Original hourly strict extensions accepted only after exact overlapping record and header agreement; unresolved months withheld with no checkpoint substitution.",
             "Minute rainfall hypothesis matching is descriptive, not proof of intermediate accumulation semantics. No subhourly rain increments reconstructed. Exact hour-end versus prior-minute and sum/max comparisons use only complete 61-minute windows, wet denominators separate.",
             "Solar hour profile tests timestamp plausibility, not certified timezone; local solar time differs from WITA. QNH digit and adjacent change histograms describe encoded granularity, not sensor accuracy. Abs delta bin 51 means >=5.1 hPa.",
             "Missingness conditional on available hourly labels and accepted minute days cannot establish missingness mechanism. Wind zero/360 encoding counts do not certify legacy units. No event reconstruction, fitting or production changes."]}
@@ -117,7 +119,7 @@ def main():
     a=p.parse_args();r=audit(a.drive,a.release,a.checkpoint)
     if r["qc"].get("accepted_days",0)<1900:raise ValueError("archive below expected support")
     a.out.parent.mkdir(parents=True,exist_ok=True);a.out.write_text(json.dumps(r,indent=2,allow_nan=False)+"\n")
-    print(json.dumps({"schema":r["schema"],"qc":r["qc"]}),flush=True)
+    print(json.dumps({"schema":r["schema"],"qc":r["qc"],"hourly_reconciliation":r["hourly_reconciliation"],"quarantined_hourly_months":r["quarantined_hourly_months"]}),flush=True)
     for k in r["groups"]:
         print(json.dumps({"group":k,"counts":r["groups"][k],"solar":r["solar"][k],"qnh":r["qnh"][k],"wind":r["wind"][k]},allow_nan=False),flush=True)
     for k,v in r["rain_hypotheses"].items():print(json.dumps({"rain_group":k,"counts":v}),flush=True)
