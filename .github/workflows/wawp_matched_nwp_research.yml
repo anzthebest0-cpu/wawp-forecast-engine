@@ -1,0 +1,137 @@
+name: WAWP Phase 5D1c Matched NWP Environment
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_matched_nwp_research.yml'
+      - 'scripts/research_nwp_matched_environment.py'
+      - 'tests/test_research_nwp_matched_environment.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  full-archive-qc:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install research-only dependencies
+        run: python -m pip install -r requirements.txt numpy==2.2.6 pandas==2.2.3 scikit-learn==1.6.1
+      - name: Validate synthetic contracts
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_full_minute_archive.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_meteorological_signatures.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_climatological_anomalies.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_paired_nwp_gate.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_matched_precursors.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_matched_environment.py -v
+      - name: Retrieve only April–November 2026 observations read-only
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone zstd
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/full-minute-research"
+          mkdir -p "$work/drive" "$work/release"
+          export RCLONE_CONFIG="$RUNNER_TEMP/full-minute-research.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          rclone lsjson wawp:awos-inbox --files-only --hash > "$work/inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'inventory.json').read_text())
+          selected=[r for r in rows if re.fullmatch(r'000(?:OneMinute\.\d{8}|HLY\.\d{6})\.dat',r['Name'])]
+          selected=[r for r in selected if r['Name'].startswith('000HLY') or '20260401'<=r['Name'].split('.')[1]<='20261123']
+          names=[r['Name'] for r in selected]
+          if len(names)!=len(set(names)):raise ValueError('duplicate Drive filenames')
+          if sum(n.startswith('000OneMinute') for n in names)<130:raise ValueError('Drive inventory below expected targeted count')
+          (w/'selected.json').write_text(json.dumps(selected))
+          (w/'files.txt').write_text('\n'.join(names)+'\n')
+          print('Selected original Drive files:',len(names),flush=True)
+          PY
+          rclone copy wawp:awos-inbox "$work/drive" --files-from "$work/files.txt" --transfers 8 --checkers 8 --retries 3 --log-level ERROR
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'selected.json').read_text())
+          for row in rows:
+              p=w/'drive'/row['Name']
+              if not p.is_file() or p.stat().st_size!=row['Size']:raise ValueError('incomplete Drive download')
+              hashes=row.get('Hashes') or {}
+              if hashes.get('MD5') and hashlib.md5(p.read_bytes()).hexdigest()!=hashes['MD5']:raise ValueError('Drive digest mismatch')
+          print('Verified Drive file count:',len(rows),flush=True)
+          PY
+          gh release download awos-inbox --repo "$GITHUB_REPOSITORY" --pattern '000OneMinute.*.dat' --pattern '000HLY.*.dat' --dir "$work/release"
+          test "$(find "$work/release" -maxdepth 1 -name '000OneMinute.*.dat' | wc -l)" -ge 51
+          rclone copyto wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst "$work/checkpoint.db.zst" --log-level ERROR
+      - name: Read point archive only and audit issue-time coverage
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/full-minute-research"
+          mkdir -p "$work/point"
+          export RCLONE_CONFIG="$work/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          rclone lsjson wawp:historical-single-runs --files-only --hash > "$work/inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'inventory.json').read_text())
+          selected=[r for r in rows if re.fullmatch(r'single-runs-[A-Za-z0-9_-]+\.zip',r['Name'])]
+          names=[r['Name'] for r in selected]
+          if len(names)!=len(set(names)) or not 100<=len(names)<=300:raise ValueError('Unexpected point archive inventory')
+          if sum(r['Size'] for r in selected)>150_000_000:raise ValueError('Point archive transfer exceeds 150 MB limit')
+          (w/'selected.json').write_text(json.dumps(selected))
+          (w/'files.txt').write_text('\n'.join(names)+'\n')
+          print('Selected point bundles:',len(names),flush=True)
+          PY
+          rclone copy wawp:historical-single-runs "$work/point" --files-from "$work/files.txt" --transfers 8 --checkers 8 --retries 3 --log-level ERROR
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1])
+          for r in json.loads((w/'selected.json').read_text()):
+              p=w/'point'/r['Name']
+              if not p.is_file() or p.stat().st_size!=r['Size']:raise ValueError('Incomplete point bundle')
+              h=(r.get('Hashes') or {}).get('MD5')
+              if h and hashlib.md5(p.read_bytes()).hexdigest()!=h:raise ValueError('Point bundle digest mismatch')
+          PY
+      - name: Compare season and clock matched NWP environments
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/full-minute-research"
+          PYTHONPATH=. python scripts/research_nwp_matched_environment.py --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --point "$work/point" --out artifacts/full-minute-research/matched-nwp.json
+      - name: Publish aggregate QC and research only
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5d1c-matched-environment
+          path: artifacts/full-minute-research/*.json
+          if-no-files-found: error
+          retention-days: 30
+      - name: Remove temporary source observations
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/full-minute-research" "$RUNNER_TEMP/full-minute-research.conf"
