@@ -1,0 +1,32 @@
+{
+  "schema": "wawp-phase6b-protocol-v1",
+  "status": "exploratory_candidate_manual_authorization_required",
+  "repository": "anzthebest0-cpu/wawp-forecast-engine",
+  "branch": "codex/local-weather-signature-research",
+  "archive_end_utc": "2026-11-23",
+  "train": "2025 Jan-Sep WITA",
+  "selection": "2025 Oct-Dec WITA",
+  "test": "2026 WITA reused",
+  "thresholds_mm": [
+    0.1,
+    0.5,
+    1.5
+  ],
+  "horizons_min": [
+    15,
+    30,
+    60
+  ],
+  "hourly_label": "direct_interval_ending_hour_same_source",
+  "parallel_workers": 4,
+  "minimum_public_n": 100,
+  "minimum_public_events": 20,
+  "minimum_public_event_days": 15,
+  "raw_archive_cap_bytes": 130000000,
+  "retention_days": 7,
+  "secret_name": "WAWP_RESEARCH_6B_CI_APPROVAL",
+  "environment": "wawp-research-6b",
+  "production_allowed": false,
+  "locked_atmospheric_allowed": false,
+  "default_real_execution": false
+}

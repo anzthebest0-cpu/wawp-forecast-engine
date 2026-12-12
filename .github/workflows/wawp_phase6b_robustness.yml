@@ -1,0 +1,132 @@
+name: WAWP Phase 6B Parallel Historical Robustness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_phase6b_robustness.yml'
+      - 'scripts/research_historical_robustness.py'
+      - 'tests/test_research_historical_robustness.py'
+      - 'audit/local_weather_signatures/PHASE6B_PROTOCOL.json'
+  workflow_dispatch:
+    inputs:
+      execute_real:
+        description: Execute authorized historical robustness experiment
+        type: boolean
+        default: false
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  readiness:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 scikit-learn==1.6.1
+      - run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_fixed_clock_prediction.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_historical_robustness.py -v
+          PYTHONPATH=. python scripts/research_historical_robustness.py --mode readiness
+  real-shared-archive:
+    needs: readiness
+    if: github.event_name == 'workflow_dispatch' && inputs.execute_real == true && github.ref == 'refs/heads/codex/local-weather-signature-research'
+    environment: wawp-research-6b
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 scikit-learn==1.6.1
+      - name: Authorize before any station retrieval
+        env:
+          WAWP_RESEARCH_6B_CI_APPROVAL: ${{ secrets.WAWP_RESEARCH_6B_CI_APPROVAL }}
+        run: PYTHONPATH=. python scripts/research_historical_robustness.py --mode gate
+      - name: Retrieve original observations read-only
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/phase6b-private"
+          exec > "$RUNNER_TEMP/phase6b-private/retrieval.log" 2>&1
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone zstd
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/phase6b-private"
+          mkdir -p "$work/drive" "$work/release"
+          export RCLONE_CONFIG="$RUNNER_TEMP/phase6b-private.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          rclone lsjson wawp:awos-inbox --files-only --hash > "$work/inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'inventory.json').read_text())
+          selected=[r for r in rows if (re.fullmatch(r'000HLY\.\d{6}\.dat',r['Name']) and '202412'<=r['Name'].split('.')[1]<='202611') or (re.fullmatch(r'000OneMinute\.\d{8}\.dat',r['Name']) and '20241231'<=r['Name'].split('.')[1]<='20261123')]
+          if sum(r['Size'] for r in selected)>100_000_000:raise ValueError('Drive listed byte cap')
+          names=[r['Name'] for r in selected]
+          if len(names)!=len(set(names)):raise ValueError('duplicate Drive filenames')
+          if sum(n.startswith('000OneMinute') for n in names)<550:raise ValueError('Drive inventory below last verified count')
+          (w/'selected.json').write_text(json.dumps(selected))
+          (w/'files.txt').write_text('\n'.join(names)+'\n')
+          print('Selected original Drive files:',len(names),flush=True)
+          PY
+          rclone copy wawp:awos-inbox "$work/drive" --files-from "$work/files.txt" --transfers 8 --checkers 8 --retries 3 --log-level ERROR
+          python - "$work" <<'PY'
+          import hashlib,json,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]); rows=json.loads((w/'selected.json').read_text())
+          for row in rows:
+              p=w/'drive'/row['Name']
+              if not p.is_file() or p.stat().st_size!=row['Size']:raise ValueError('incomplete Drive download')
+              hashes=row.get('Hashes') or {}
+              if hashes.get('MD5') and hashlib.md5(p.read_bytes()).hexdigest()!=hashes['MD5']:raise ValueError('Drive digest mismatch')
+          print('Verified Drive file count:',len(rows),flush=True)
+          PY
+          gh release view awos-inbox --repo "$GITHUB_REPOSITORY" --json assets > "$work/release-inventory.json"
+          python - "$work" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          w=Path(sys.argv[1]);a=json.loads((w/'release-inventory.json').read_text())['assets'];s=[x for x in a if re.fullmatch(r'000HLY\.\d{6}\.dat',x['name']) or (re.fullmatch(r'000OneMinute\.\d{8}\.dat',x['name']) and '20241231'<=x['name'].split('.')[1]<='20261123')]
+          if sum(x['size'] for x in s)+sum(x['Size'] for x in json.loads((w/'selected.json').read_text()))>130_000_000:raise ValueError('station source listed byte cap')
+          PY
+          gh release download awos-inbox --repo "$GITHUB_REPOSITORY" --pattern '000OneMinute.2025*.dat' --pattern '000OneMinute.2026*.dat' --pattern '000OneMinute.20241231.dat' --pattern '000HLY.*.dat' --dir "$work/release"
+          test "$(find "$work/release" -maxdepth 1 -name '000OneMinute.*.dat' | wc -l)" -ge 1
+          rclone copyto wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst "$work/checkpoint.db.zst" --log-level ERROR
+      - name: Collect once and run four parallel workers
+        env:
+          WAWP_RESEARCH_6B_CI_APPROVAL: ${{ secrets.WAWP_RESEARCH_6B_CI_APPROVAL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/phase6b-private"
+          PYTHONPATH=. python scripts/research_historical_robustness.py --mode execute --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --out artifacts/phase6b/aggregate.json > "$work/analysis.log" 2>&1 || { echo 'Historical experiment failed; private details withheld.'; exit 1; }
+      - name: Remove temporary source observations
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/phase6b-private" "$RUNNER_TEMP/phase6b-private.conf"
+      - name: Release explicitly authorized aggregates only
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase6b-authorized-aggregate
+          path: artifacts/phase6b/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
