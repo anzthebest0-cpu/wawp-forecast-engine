@@ -54,3 +54,12 @@ class BinaryHeader(unittest.TestCase):
         with self.assertRaises(ValueError):calibration(bad)
     def test_nonfinite_gain_rejected(self):
         with self.assertRaises(ValueError):calibration(self.block(float("nan")))
+
+class ReuseContract(unittest.TestCase):
+    def test_reject_incomplete(self):
+        from scripts.research_satellite_method import reuse_single
+        with self.assertRaises(ValueError):reuse_single({"status":"incomplete"})
+    def test_reject_wrong_transfer(self):
+        from scripts.research_satellite_method import reuse_single,BBOX
+        report=dict(schema="wawp-phase5r4b2r2-satellite-method-v1",status="single_frame_repair_pass",validation_scope="single_public_reference",planned_frames=1,validated_frames=1,bbox=BBOX,transfer_bytes=1,results=[{}])
+        with self.assertRaises(ValueError):reuse_single(report)

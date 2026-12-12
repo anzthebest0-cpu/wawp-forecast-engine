@@ -166,16 +166,45 @@ def frame(date,clock,station,refpath):
             a=rrr["diagnostics"][str(radius)]["native_pixel_area_km2"]
             if not .85<=a/(np.pi*radius**2)<=1.15:raise ValueError("station disk area support outside tolerance")
     return dict(date=date,clock=clock,platform=platform,status="validated",segment=6,compressed_bytes=size,bzip2_streams=streams,nominal_scan=scan,hsd_timing=times,sub_lon=sub_lon,calibration_gain=cal["gain"],calibration_offset=cal["offset"],calibration_wavelength_um=cal["wave"]*1e6,calibration_valid_bits=cal["bits"],regional_pixels=int(geo.sum()),regional_invalid_count_pixels=0,regional_nonpositive_radiances=0,whole_segment_invalid_counts=full_invalid,whole_segment_nonpositive_valid_counts=full_nonpositive,manual_bt_max_error_K=error,cropped_inversion_warnings=[str(x.message)[:200] for x in local_warn],native_log_warnings=sum("invalid value encountered in log" in str(x.message) for x in native_warn),pixel_area_km2=dict(min=float(weights.min()),max=float(weights.max()),mean=float(weights.mean())),boundary_distance_km=margin,height_scenarios=results)
+def reuse_single(report):
+    """Validate prior R2a aggregate contract before avoiding duplicate retrieval."""
+    if (report.get("schema"),report.get("status"),report.get("validation_scope"),report.get("planned_frames"),report.get("validated_frames"))!=("wawp-phase5r4b2r2-satellite-method-v1","single_frame_repair_pass","single_public_reference",1,1):
+        raise ValueError("prior single-frame report contract")
+    if tuple(report.get("bbox",[]))!=BBOX or report.get("transfer_bytes")!=3098191 or len(report.get("results",[]))!=1 or report.get("station_basis")!="official airport reference, AWOS surveyed position unverified":
+        raise ValueError("prior reference or transfer mismatch")
+    x=report["results"][0]
+    if (x.get("date"),x.get("clock"),x.get("platform"),x.get("status"),x.get("segment"),x.get("regional_pixels"),x.get("regional_invalid_count_pixels"),x.get("regional_nonpositive_radiances"))!=("20260415","0600","Himawari-9","validated",6,82490,0,0):
+        raise ValueError("prior frame identity or quality mismatch")
+    if x.get("cropped_inversion_warnings")!=[] or not 0<=x.get("manual_bt_max_error_K",float("inf"))<=.001 or x.get("transfer_bytes")!=report["transfer_bytes"]:
+        raise ValueError("prior calibration quality mismatch")
+    if set(x["height_scenarios"])!={str(h) for h in HEIGHTS}:
+        raise ValueError("prior height scenario mismatch")
+    for h in HEIGHTS:
+        v=x["height_scenarios"][str(h)]["diagnostics"]
+        for rad in RADII:
+            d=v[str(rad)]
+            if not 150<=d["p10_K"]<=350 or d["pixels"]<100 or not .85<=d["native_pixel_area_km2"]/(np.pi*rad**2)<=1.15:
+                raise ValueError("prior disk coverage mismatch")
+    return dict(x,reused_from_run=48925141365,reused_from_artifact=16595760727)
+
 def main():
     p=argparse.ArgumentParser()
     for k in ("reference","metadata","out"):p.add_argument("--"+k,type=Path,required=True)
     p.add_argument("--single-frame",action="store_true",help="R2a repair gate: only H9 reference 20260415 0600")
+    p.add_argument("--reuse-single",type=Path,help="Reuse verified R2a aggregate instead of downloading H9 0600 again")
     a=p.parse_args();meta=json.loads(a.metadata.read_text());arp=meta["airport_reference"];station=(arp["latitude_deg"],arp["longitude_deg"])
     results=[]
     planned=[("20260415","0600")] if a.single_frame else [(date,clock) for date in DATES for clock in CLOCKS]
-    if a.single_frame:
-        global CAP
-        CAP=5_000_000
+    global CAP
+    if a.single_frame and a.reuse_single:raise ValueError("conflicting validation modes")
+    if a.single_frame:CAP=5_000_000
+    if a.reuse_single:
+        if station!=(-4.344988888888889,121.522175):raise ValueError("airport reference changed since R2a")
+        CAP=23_000_000
+        reused=reuse_single(json.loads(a.reuse_single.read_text()))
+        results.append(reused)
+        planned=[p for p in planned if p!=(reused["date"],reused["clock"])]
+        print(json.dumps(dict(reused_frame=True,source_run=48925141365,source_artifact=16595760727,avoided_transfer_bytes=reused["transfer_bytes"])),flush=True)
     for date,clock in planned:
             before=used
             try:
@@ -189,8 +218,10 @@ def main():
         a1=next(x for x in results if x["date"]==date and x["clock"]=="0700")
         if a0["status"]==a1["status"]=="validated":
             trajectories.append(dict(date=date,delta_p10_50km_K={str(h):a1["height_scenarios"][str(h)]["diagnostics"]["50"]["p10_K"]-a0["height_scenarios"][str(h)]["diagnostics"]["50"]["p10_K"] for h in HEIGHTS}))
-    status=("single_frame_repair_pass" if a.single_frame else "technical_pass") if len(results)==len(planned) and all(x["status"]=="validated" and not x["cropped_inversion_warnings"] for x in results) else "incomplete"
-    report=dict(schema="wawp-phase5r4b2r2-satellite-method-v1",status=status,station_basis="official airport reference, AWOS surveyed position unverified",bbox=BBOX,planned_frames=len(planned),validation_scope="single_public_reference" if a.single_frame else "six_public_frames",validated_frames=sum(x["status"]=="validated" for x in results),transfer_bytes=used,budget_bytes=CAP,results=results,within_case_60min_public_examples=trajectories,notes=["Single public reference for parser repair, or two dates with three frames each for full validation; no rainfall labels or private archive. Native counts cropped before independent header-coefficient Planck inversion; compare Satpy BT. Whole-segment invalid counts do not prove precise source of native warnings.","WGS84 native pixel quadrilateral areas; height scenarios shift apparent pixel centers toward nominal SSP using spherical viewing geometry, not retrieved cloud heights; weights remain native footprints, not exact cloud-height area Jacobians.","150 km nearest-cold search right-censored; station disks 25/50/100 km; no 200km clipped search. Regional geometry invariant and boundary margin checked, not universal archive proof.","Block9 sampled times, not receipt timestamps. Fixed public examples demonstrate within-case statistic only, no rainfall association. No external matched case data, station observation, production or R2 changes."])
+    results.sort(key=lambda x:(x["date"],x["clock"]))
+    expected_count=1 if a.single_frame else 6
+    status=("single_frame_repair_pass" if a.single_frame else "technical_pass") if len(results)==expected_count and all(x["status"]=="validated" and not x["cropped_inversion_warnings"] for x in results) else "incomplete"
+    report=dict(schema="wawp-phase5r4b2r2-satellite-method-v1",status=status,station_basis="official airport reference, AWOS surveyed position unverified",bbox=BBOX,planned_frames=expected_count,new_frames_planned=len(planned),reused_frames=int(bool(a.reuse_single)),reused_transfer_bytes=sum(x["transfer_bytes"] for x in results if "reused_from_run" in x),validation_scope="single_public_reference" if a.single_frame else "six_public_frames",validated_frames=sum(x["status"]=="validated" for x in results),transfer_bytes=used,total_combined_public_transfer_bytes=used+sum(x["transfer_bytes"] for x in results if "reused_from_run" in x),budget_bytes=CAP,results=results,within_case_60min_public_examples=trajectories,notes=["Single public reference for parser repair, or two dates with three frames each for full validation. R2b reuses R2a aggregate without redecoding that frame; transfer_bytes refers to this run only. No rainfall labels or private archive. Native counts cropped before independent header-coefficient Planck inversion; compare Satpy BT. Whole-segment invalid counts do not prove precise source of native warnings.","WGS84 native pixel quadrilateral areas; height scenarios shift apparent pixel centers toward nominal SSP using spherical viewing geometry, not retrieved cloud heights; weights remain native footprints, not exact cloud-height area Jacobians.","150 km nearest-cold search right-censored; station disks 25/50/100 km; no 200km clipped search. Regional geometry invariant and boundary margin checked, not universal archive proof.","Block9 sampled times, not receipt timestamps. Fixed public examples demonstrate within-case statistic only, no rainfall association. No external matched case data, station observation, production or R2 changes."])
     out=Path(a.out);out.mkdir(parents=True,exist_ok=True);(out/"satellite_method.json").write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
     print(json.dumps({k:v for k,v in report.items() if k!="results"},allow_nan=False),flush=True)
     if status not in ("technical_pass","single_frame_repair_pass"):raise SystemExit(1)

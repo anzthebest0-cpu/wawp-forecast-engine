@@ -1,4 +1,4 @@
-name: WAWP Phase 5R4B2R2a Single Frame Calibration Repair
+name: WAWP Phase 5R4B2R2b Complete Public Satellite Validation
 on:
   push:
     branches: [codex/local-weather-signature-research]
@@ -42,13 +42,21 @@ jobs:
           gh run download 48805987213 --repo "$GITHUB_REPOSITORY" --name wawp-phase5r4b0a-himawari-repair --dir "$RUNNER_TEMP/segment-reference"
           test -s "$RUNNER_TEMP/segment-reference/20251015_himawari.npz"
           test -s "$RUNNER_TEMP/segment-reference/20260415_himawari.npz"
-      - name: Validate one public H9 reference after signed gain repair
-        run: PYTHONPATH=. python scripts/research_satellite_method.py --reference "$RUNNER_TEMP/segment-reference" --metadata audit/local_weather_signatures/wawp_station_metadata.json --out artifacts/satellite-method --single-frame
+      - name: Retrieve successful single-frame aggregate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/segment-reference/prior"
+          gh run download 48925141365 --repo "$GITHUB_REPOSITORY" --name wawp-phase5r4b2r2a-single-frame-repair --dir "$RUNNER_TEMP/segment-reference/prior"
+          test -s "$RUNNER_TEMP/segment-reference/prior/satellite_method.json"
+      - name: Validate five remaining public frames and combine results
+        run: PYTHONPATH=. python scripts/research_satellite_method.py --reference "$RUNNER_TEMP/segment-reference" --metadata audit/local_weather_signatures/wawp_station_metadata.json --out artifacts/satellite-method --reuse-single "$RUNNER_TEMP/segment-reference/prior/satellite_method.json"
       - name: Publish aggregate equivalence diagnostics
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: wawp-phase5r4b2r2a-single-frame-repair
+          name: wawp-phase5r4b2r2b-complete-public-validation
           path: artifacts/satellite-method/satellite_method.json
           if-no-files-found: warn
           retention-days: 30
