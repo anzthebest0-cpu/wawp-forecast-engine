@@ -1,0 +1,44 @@
+name: WAWP Phase 5R4B2R4a Synthetic Integrated Features
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_multiscale_integrated_features.yml'
+      - 'scripts/research_integrated_features.py'
+      - 'tests/test_research_integrated_features.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wawp-multiscale-integrated-synthetic
+  cancel-in-progress: false
+jobs:
+  synthetic-only:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install validated numerical dependencies
+        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0'
+      - name: Run component and integration regression tests
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_spherical_ops.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_satellite_method.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_multiscale_inference.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_integrated_features.py -v
+      - name: Execute synthetic pilot only
+        run: PYTHONPATH=. python scripts/research_integrated_features.py --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --out artifacts/integrated-features/synthetic.json
+      - name: Publish synthetic aggregate only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5r4b2r4a-synthetic-integrated
+          path: artifacts/integrated-features/synthetic.json
+          if-no-files-found: warn
+          retention-days: 30
