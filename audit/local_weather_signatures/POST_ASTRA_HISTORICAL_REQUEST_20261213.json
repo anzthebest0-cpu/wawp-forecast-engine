@@ -1,0 +1,17 @@
+{
+  "schema": "wawp-post-astra-historical-request-v1",
+  "parent_sha": "143bca3cfe94c7d92a4494c73e937680773bf9df",
+  "commit_message": "Execute one bounded post-Astra historical calibration and lag comparison",
+  "scope": [
+    "existing_original_hourly_and_minute_observations",
+    "existing_original_nwp_cycle_bundles",
+    "existing_verified_checkpoint"
+  ],
+  "basis": "user_confirmed_next_actual_historical_experiments_under_existing_scope",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}
