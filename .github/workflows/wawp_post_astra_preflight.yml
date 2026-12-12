@@ -1,0 +1,56 @@
+name: WAWP Post-Astra Corrective Parallel Preflight
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'scripts/research_astra_*.py'
+      - 'tests/test_research_astra_*.py'
+      - 'audit/local_weather_signatures/POST_ASTRA_DECISION_REGISTER.md'
+      - '.github/workflows/wawp_post_astra_preflight.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  clock-and-hybrid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_clock_v2.py -v
+  constrained-calibration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_calibration.py -v
+  aggregate-evidence-and-nwp-diagnosis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Recover pinned aggregate-only evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/astra-evidence"
+          mkdir -p "$work"
+          trap 'rm -rf "$work"' EXIT
+          for pair in b1:16476564086 b2:16591335656 a8:16621511311 a6b:16611644210 a6c:16614831038; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/${pair#*:}/zip" > "$work/${pair%:*}.zip"
+          done
+          python scripts/research_astra_evidence.py "$work" artifacts/post-astra
+          cp audit/local_weather_signatures/POST_ASTRA_DECISION_REGISTER.md artifacts/post-astra/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-post-astra-evidence
+          path: artifacts/post-astra/
+          if-no-files-found: error
+          retention-days: 7
