@@ -1,0 +1,27 @@
+{
+  "schema": "wawp-research-station-metadata-v1",
+  "station": "WAWP",
+  "airport_reference": {
+    "latitude_deg": -4.344988888888889,
+    "longitude_deg": 121.522175,
+    "source": "https://hubud.kemenhub.go.id/upbu/sangia-nibandera/data/bandara",
+    "source_checked": "2026-12-12",
+    "status": "official_airport_reference_only",
+    "datum": "not explicitly verified from AIP"
+  },
+  "awos_coordinates": null,
+  "barometer_elevation_m_amsl": null,
+  "rain_gauge_model": null,
+  "rain_gauge_tip_mm": null,
+  "rain_gauge_calibration_records": null,
+  "logger_reset_documentation": null,
+  "logger_clock_verification": null,
+  "coastline_normal": null,
+  "independent_gauge_archive": null,
+  "metar_speci_archive": null,
+  "notes": [
+    "ARP is not the surveyed AWOS position. Do not use provisional field elevation as barometer elevation.",
+    "Minute parser scales encoded integer QNH and RA by 10; this is an observed format contract, not proof of physical resolution or sensor accuracy.",
+    "No physical station metadata invented. Locked external case extraction remains prohibited until reviewed."
+  ]
+}
