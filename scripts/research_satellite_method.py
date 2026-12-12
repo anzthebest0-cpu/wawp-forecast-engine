@@ -29,12 +29,14 @@ def blocks(raw,h):
         out[n]=memoryview(raw)[pos:pos+size];pos+=size
     return out
 def calibration(b):
+    if len(b)<107 or b[0]!=5 or struct.unpack_from("<H",b,1)[0]!=len(b) or struct.unpack_from("<H",b,3)[0]!=13:raise ValueError("invalid B13 calibration block layout")
     wave=struct.unpack_from("<d",b,5)[0]*1e-6
     bits,err,space=struct.unpack_from("<HHH",b,13)
     gain,offset=struct.unpack_from("<dd",b,19)
     c0,c1,c2,_,_,_,c,h,k=struct.unpack_from("<9d",b,35)
-    if not (10e-6<wave<11e-6 and gain>0 and 1<=bits<=16 and c>0 and h>0 and k>0):raise ValueError("invalid IR coefficients")
     if not np.isfinite([wave,gain,offset,c0,c1,c2,c,h,k]).all():raise ValueError("nonfinite calibration")
+    # HSD IR count-to-radiance gain is signed; negative gains are legitimate.
+    if not (10e-6<wave<11e-6 and gain!=0 and 1<=bits<=16 and err!=space and 2.99e8<c<3.01e8 and 6.62e-34<h<6.64e-34 and 1.37e-23<k<1.40e-23):raise ValueError(f"invalid IR coefficients: wavelength_m={wave}, gain={gain}, bits={bits}, c={c}, h={h}, k={k}")
     return dict(wave=wave,bits=bits,error_count=err,space_count=space,gain=gain,offset=offset,c0=c0,c1=c1,c2=c2,c=c,h=h,k=k)
 def radiance(counts,cal):
     a=np.asarray(counts,float)
@@ -163,14 +165,18 @@ def frame(date,clock,station,refpath):
         for radius in RADII:
             a=rrr["diagnostics"][str(radius)]["native_pixel_area_km2"]
             if not .85<=a/(np.pi*radius**2)<=1.15:raise ValueError("station disk area support outside tolerance")
-    return dict(date=date,clock=clock,platform=platform,status="validated",segment=6,compressed_bytes=size,bzip2_streams=streams,nominal_scan=scan,hsd_timing=times,sub_lon=sub_lon,regional_pixels=int(geo.sum()),regional_invalid_count_pixels=0,regional_nonpositive_radiances=0,whole_segment_invalid_counts=full_invalid,whole_segment_nonpositive_valid_counts=full_nonpositive,manual_bt_max_error_K=error,cropped_inversion_warnings=[str(x.message)[:200] for x in local_warn],native_log_warnings=sum("invalid value encountered in log" in str(x.message) for x in native_warn),pixel_area_km2=dict(min=float(weights.min()),max=float(weights.max()),mean=float(weights.mean())),boundary_distance_km=margin,height_scenarios=results)
+    return dict(date=date,clock=clock,platform=platform,status="validated",segment=6,compressed_bytes=size,bzip2_streams=streams,nominal_scan=scan,hsd_timing=times,sub_lon=sub_lon,calibration_gain=cal["gain"],calibration_offset=cal["offset"],calibration_wavelength_um=cal["wave"]*1e6,calibration_valid_bits=cal["bits"],regional_pixels=int(geo.sum()),regional_invalid_count_pixels=0,regional_nonpositive_radiances=0,whole_segment_invalid_counts=full_invalid,whole_segment_nonpositive_valid_counts=full_nonpositive,manual_bt_max_error_K=error,cropped_inversion_warnings=[str(x.message)[:200] for x in local_warn],native_log_warnings=sum("invalid value encountered in log" in str(x.message) for x in native_warn),pixel_area_km2=dict(min=float(weights.min()),max=float(weights.max()),mean=float(weights.mean())),boundary_distance_km=margin,height_scenarios=results)
 def main():
     p=argparse.ArgumentParser()
     for k in ("reference","metadata","out"):p.add_argument("--"+k,type=Path,required=True)
+    p.add_argument("--single-frame",action="store_true",help="R2a repair gate: only H9 reference 20260415 0600")
     a=p.parse_args();meta=json.loads(a.metadata.read_text());arp=meta["airport_reference"];station=(arp["latitude_deg"],arp["longitude_deg"])
     results=[]
-    for date in DATES:
-        for clock in CLOCKS:
+    planned=[("20260415","0600")] if a.single_frame else [(date,clock) for date in DATES for clock in CLOCKS]
+    if a.single_frame:
+        global CAP
+        CAP=5_000_000
+    for date,clock in planned:
             before=used
             try:
                 x=frame(date,clock,station,a.reference/f"{date}_himawari.npz")
@@ -178,14 +184,14 @@ def main():
             x["transfer_bytes"]=used-before;results.append(x)
             print(json.dumps({k:v for k,v in x.items() if k!="height_scenarios"},allow_nan=False),flush=True)
     trajectories=[]
-    for date in DATES:
+    for date in (() if a.single_frame else DATES):
         a0=next(x for x in results if x["date"]==date and x["clock"]=="0600")
         a1=next(x for x in results if x["date"]==date and x["clock"]=="0700")
         if a0["status"]==a1["status"]=="validated":
             trajectories.append(dict(date=date,delta_p10_50km_K={str(h):a1["height_scenarios"][str(h)]["diagnostics"]["50"]["p10_K"]-a0["height_scenarios"][str(h)]["diagnostics"]["50"]["p10_K"] for h in HEIGHTS}))
-    status="technical_pass" if all(x["status"]=="validated" and not x["cropped_inversion_warnings"] for x in results) else "incomplete"
-    report=dict(schema="wawp-phase5r4b2r2-satellite-method-v1",status=status,station_basis="official airport reference, AWOS surveyed position unverified",bbox=BBOX,planned_frames=6,validated_frames=sum(x["status"]=="validated" for x in results),transfer_bytes=used,budget_bytes=CAP,results=results,within_case_60min_public_examples=trajectories,notes=["Two fixed public reference dates, three frames each; no rainfall labels or private archive. Native counts cropped before independent header-coefficient Planck inversion; compare Satpy BT. Whole-segment invalid counts do not prove precise source of native warnings.","WGS84 native pixel quadrilateral areas; height scenarios shift apparent pixel centers toward nominal SSP using spherical viewing geometry, not retrieved cloud heights; weights remain native footprints, not exact cloud-height area Jacobians.","150 km nearest-cold search right-censored; station disks 25/50/100 km; no 200km clipped search. Regional geometry invariant and boundary margin checked, not universal archive proof.","Block9 sampled times, not receipt timestamps. Fixed public examples demonstrate within-case statistic only, no rainfall association. No external matched case data, station observation, production or R2 changes."])
+    status=("single_frame_repair_pass" if a.single_frame else "technical_pass") if len(results)==len(planned) and all(x["status"]=="validated" and not x["cropped_inversion_warnings"] for x in results) else "incomplete"
+    report=dict(schema="wawp-phase5r4b2r2-satellite-method-v1",status=status,station_basis="official airport reference, AWOS surveyed position unverified",bbox=BBOX,planned_frames=len(planned),validation_scope="single_public_reference" if a.single_frame else "six_public_frames",validated_frames=sum(x["status"]=="validated" for x in results),transfer_bytes=used,budget_bytes=CAP,results=results,within_case_60min_public_examples=trajectories,notes=["Single public reference for parser repair, or two dates with three frames each for full validation; no rainfall labels or private archive. Native counts cropped before independent header-coefficient Planck inversion; compare Satpy BT. Whole-segment invalid counts do not prove precise source of native warnings.","WGS84 native pixel quadrilateral areas; height scenarios shift apparent pixel centers toward nominal SSP using spherical viewing geometry, not retrieved cloud heights; weights remain native footprints, not exact cloud-height area Jacobians.","150 km nearest-cold search right-censored; station disks 25/50/100 km; no 200km clipped search. Regional geometry invariant and boundary margin checked, not universal archive proof.","Block9 sampled times, not receipt timestamps. Fixed public examples demonstrate within-case statistic only, no rainfall association. No external matched case data, station observation, production or R2 changes."])
     out=Path(a.out);out.mkdir(parents=True,exist_ok=True);(out/"satellite_method.json").write_text(json.dumps(report,indent=2,allow_nan=False)+"\n")
     print(json.dumps({k:v for k,v in report.items() if k!="results"},allow_nan=False),flush=True)
-    if status!="technical_pass":raise SystemExit(1)
+    if status not in ("technical_pass","single_frame_repair_pass"):raise SystemExit(1)
 if __name__=="__main__":main()

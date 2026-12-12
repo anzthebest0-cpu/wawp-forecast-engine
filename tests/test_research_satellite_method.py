@@ -1,6 +1,6 @@
-import unittest
+import unittest,struct
 import numpy as np
-from scripts.research_satellite_method import radiance,invert,weighted_quantile,geometry,coverage_margin,metrics
+from scripts.research_satellite_method import calibration,radiance,invert,weighted_quantile,geometry,coverage_margin,metrics
 class TestMethods(unittest.TestCase):
     def test_quantile(self):
         self.assertEqual(weighted_quantile([1,2,3],[1,8,1],.5),2)
@@ -25,3 +25,32 @@ class TestMethods(unittest.TestCase):
     def test_censored(self):
         x=metrics(np.full(150,280.),np.ones(150),np.arange(150)/10)
         self.assertTrue(x["nearest_235"]["right_censored"]);self.assertEqual(x["nearest_235"]["distance_km"],150)
+
+class BinaryHeader(unittest.TestCase):
+    def block(self,gain=-.0037,offset=15.2):
+        # Construct the JMA block independently with the documented packed fields.
+        return struct.pack("<BHHdHHHdd9d40s",5,147,13,10.4073,14,65535,65534,gain,offset,-.116127314574,1.00099153832,-1.76961091571e-6,0.,1.,0.,299792458.,6.62606957e-34,1.3806488e-23,b"")
+    def test_signed_gain_binary(self):
+        b=self.block()
+        self.assertEqual(len(b),147)
+        cal=calibration(b)
+        self.assertEqual(cal["gain"],-.0037)
+        self.assertEqual(cal["offset"],15.2)
+        self.assertEqual(cal["error_count"],65535)
+        self.assertEqual(cal["space_count"],65534)
+        self.assertAlmostEqual(cal["wave"],10.4073e-6)
+        self.assertAlmostEqual(cal["c"],299792458.)
+        rad,ok=radiance([0,1000,2000,5000,65535,65534],cal)
+        np.testing.assert_allclose(rad[:4],[15.2,11.5,7.8,-3.3])
+        self.assertEqual(ok.tolist(),[True,True,True,True,False,False])
+        np.testing.assert_allclose(invert(rad[:3],cal),[330.978979,310.524688,285.845017],atol=.0002)
+        with self.assertRaises(ValueError):invert(rad[:4],cal)
+    def test_zero_gain_rejected(self):
+        with self.assertRaises(ValueError):calibration(self.block(0))
+    def test_truncated_and_wrong_band(self):
+        b=self.block()
+        with self.assertRaises(ValueError):calibration(b[:-1])
+        bad=bytearray(b);struct.pack_into("<H",bad,3,12)
+        with self.assertRaises(ValueError):calibration(bad)
+    def test_nonfinite_gain_rejected(self):
+        with self.assertRaises(ValueError):calibration(self.block(float("nan")))
