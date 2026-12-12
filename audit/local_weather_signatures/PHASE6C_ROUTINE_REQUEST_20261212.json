@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-phase6c-routine-request-v1",
+  "scope": "historical_6c_only",
+  "protocol_sha256": "b715ee8ea5a94edec5243d3fa045a1ce9d81fa7cf757730f8a49d27f8e326344",
+  "parent_sha": "efe68779b5b6b53baf39ed550762d26b9d2ed649",
+  "commit_message": "Execute one routine historical Phase 6C parallel interpretation experiment",
+  "execution": "one_commit_push_only",
+  "basis": "user_requested_next_routine_historical_parallel_research_under_previously_confirmed_scope",
+  "institutional_authority_independently_verified": false,
+  "release": "restricted_aggregate_statistics_only",
+  "no_new_raw_publication": true,
+  "no_durable_pair_storage": true,
+  "no_locked_atmospheric_access": true,
+  "no_production_changes": true
+}

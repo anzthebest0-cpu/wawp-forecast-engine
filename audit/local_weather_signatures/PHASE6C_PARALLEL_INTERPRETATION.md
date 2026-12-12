@@ -1,0 +1,7 @@
+# Phase 6C: parallel retrospective interpretation
+Proceed under previously confirmed routine historical scope, user requested continuation. One archive collection, 4 independent workers. P6 remains gated. Existing 6B protocol pinned; 2025 Jan-Sep train, Oct-Dec selection, 2026 reused test; 0.5 mm primary; 15/30/60 and direct hourly 60. No independent prospective claims.
+1. Train/evaluate dry-antecedent subset; proxy, not onset timestamp. Preserve minimum training/support thresholds.
+2. Fit fixed-slope intercept calibration to 2025 selection predictions only. Compare calibrated state, raw/residual pressure, wind, thermo, and each model before/after calibration; no selection by 2026 performance.
+3. Three fixed 30-min pressure x T/Td/RH tendency products; compare state, additive, interaction logistic C=1. No causal attribution or test-driven feature selection.
+4. Pre Jan-Jun training vs Jul-Sep test with 64-min feature / 60-min target purge, compare separately pre-full -> post-2026; seasonal strata only with support. No causal relocation inference. Existing tide reference requires all original support; pre-to-pre raw-only design still conditions on reference eligibility.
+Nominal 14-day paired intervals, no multiplicity adjustment; descriptive only. No additional data source, archive storage, raw output or models. One-time push request, tests before archive access, restricted aggregate output, temporary cleanup. No P6/production changes. Public repo: scope relies on user confirmation; institutional authorization not independently verified. 
