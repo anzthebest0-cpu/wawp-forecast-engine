@@ -1,0 +1,73 @@
+name: WAWP Phase 6A Parallel Historical Evidence Audit
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_phase6a_parallel_evidence.yml'
+      - 'scripts/research_evidence_consolidation.py'
+      - 'tests/test_research_evidence_consolidation.py'
+      - 'audit/local_weather_signatures/PHASE6A_ARTIFACT_CATALOG.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wawp-phase6a-evidence
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        track: [rain, pressure, local, prediction, homogeneity]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate artifact and synthesis safeguards
+        run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_evidence_consolidation.py -v
+      - name: Review pinned existing public aggregates
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TRACK: ${{ matrix.track }}
+        run: PYTHONPATH=. python scripts/research_evidence_consolidation.py --track "$TRACK" --out "artifacts/phase6a/$TRACK/review.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase6a-review-${{ matrix.track }}
+          path: artifacts/phase6a/${{ matrix.track }}/review.json
+          if-no-files-found: error
+          retention-days: 30
+  synthesis:
+    needs: review
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: phase6a-review-*
+          path: "${{ runner.temp }}/phase6a"
+      - name: Join five evidence reviews
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/phase6a"
+          for track in rain pressure local prediction homogeneity; do mv "$root/phase6a-review-$track" "$root/$track"; done
+          PYTHONPATH=. python scripts/research_evidence_consolidation.py --track synthesis --inputs "$root" --out artifacts/phase6a-synthesis/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase6a-evidence-synthesis
+          path: artifacts/phase6a-synthesis/aggregate.json
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,60 @@
+{
+  "rain": [
+    {
+      "id": 16509559080,
+      "run": 48755958591,
+      "sha": "504a338ce15a7c353a609f5440875a794aa1984cc926f0610f08824881aef6ff",
+      "file": "minute-rain-validation.json",
+      "schema": "wawp-phase5r2c-minute-rain-validation-v1",
+      "size": 4466
+    },
+    {
+      "id": 16501397733,
+      "run": 48747833817,
+      "sha": "bf8d9656b94cc92924237a108e79942f8fee499981a57a1230658b8ab099a471",
+      "file": "hourly-episodes.json",
+      "schema": "wawp-phase5r2a-hourly-support-v1",
+      "size": 5043
+    }
+  ],
+  "pressure": [
+    {
+      "id": 16518015095,
+      "run": 48768314258,
+      "sha": "9951ddbf51320f85343de238deaeb948b5a79cdee9d3ce9553125326554416d7",
+      "file": "pressure-tides.json",
+      "schema": "wawp-phase5r3a-pressure-tides-v1",
+      "size": 5352
+    }
+  ],
+  "local": [
+    {
+      "id": 16522415112,
+      "run": 48777037096,
+      "sha": "f9377864e06fd4791823cf353cb109492ab079965cd1a3f09baf5c8f6252b416",
+      "file": "local-mechanisms.json",
+      "schema": "wawp-phase5r3bc-local-mechanisms-v1",
+      "size": 87129
+    }
+  ],
+  "prediction": [
+    {
+      "id": 16527062653,
+      "run": 48793600221,
+      "sha": "441c1effb60ef05a82d650bfc474b2a26f1cf0bc10e593d679a83858b647f990",
+      "file": "fixed-clock-prediction.json",
+      "schema": "wawp-phase5r3d-fixed-clock-v1",
+      "size": 25847
+    }
+  ],
+  "homogeneity": [
+    {
+      "id": 16604596578,
+      "run": 48944320394,
+      "sha": "a9201a8de5cd52483cba760e799b8071c7fd5631a4b8dcab325990720203e187",
+      "file": "aggregate.json",
+      "schema": "wawp-phase5r4b2r4b-p2-homogeneity-v2",
+      "size": 51780
+    }
+  ]
+}
