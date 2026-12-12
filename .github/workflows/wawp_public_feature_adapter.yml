@@ -1,0 +1,55 @@
+name: WAWP Phase 5R4B2R4b Public Feature Adapter Gate
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_public_feature_adapter.yml'
+      - 'scripts/research_public_feature_adapter.py'
+      - 'tests/test_research_public_feature_adapter.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wawp-public-feature-adapter
+  cancel-in-progress: false
+jobs:
+  public-only:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install validated dependencies
+        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1'
+      - name: Run adapter and integration regression tests
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_integrated_features.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_public_feature_adapter.py -v
+      - name: Retrieve previous public reference artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/public-adapter/reference" "$RUNNER_TEMP/public-adapter/prior"
+          gh run download 48805987213 --repo "$GITHUB_REPOSITORY" --name wawp-phase5r4b0a-himawari-repair --dir "$RUNNER_TEMP/public-adapter/reference"
+          gh run download 48928448016 --repo "$GITHUB_REPOSITORY" --name wawp-phase5r4b2r2b-complete-public-validation --dir "$RUNNER_TEMP/public-adapter/prior"
+          test -s "$RUNNER_TEMP/public-adapter/prior/satellite_method.json"
+      - name: Validate fixed public GFS and satellite adapters
+        run: PYTHONPATH=. python scripts/research_public_feature_adapter.py --reference "$RUNNER_TEMP/public-adapter/reference" --prior "$RUNNER_TEMP/public-adapter/prior/satellite_method.json" --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --out artifacts/public-adapter/aggregate.json
+      - name: Publish aggregate only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5r4b2r4b-public-adapter
+          path: artifacts/public-adapter/aggregate.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Cleanup public temporary references
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/public-adapter"

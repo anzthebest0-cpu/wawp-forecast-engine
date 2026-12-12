@@ -44,6 +44,9 @@ def verify_synthetic_manifest(manifest,expected,sources,pilot_digest,requested):
 def coastal_features(e,c,station):
     # Adapter contract: arrays already decoded, canonical axes, SI units verified upstream.
     if not all(x.get("synthetic") is True for x in (e,c)):raise ValueError("real data disabled")
+    return _coastal_calculations(e,c,station)
+def _coastal_calculations(e,c,station):
+    """Pure numerical kernel; caller must enforce input provenance and authorization."""
     lat=np.asarray(e["lat"],float);lon=np.asarray(e["lon"],float)
     if not np.array_equal(lat,c["lat"]) or not np.array_equal(lon,c["lon"]):raise ValueError("paired axes mismatch")
     if not np.array_equal(lat,np.arange(-6,.01,.25)) or not np.array_equal(lon,np.arange(119,124.01,.25)):raise ValueError("regional grid contract")
