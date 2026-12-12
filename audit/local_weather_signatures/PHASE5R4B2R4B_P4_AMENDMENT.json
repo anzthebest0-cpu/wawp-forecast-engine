@@ -1,0 +1,37 @@
+{
+  "schema": "wawp-phase5r4b2r4b-p4-exploratory-amendment-v1",
+  "status": "candidate_pending_local_authorization",
+  "base_protocol_sha256": "c3db68cf8be5850104e3adadf3864a5ddf1a27ef5237eb1289eb13959984cad6",
+  "eligible_sha256": "1f7d1ed868e301cb74ef78a06a09f9dd224e080db8229ebcc8c192a269c14d22",
+  "sources_sha256": "99f07ae10633e1113461559f2c04022c56f829af1569ea09ff2c09a5f72b682e",
+  "pilot_sha256": "36ec8c92cd90b2d3bfbaceeb1fbdc37b9e9727c587682eee700ada34fb57555b",
+  "pilot_pairs": 6,
+  "locked_pairs": 18,
+  "station_basis": "provisional_official_ARP_not_surveyed_AWOS",
+  "arp": [
+    -4.344988888888889,
+    121.522175
+  ],
+  "enabled_exploratory": [
+    "H1",
+    "H2",
+    "H3"
+  ],
+  "withheld": [
+    "H4"
+  ],
+  "wind_regime": "WITA_before_Oct2025_obstructed_Oct2025_uncertain_from_Nov2025_improved_reported",
+  "secondary": "descriptive_only_no_wind_pooling_no_imputation",
+  "timing": "nominal_plus_30min_assumption_not_receipt",
+  "rain_label": "hourly_anchor_internal_consistency_not_independent_verification",
+  "transfer_cap_bytes": 1300000000,
+  "storage_mode": "local_aggregate_only_no_pair_persistence",
+  "minimum_aggregate_n": 5,
+  "authorization": {
+    "real_pilot": false,
+    "locked": false,
+    "production": false,
+    "private_pair_storage": false,
+    "local_approval_required": true
+  }
+}
