@@ -1,0 +1,100 @@
+{
+  "schema": "wawp-phase5r4b2r3-protocol-v1",
+  "status": "candidate_frozen_for_synthetic_validation_not_authorization",
+  "eligible_manifest_sha256": "1f7d1ed868e301cb74ef78a06a09f9dd224e080db8229ebcc8c192a269c14d22",
+  "minute_sources_sha256": "99f07ae10633e1113461559f2c04022c56f829af1569ea09ff2c09a5f72b682e",
+  "pilot_digest": "36ec8c92cd90b2d3bfbaceeb1fbdc37b9e9727c587682eee700ada34fb57555b",
+  "cohorts": {
+    "pilot_6": 6,
+    "locked_18": 18
+  },
+  "expected_provenance": {
+    "pilot_6": {
+      "checkpoint_legacy": 5,
+      "original_hourly": 1
+    },
+    "locked_18": {
+      "checkpoint_legacy": 18,
+      "original_hourly": 0
+    }
+  },
+  "expected_year": {
+    "pilot_6": {
+      "2025": 3,
+      "2026": 3
+    },
+    "locked_18": {
+      "2025": 17,
+      "2026": 1
+    }
+  },
+  "primary": [
+    {
+      "id": "H1",
+      "feature": "bt_p10_50km_Aminus30_K",
+      "unit": "K",
+      "direction": -1,
+      "definition": "Unshifted native pixel center; area-weighted inverse empirical CDF p10 at nominal A-30 min; actual scan ends before A; conservative nominal end +20 min <= A. Event minus control."
+    },
+    {
+      "id": "H2",
+      "feature": "bt_p10_50km_delta_Aminus90_to_Aminus30_K",
+      "unit": "K",
+      "direction": -1,
+      "definition": "Within each member, area-weighted 50km p10(A-30) minus p10(A-90); then event minus control. Spatial percentile evolution, not tracked cloud-top cooling."
+    },
+    {
+      "id": "H3",
+      "feature": "q700_coastal_gkg",
+      "unit": "g/kg",
+      "direction": 1,
+      "definition": "GFS valid A, most recent cycle <=A-6h, same lead within pair; inclusive +/-1 degree box centered on verified station position, common paired finite terrain-valid mask and cos(latitude) weights; q converted kg/kg to g/kg."
+    },
+    {
+      "id": "H4",
+      "feature": "thetae_delta_A_to_Aplus30_K",
+      "unit": "K",
+      "direction": -1,
+      "definition": "Surface Bolton equivalent potential temperature at A+30 minus A from T,Td and verified station pressure or verified QNH reduction; then event minus control. Diagnostic post-anchor only."
+    }
+  ],
+  "secondary": [
+    "H1/H2 at assumed uniform heights 8/12/16 km; unshifted primary avoids pretending cloud height known",
+    "25/100 km disks and 150km censored proximity; no additional confirmatory testing",
+    "omega700/500, 850-500 wind shear, saturation deficit and local T/Td/q/VPD/pressure/wind joint response; only if archived fields/metadata validated"
+  ],
+  "inference": {
+    "primary_family_size": 4,
+    "alpha": 0.05,
+    "primary_test": "two-sided month-block sign flip of paired mean under blockwise sign symmetry; observational sensitivity, not randomized causal inference",
+    "companion": "exact pair sign test conditional on independent nonzero pairs; descriptive sensitivity only",
+    "min_primary_pairs": 15,
+    "min_month_blocks": 8,
+    "bootstrap_replicates": 10000,
+    "bootstrap_seed": 20261212,
+    "interval": "95% percentile pair and month-cluster bootstrap; conditional on sampling assumptions, no asymptotic or BCa precision claims",
+    "missing": "complete-case by metric; minimum 15/18 and 8 month blocks; preserve all pair identities; missing p included as 1 in Holm; no replacements or imputation",
+    "classification": "directional support/contradiction only when adjusted test passes AND month interval excludes zero in corresponding direction; otherwise inconclusive; practical negligible not assigned until independently justified equivalence bounds frozen",
+    "secondary": "descriptive only, no unadjusted significance claims",
+    "pooled": "exploratory n=24 estimates; no confirmatory p or adjusted p; pilot_6 descriptive only"
+  },
+  "privacy": {
+    "persistence": "private access-controlled storage only after explicit authorization; HMAC-SHA256 with secret key for pair and month IDs; no timestamps/raw logs; no public row artifacts; file mode 0600; protected retention mechanism not yet authorized",
+    "export": "aggregate summaries only; synthetic workflow may publish synthetic summaries; no real rows"
+  },
+  "gates": {
+    "synthetic_only": true,
+    "external_pilot_allowed": false,
+    "external_locked_allowed": false,
+    "production_allowed": false,
+    "station_metadata_verified": false,
+    "private_storage_approved": false,
+    "final_freeze_after_r4_review_required": true
+  },
+  "notes": [
+    "This is a candidate protocol freeze for code validation, not final preregistration. R4 may motivate revisions; freeze final before locked retrieval and disclose pilot-driven choices.",
+    "18 locked pairs are retrospective, not independently prospective; 2025 and 2026 previously studied.",
+    "Month blocks imperfect proxy for synoptic dependence; sensitivity not proof of independence.",
+    "Hourly label primary; candidate onset interval sensitivity only. No forecasting skill claims."
+  ]
+}
