@@ -9,9 +9,42 @@ class Homogeneity(unittest.TestCase):
         a={i:self.row((i/60+8)%24) for i in range(1440)}
         r,p,c=group_day(dt.date(2025,9,1),a,a)
         self.assertEqual(c["T"],1440);self.assertAlmostEqual(r["T_daily_mean"],28)
-        self.assertAlmostEqual(math.hypot(r["S2_cos"],r["S2_sin"]),1.5,places=2)
+        self.assertAlmostEqual(r["S2_cos"],1.5,places=9)
+        self.assertAlmostEqual(r["S2_sin"],0,places=9)
+        self.assertAlmostEqual(r["S1_cos"],0,places=9)
+        self.assertAlmostEqual(r["S1_sin"],0,places=9)
         self.assertAlmostEqual(r["wind_u_kt"],-4);self.assertAlmostEqual(r["wind_v_kt"],0)
         self.assertAlmostEqual(r["rain_snapshot_mean_mm"],.2)
+    def test_harmonic_amplitude_phase_uneven_coverage(self):
+        h=np.arange(1440)/60
+        y=(1011+.7*np.cos(2*np.pi*(h-5.25)/24)+1.4*np.cos(4*np.pi*(h-9.5)/24)).reshape(24,60)
+        # Unequal missing minutes by hour, all 24 hours still supported.
+        for hour in range(24):
+            y[hour,:hour%9]=np.nan
+        c=pressure_harmonics(y)
+        for n,amp,phase in ((1,.7,5.25),(2,1.4,9.5)):
+            self.assertAlmostEqual(c[f"S{n}_cos"],amp*math.cos(2*math.pi*n*phase/24),places=9)
+            self.assertAlmostEqual(c[f"S{n}_sin"],amp*math.sin(2*math.pi*n*phase/24),places=9)
+        rec=aggregate([(c,{},dict(QNH=int(np.isfinite(y).sum())))]*10,10)
+        self.assertAlmostEqual(rec["harmonics"]["S1"]["first_peak_local_hour"],5.25,places=9)
+        self.assertAlmostEqual(rec["harmonics"]["S2"]["first_peak_local_hour"],9.5,places=9)
+    def test_harmonic_coverage_boundaries(self):
+        y=np.full((24,60),1010.)
+        y[:,:5]=np.nan
+        self.assertTrue(pressure_harmonics(y)) # exactly 1320
+        y[0,5]=np.nan
+        self.assertEqual(pressure_harmonics(y),{})
+        y=np.full((24,60),1010.)
+        y[3,:16]=np.nan
+        self.assertEqual(pressure_harmonics(y),{}) # inadequate hour despite total support
+        y[3,15]=1010.
+        self.assertTrue(pressure_harmonics(y)) # exactly 45 in weakest hour
+    def test_wita_midnight_distinct_utc_days(self):
+        a={i:dict(self.row(0),T=26,QNH=1009) for i in range(1440)}
+        b={i:dict(self.row(0),T=29,QNH=1012) for i in range(1440)}
+        r,p,c=group_day(dt.date(2025,9,1),a,b)
+        self.assertEqual(p["T"],[26.]*8+[29.]*16)
+        self.assertAlmostEqual(r["T_daily_mean"],28)
     def test_missing(self):
         a={i:self.row(0) for i in range(120)}
         r,p,c=group_day(dt.date(2025,9,1),{},a)

@@ -12,6 +12,21 @@ def local_days():
     return [dt.date(y,1,1)+i*D for y in (2024,2025,2026) for i in range((dt.date(y+1,1,1)-dt.date(y,1,1)).days) if (y!=2024 or 9<=(dt.date(y,1,1)+i*D).month<=11) and dt.date(y,1,1)+i*D<dt.date(2026,11,23)]
 def needed_days():
     return sorted({d for t in local_days() for d in (t-D,t)})
+def pressure_harmonics(v):
+    """Fit daily S1/S2 directly to actual local minute timestamps.
+    Require >=1320 finite minutes and >=45 in every local hour.
+    No imputation or assumption of equally spaced surviving samples.
+    """
+    v=np.asarray(v,float)
+    if v.shape!=(24,60):raise ValueError("pressure minute shape")
+    valid=np.isfinite(v)
+    if valid.sum()<1320 or np.any(valid.sum(axis=1)<45):return {}
+    t=np.arange(1440,dtype=float)[valid.ravel()]/60
+    w=2*np.pi*t/24
+    X=np.column_stack([np.ones(t.size),np.cos(w),np.sin(w),np.cos(2*w),np.sin(2*w)])
+    c,_,rank,singular=np.linalg.lstsq(X,v[valid],rcond=None)
+    if rank!=5 or singular[-1]<=0 or singular[0]/singular[-1]>10 or not np.isfinite(c).all():return {}
+    return dict(S1_cos=float(c[1]),S1_sin=float(c[2]),S2_cos=float(c[3]),S2_sin=float(c[4]))
 def group_day(d,previous,current):
     # Local midnight is preceding UTC 16:00.
     rows=[previous.get(m) for m in range(960,1440)]+[current.get(m) for m in range(960)]
@@ -27,11 +42,7 @@ def group_day(d,previous,current):
         if sum(x is not None for x in h)>=22:out[f+"_daily_mean"]=float(np.mean([x for x in h if x is not None]))
         if all(x is not None for x in h):
             if f=="T":out["T_hourly_mean_range"]=max(h)-min(h)
-            if f=="QNH":
-                t=np.arange(24)+.5
-                X=np.column_stack([np.ones(24),np.cos(2*np.pi*t/24),np.sin(2*np.pi*t/24),np.cos(4*np.pi*t/24),np.sin(4*np.pi*t/24)])
-                c=np.linalg.lstsq(X,h,rcond=None)[0]
-                out.update(S1_cos=float(c[1]),S1_sin=float(c[2]),S2_cos=float(c[3]),S2_sin=float(c[4]))
+        if f=="QNH":out.update(pressure_harmonics(v))
     wind=np.array([(r.get("WS"),r.get("WD")) if r is not None and r.get("WS") is not None and r.get("WD") is not None else (np.nan,np.nan) for r in rows],float)
     speed=wind[:,0];direction=wind[:,1];valid=np.isfinite(speed)&np.isfinite(direction)
     # Exclude calm direction from directional statistics; calm frequency based on speed alone.
@@ -76,7 +87,7 @@ def aggregate(records,expected):
     harmonics={}
     for n in (1,2):
         a=summary.get(f"S{n}_cos",{}).get("mean");b=summary.get(f"S{n}_sin",{}).get("mean")
-        if a is not None and b is not None:harmonics["S"+str(n)]=dict(amplitude_hPa=math.hypot(a,b),first_peak_local_hour=(math.atan2(b,a)*24/(2*math.pi*n))%(24/n),n=summary[f"S{n}_cos"]["n"])
+        if a is not None and b is not None:harmonics["S"+str(n)]=dict(amplitude_hPa=math.hypot(a,b),first_peak_local_hour=(math.atan2(b,a)*24/(2*math.pi*n))%(24/n) if math.hypot(a,b)>1e-9 else None,n=summary[f"S{n}_cos"]["n"])
     return dict(expected_local_days=expected,accepted_local_days=len(records),minute_coverage={f:coverage[f]/(expected*1440) for f in FIELDS},daily=summary,harmonics=harmonics,wind_direction_counts=sectors.tolist(),wind_direction_fraction=(sectors/sectors.sum()).tolist() if sectors.sum() else None,rain_reporting_positive_minutes=positive,rain_reporting_off_tenth_grid=offgrid,diurnal_hourly_means={f:[dict(n=len(v),mean=float(np.mean(v)) if len(v)>=10 else None) for v in h] for f,h in profile.items()})
 def contrasts(groups):
     # Fixed 1–22 day subsets of September and November for equal calendar support.
@@ -117,7 +128,7 @@ def audit(drive,release):
         else:qc["withheld_local_days"]+=1
         cached={d:cached[d]}
     summaries={k:aggregate(groups[k],n) for k,n in sorted(expected.items())}
-    return dict(schema="wawp-phase5r4b2r4b-p2-homogeneity-v1",status="descriptive_audit_no_promotion",local_calendar="WITA UTC+8",transition_window="2025-10-01 through 2025-10-31, approximate personnel recollection",qc=dict(qc),header_groups_by_month={k:dict(v) for k,v in headers.items()},monthly=summaries,seasonal_contrasts=contrasts(summaries),notes=["Fixed local calendar, independent of event manifests. No cohort identities or case features retrieved. No external atmospheric data.","Monthly day-weighted means: >=45 finite minutes per hour and >=22 hours per daily mean; harmonics and temperature range require 24 hours. Wind directions excluded at calm. Hourly rain snapshots not daily rainfall totals or independent gauge validation.","Sep/Nov days 1–22 contrasts require >=15 qualified daily means per period, not causal or changepoint tests. 2024 and 2026 are descriptive seasonal comparators, weather interannual variability remains confounded; October is uncertain transition, not assigned to either installation.","Header hashes represent encoding, not sensor identity. Tenth-grid reporting does not establish gauge tip size. No equivalence claims or correction of archived values."])
+    return dict(schema="wawp-phase5r4b2r4b-p2-homogeneity-v2",status="descriptive_audit_no_promotion",local_calendar="WITA UTC+8",transition_window="2025-10-01 through 2025-10-31, approximate personnel recollection",qc=dict(qc),header_groups_by_month={k:dict(v) for k,v in headers.items()},monthly=summaries,seasonal_contrasts=contrasts(summaries),notes=["Fixed local calendar, independent of event manifests. No cohort identities or case features retrieved. No external atmospheric data.","Monthly day-weighted means: >=45 finite minutes per hour and >=22 hours per daily mean; temperature range requires 24 qualified hours; pressure S1/S2 fitted to original WITA minute timestamps, >=1320 finite minutes and >=45 per hour, full-rank design condition number <=10. Wind directions excluded at calm. Hourly rain snapshots not daily rainfall totals or independent gauge validation.","Sep/Nov days 1–22 contrasts require >=15 qualified daily means per period, not causal or changepoint tests. 2024 and 2026 are descriptive seasonal comparators, weather interannual variability remains confounded; October is uncertain transition, not assigned to either installation.","Header hashes represent encoding, not sensor identity. Tenth-grid reporting does not establish gauge tip size. No equivalence claims or correction of archived values."])
 def sha_header(s):
     import hashlib
     return hashlib.sha256(s.encode()).hexdigest()[:16]
