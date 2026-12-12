@@ -33,10 +33,40 @@ class Integration(unittest.TestCase):
         with self.assertRaises(ValueError):coastal_features(e,c,ARP)
     def test_common_terrain(self):
         e=fixture_provider(self.p[0]["pair"],"event")["gfs"];c=fixture_provider(self.p[0]["pair"],"control")["gfs"]
-        y,x=np.meshgrid(e["lat"],e["lon"],indexing="ij");i,j=np.argwhere((abs(y-ARP[0])<=1)&(abs(x-ARP[1])<=1))[0]
+        # Reset the provider's pre-existing terrain exclusion for an isolated test.
+        e["fields"]["ps"][:]=101000;c["fields"]["ps"][:]=101000
+        y,x=np.meshgrid(e["lat"],e["lon"],indexing="ij")
+        box=(abs(y-ARP[0])<=1)&(abs(x-ARP[1])<=1)
+        self.assertEqual(int(box.sum()),64)
+        i,j=np.argwhere(box)[0];k,l=np.argwhere(box)[1]
+        initial=coastal_features(e,c,ARP)["shear850_500_ms"]
+        self.assertEqual(initial["support"],64)
         e["fields"]["ps"][i,j]=80000;c["fields"]["u850"][i,j]=100
         result=coastal_features(e,c,ARP)["shear850_500_ms"]
         self.assertEqual(result["support"],63);self.assertAlmostEqual(result["control"],math.sqrt(13))
+        # Exclusion in the other member must remove the same node in both.
+        c["fields"]["ps"][k,l]=80000;e["fields"]["u850"][k,l]=100
+        result=coastal_features(e,c,ARP)["shear850_500_ms"]
+        expected=box&(e["fields"]["ps"]>=85000)&(c["fields"]["ps"]>=85000)
+        self.assertEqual(int(expected.sum()),62)
+        self.assertEqual(result["support"],62)
+        self.assertAlmostEqual(result["control"],math.sqrt(13))
+        self.assertAlmostEqual(result["event"],math.sqrt(29))
+        # 700 hPa remains above ground for both excluded 850 hPa nodes.
+        q=coastal_features(e,c,ARP)["q700_coastal_gkg"]
+        self.assertEqual(q["support"],64);self.assertAlmostEqual(q["event"]-q["control"],.5)
+    def test_common_terrain_coverage_boundary(self):
+        e=fixture_provider(self.p[0]["pair"],"event")["gfs"];c=fixture_provider(self.p[0]["pair"],"control")["gfs"]
+        e["fields"]["ps"][:]=101000;c["fields"]["ps"][:]=101000
+        y,x=np.meshgrid(e["lat"],e["lon"],indexing="ij")
+        nodes=np.argwhere((abs(y-ARP[0])<=1)&(abs(x-ARP[1])<=1))
+        for i,j in nodes[:16]:e["fields"]["ps"][i,j]=80000
+        result=coastal_features(e,c,ARP)["shear850_500_ms"]
+        self.assertEqual(result["support"],48);self.assertIsNone(result["reason"])
+        i,j=nodes[16];c["fields"]["ps"][i,j]=80000
+        result=coastal_features(e,c,ARP)["shear850_500_ms"]
+        self.assertEqual(result["support"],47);self.assertEqual(result["reason"],"coverage_failed")
+        self.assertIsNone(result["event"]);self.assertIsNone(result["control"])
     def test_thermo(self):
         a=thermo(29,24,1009);b=thermo(26.5,23.5,1009.3)
         self.assertTrue(340<a["thetae_K"]<365);self.assertTrue(15<a["q_gkg"]<22)

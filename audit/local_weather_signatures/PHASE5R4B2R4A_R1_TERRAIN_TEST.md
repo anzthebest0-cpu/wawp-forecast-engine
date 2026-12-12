@@ -1,0 +1,3 @@
+# R4a-R1 — isolate terrain mask regression fixture
+
+Run 48930156387 passed 40/41 tests; synthetic aggregate skipped. The event fixture already masks node [6,10] at 850 hPa (82,000 Pa); the original test independently added a different 80,000 Pa exclusion, so 62 rather than 63 common nodes remained. Correct the test by explicitly resetting both surface-pressure arrays, then test 64 -> 63 -> 62 nodes, with excluded-member outliers and independent Boolean-mask count. Verify both member shear means and 700 hPa unaffected. Add coverage boundary regression: 48/64 passes 75% gate; 47/64 withheld. No change to scientific operators, protocol, production or actual data access. Push triggers the existing synthetic workflow once.
