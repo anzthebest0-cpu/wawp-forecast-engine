@@ -1,0 +1,51 @@
+name: WAWP Phase 5R4B2R4b P3 Native Public Retrieval Integration
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_native_retrieval.yml'
+      - 'scripts/research_native_retrieval.py'
+      - 'tests/test_research_native_retrieval.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wawp-native-public-retrieval
+  cancel-in-progress: false
+jobs:
+  public-only:
+    if: github.ref == 'refs/heads/codex/local-weather-signature-research'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numerical dependencies
+        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1' 'cryptography>=44,<50'
+      - name: Validate transport and trajectory contracts
+        run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_native_retrieval.py -v
+      - name: Retrieve existing public geolocation references
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/native-reference"
+          gh run download 48805987213 --repo "$GITHUB_REPOSITORY" --name wawp-phase5r4b0a-himawari-repair --dir "$RUNNER_TEMP/native-reference"
+      - name: Validate native trajectories and positional sensitivity
+        run: PYTHONPATH=. python scripts/research_native_retrieval.py --reference "$RUNNER_TEMP/native-reference" --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --out artifacts/native-public/aggregate.json
+      - name: Publish public aggregate only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase5r4b2r4b-p3-native-public
+          path: artifacts/native-public/aggregate.json
+          if-no-files-found: warn
+          retention-days: 30
+      - name: Remove references
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/native-reference"
