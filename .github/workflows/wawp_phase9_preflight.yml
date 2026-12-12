@@ -1,0 +1,58 @@
+name: WAWP Phase 9 Prospective Infrastructure Preflight
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'scripts/research_phase9.py'
+      - 'scripts/research_phase9_evidence.py'
+      - 'tests/test_research_phase9.py'
+      - 'audit/local_weather_signatures/PHASE9_PROSPECTIVE_PREFLIGHT.md'
+      - '.github/workflows/wawp_phase9_preflight.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  synthetic-prospective-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 scikit-learn==1.6.1 scipy==1.15.3 lightgbm==4.6.0 xgboost==3.0.2
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_phase9.py -v
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_fixed_clock_prediction.py -v
+  evidence-manuscript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and consolidate Phase 7 and 8 aggregate-only evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16620761012/zip" > "$RUNNER_TEMP/phase9-7.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16621511311/zip" > "$RUNNER_TEMP/phase9-8.zip"
+          python scripts/research_phase9_evidence.py --seven "$RUNNER_TEMP/phase9-7.zip" --eight "$RUNNER_TEMP/phase9-8.zip" --out artifacts/phase9/manuscript_evidence.md
+          cp audit/local_weather_signatures/PHASE9_PROSPECTIVE_PREFLIGHT.md artifacts/phase9/
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/phase9-7.zip" "$RUNNER_TEMP/phase9-8.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-phase9-evidence-and-preflight
+          path: artifacts/phase9/
+          if-no-files-found: error
+          retention-days: 7
