@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-shared-research-scope-v1",
+  "repository": "anzthebest0-cpu/wawp-forecast-engine",
+  "branch": "codex/local-weather-signature-research",
+  "approved_existing_scope": [
+    "historical_6b",
+    "multiscale_p6"
+  ],
+  "historical_protocol_sha256": "b715ee8ea5a94edec5243d3fa045a1ce9d81fa7cf757730f8a49d27f8e326344",
+  "multiscale_amendment_sha256": "12b26ca8635c4da91afffd9dcd06a261a3f9b1eaafb6ca0af70c18cdcb3b7513",
+  "pilot_sha256": "36ec8c92cd90b2d3bfbaceeb1fbdc37b9e9727c587682eee700ada34fb57555b",
+  "environment": "wawp-research",
+  "secret": "WAWP_RESEARCH_SCOPE",
+  "status": "candidate_existing_authorization_reference_required"
+}

@@ -36,10 +36,14 @@ jobs:
           PYTHONPATH=. python -m unittest discover -s tests -p test_research_fixed_clock_prediction.py -v
           PYTHONPATH=. python -m unittest discover -s tests -p test_research_historical_robustness.py -v
           PYTHONPATH=. python scripts/research_historical_robustness.py --mode readiness
+      - name: Test consolidated scope adapter
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_shared_scope.py -v
+          PYTHONPATH=. python scripts/research_shared_scope.py --readiness
   real-shared-archive:
     needs: readiness
     if: github.event_name == 'workflow_dispatch' && inputs.execute_real == true && github.ref == 'refs/heads/codex/local-weather-signature-research'
-    environment: wawp-research-6b
+    environment: wawp-research
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -52,8 +56,8 @@ jobs:
       - run: python -m pip install numpy==2.2.6 scikit-learn==1.6.1
       - name: Authorize before any station retrieval
         env:
-          WAWP_RESEARCH_6B_CI_APPROVAL: ${{ secrets.WAWP_RESEARCH_6B_CI_APPROVAL }}
-        run: PYTHONPATH=. python scripts/research_historical_robustness.py --mode gate
+          WAWP_RESEARCH_SCOPE: ${{ secrets.WAWP_RESEARCH_SCOPE }}
+        run: PYTHONPATH=. python scripts/research_shared_scope.py --track historical_6b --mode gate
       - name: Retrieve original observations read-only
         env:
           WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
@@ -113,12 +117,12 @@ jobs:
           rclone copyto wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst "$work/checkpoint.db.zst" --log-level ERROR
       - name: Collect once and run four parallel workers
         env:
-          WAWP_RESEARCH_6B_CI_APPROVAL: ${{ secrets.WAWP_RESEARCH_6B_CI_APPROVAL }}
+          WAWP_RESEARCH_SCOPE: ${{ secrets.WAWP_RESEARCH_SCOPE }}
         run: |
           set -euo pipefail
           umask 077
           work="$RUNNER_TEMP/phase6b-private"
-          PYTHONPATH=. python scripts/research_historical_robustness.py --mode execute --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --out artifacts/phase6b/aggregate.json > "$work/analysis.log" 2>&1 || { echo 'Historical experiment failed; private details withheld.'; exit 1; }
+          PYTHONPATH=. python scripts/research_shared_scope.py --track historical_6b --mode execute --drive "$work/drive" --release "$work/release" --checkpoint "$work/checkpoint.db.zst" --out artifacts/phase6b/aggregate.json > "$work/analysis.log" 2>&1 || { echo 'Historical experiment failed; private details withheld.'; exit 1; }
       - name: Remove temporary source observations
         if: always()
         run: rm -rf "$RUNNER_TEMP/phase6b-private" "$RUNNER_TEMP/phase6b-private.conf"

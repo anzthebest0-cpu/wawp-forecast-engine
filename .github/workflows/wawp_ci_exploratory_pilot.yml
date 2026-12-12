@@ -33,17 +33,21 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned numerical dependencies
-        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1' 'cryptography>=44,<50'
+        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1' 'cryptography>=44,<50' 'scikit-learn>=1.6,<2'
       - name: Test P4 and CI fail-closed gates
         run: |
           PYTHONPATH=. python -m unittest discover -s tests -p test_research_pilot_readiness.py -v
           PYTHONPATH=. python -m unittest discover -s tests -p test_research_ci_pilot.py -v
       - name: Validate candidate amendment without private access
         run: PYTHONPATH=. python scripts/research_ci_pilot.py --mode readiness --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --p4 audit/local_weather_signatures/PHASE5R4B2R4B_P4_AMENDMENT.json --p5 audit/local_weather_signatures/PHASE5R4B2R4B_P5_CI_AMENDMENT.json
+      - name: Test consolidated scope adapter
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_shared_scope.py -v
+          PYTHONPATH=. python scripts/research_shared_scope.py --readiness
   real-pilot:
     needs: readiness
     if: github.event_name == 'workflow_dispatch' && inputs.execute_real_pilot == true && github.ref == 'refs/heads/codex/local-weather-signature-research'
-    environment: wawp-research-pilot
+    environment: wawp-research
     runs-on: ubuntu-latest
     timeout-minutes: 100
     steps:
@@ -54,11 +58,11 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install pinned numerical dependencies
-        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1' 'cryptography>=44,<50'
+        run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1' 'cryptography>=44,<50' 'scikit-learn>=1.6,<2'
       - name: Verify explicit authorization before any archive access
         env:
-          WAWP_RESEARCH_PILOT_CI_APPROVAL: ${{ secrets.WAWP_RESEARCH_PILOT_CI_APPROVAL }}
-        run: PYTHONPATH=. python scripts/research_ci_pilot.py --mode gate --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --p4 audit/local_weather_signatures/PHASE5R4B2R4B_P4_AMENDMENT.json --p5 audit/local_weather_signatures/PHASE5R4B2R4B_P5_CI_AMENDMENT.json
+          WAWP_RESEARCH_SCOPE: ${{ secrets.WAWP_RESEARCH_SCOPE }}
+        run: PYTHONPATH=. python scripts/research_shared_scope.py --track multiscale_p6 --mode gate --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --p4 audit/local_weather_signatures/PHASE5R4B2R4B_P4_AMENDMENT.json --p5 audit/local_weather_signatures/PHASE5R4B2R4B_P5_CI_AMENDMENT.json
       - name: Retrieve original hourly observations and pinned checkpoint
         env:
           WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
@@ -196,13 +200,13 @@ jobs:
           unzip -q "$work/reference.zip" -d "$work/reference"
       - name: Execute only verified exploratory pairs
         env:
-          WAWP_RESEARCH_PILOT_CI_APPROVAL: ${{ secrets.WAWP_RESEARCH_PILOT_CI_APPROVAL }}
+          WAWP_RESEARCH_SCOPE: ${{ secrets.WAWP_RESEARCH_SCOPE }}
         run: |
           set -euo pipefail
           umask 077
           work="$RUNNER_TEMP/ci-research-pilot"
           mkdir -p artifacts/ci-pilot-release
-          PYTHONPATH=. python scripts/research_ci_pilot.py --mode execute --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --p4 audit/local_weather_signatures/PHASE5R4B2R4B_P4_AMENDMENT.json --p5 audit/local_weather_signatures/PHASE5R4B2R4B_P5_CI_AMENDMENT.json --work "$work" --reference "$work/reference" --zip "$work/reference.zip" --out artifacts/ci-pilot-release/aggregate.json > "$work/execute.log" 2>&1 || { echo 'Pilot incomplete or blocked; details withheld.'; exit 1; }
+          PYTHONPATH=. python scripts/research_shared_scope.py --track multiscale_p6 --mode execute --protocol audit/local_weather_signatures/PHASE5R4B2R3_PROTOCOL.json --p4 audit/local_weather_signatures/PHASE5R4B2R4B_P4_AMENDMENT.json --p5 audit/local_weather_signatures/PHASE5R4B2R4B_P5_CI_AMENDMENT.json --work "$work" --reference "$work/reference" --zip "$work/reference.zip" --out artifacts/ci-pilot-release/aggregate.json > "$work/execute.log" 2>&1 || { echo 'Pilot incomplete or blocked; details withheld.'; exit 1; }
       - name: Remove temporary private inputs
         if: always()
         run: rm -rf "$RUNNER_TEMP/ci-research-pilot" "$RUNNER_TEMP/ci-research-pilot.conf"

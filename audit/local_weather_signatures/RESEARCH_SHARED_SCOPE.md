@@ -1,0 +1,11 @@
+# Shared existing-authorization scope — December 2026
+
+This adapter supersedes the two separate environment-secret provisioning instructions, not the scientific protocols. Existing institutionally authorized activities need no new approval per experiment if the actual existing scope covers them. Prior successful archive access is technical evidence only. Public repo, no raw files or per-pair records, no new storage, no production, no locked atmospheric extraction. Real execution remains explicit manual dispatch, not a push. Both original validators run, and all original hashes, source verification and release rules remain unchanged.
+
+Configure ONE environment wawp-research, restrict deployments to codex/local-weather-signature-research, add ONE environment secret WAWP_RESEARCH_SCOPE. Use actual existing custodian authorization reference and name, no fabricated values. Scope may be historical_6b, multiscale_p6 or both. Only include activities actually covered. Expiry within 30 days is a technical attestation validity limit, not a requirement to obtain new institutional approval every 30 days. Public aggregate release requires actual permission because repository is public and expiration does not retract copies.
+
+Secret schema:
+```json
+{"schema":"wawp-shared-existing-authorization-v1","approved_by":"AUTHORIZED_APPROVER","authorization_reference":"ACTUAL_APPROVAL_REFERENCE","expires_utc":"SET_VALID_EXPIRATION","temporary_ci_processing_approved":true,"public_aggregate_release_approved":true,"public_archive_requests_approved":true,"no_production_changes":true,"no_locked_atmospheric_access":true,"scope":["historical_6b","multiscale_p6"]}
+```
+Do not paste this template unchanged or put real secret in repo/chat. Public archive requests flag may be false for history-only permission. Shared scope pins exact original experiments. Adapter passes existing authorization reference in memory into original gate, never grants scope or persists separate credentials. New experiments outside these pins need scope review. Old secrets no longer required in these workflows; do not delete existing archive connector secrets. Manual dispatch Phase 6B then P6; shared concurrency group prevents simultaneous raw archive retrieval. No GitHub configuration or real dispatch performed by this commit.
