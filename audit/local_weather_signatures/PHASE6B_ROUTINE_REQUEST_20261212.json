@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-phase6b-routine-request-v1",
+  "scope": "historical_6b_only",
+  "protocol_sha256": "b715ee8ea5a94edec5243d3fa045a1ce9d81fa7cf757730f8a49d27f8e326344",
+  "parent_sha": "d3e0efe9e40685fffc06485b76b5a99a2c12633d",
+  "commit_message": "Execute one routine historical Phase 6B archive experiment",
+  "execution": "one_commit_push_only",
+  "basis": "user_confirmed_existing_permission_applies_to_routine_historical_research",
+  "institutional_authority_independently_verified": false,
+  "release": "restricted_aggregate_statistics_only",
+  "no_new_raw_publication": true,
+  "no_durable_pair_storage": true,
+  "no_locked_atmospheric_access": true,
+  "no_production_changes": true
+}
