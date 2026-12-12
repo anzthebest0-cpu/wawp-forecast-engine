@@ -1,0 +1,45 @@
+name: WAWP Parallel Research Preflight and Public Reference Audit
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_research_parallel_preflight.yml'
+      - 'tests/test_research_6b_supported_path.py'
+      - 'tests/test_research_p6_public_contract.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  historical-supported-synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 scikit-learn==1.6.1
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_6b_supported_path.py -v
+  multiscale-public-reference-and-synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy==2.5.5' 'satpy==0.59.0' 'eccodes==2.50.1' 'cryptography>=44,<50' 'scikit-learn>=1.6,<2'
+      - name: Verify existing public reference and aggregate contract
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_REFERENCE_ZIP: ${{ runner.temp }}/wawp-public-reference.zip
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16534383136/zip" > "$PUBLIC_REFERENCE_ZIP"
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_p6_public_contract.py -v
+      - if: always()
+        run: rm -f "$RUNNER_TEMP/wawp-public-reference.zip"
