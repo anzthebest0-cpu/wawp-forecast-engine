@@ -1,0 +1,65 @@
+name: WAWP Lag and Constrained Calibration Parallel Preflight
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'scripts/research_astra_joint_replay.py'
+      - 'scripts/research_astra_lagged.py'
+      - 'scripts/research_astra_power.py'
+      - 'tests/test_research_astra_joint_replay.py'
+      - 'tests/test_research_astra_lagged.py'
+      - 'audit/local_weather_signatures/POST_ASTRA_NEXT_EXPERIMENTS.md'
+      - '.github/workflows/wawp_post_astra_next.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  joint-calibration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_joint_replay.py -v
+  lag-matched-pressure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 scipy==1.15.3 scikit-learn==1.6.1
+      - run: PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_lagged.py -v
+  aggregate-power-sensitivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pinned historical aggregates only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/astra-power"
+          mkdir -p "$work"
+          trap 'rm -rf "$work"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16611644210/zip" > "$work/a6b.zip"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16621511311/zip" > "$work/a8.zip"
+          PYTHONPATH=. python scripts/research_astra_power.py "$work" artifacts/astra-next/power_sensitivity.json
+          cp audit/local_weather_signatures/POST_ASTRA_NEXT_EXPERIMENTS.md artifacts/astra-next/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-astra-next-power-and-protocol
+          path: artifacts/astra-next/
+          if-no-files-found: error
+          retention-days: 7
