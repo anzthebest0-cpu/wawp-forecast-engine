@@ -1,0 +1,69 @@
+name: WAWP Unified Scoring and Custody Preparation
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_UNIFIED_VALIDATION_PREPARATION.md'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  unified-score-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: PYTHONPATH=. python scripts/research_nwp_unified_score_contract.py artifacts/unified/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-unified-score-contract
+          path: artifacts/unified/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  custody-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          umask 077
+          python scripts/research_nwp_custody_fixture.py artifacts/custody/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-custody-fixture
+          path: artifacts/custody/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  evidence-and-reproducibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify existing aggregate evidence and candidate digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/evidence"
+          mkdir -p "$w"
+          trap 'rm -rf "$w"' EXIT
+          for id in 16653396103 16648295168 16656215613; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$w/$id.zip"
+          done
+          python scripts/research_nwp_manuscript_evidence.py "$w" artifacts/evidence/register.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-manuscript-evidence-register
+          path: artifacts/evidence/register.json
+          if-no-files-found: error
+          retention-days: 7
