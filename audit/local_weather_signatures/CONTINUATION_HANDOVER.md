@@ -1,0 +1,43 @@
+# TITAN — New-chat continuation handover
+Updated 2026-12-13 (WITA). Research only. This is a navigation and decision record, not scientific authorization.
+
+## Mission and user decisions
+TITAN is an observation-driven meteorological decision-support research project for WAWP, Kolaka, Southeast Sulawesi. Aim: measurably improve understanding, anticipation and forecasting of local weather, with explainable uncertainty and human forecaster judgment. Do not optimize for commits, datasets, phase numbers, or dashboard additions. Prefer parallel independent work with bounded resources; accept null results. AWOS is the primary local observational reference; targeted QC/measurement semantics are not an assertion that the instrument is bad. ERA5 is optional context, not a forecasting prerequisite or rainfall truth. Suspend bulk ERA5/GSMaP, coastal mechanism expansion, and new model acquisition unless a specific decision-relevant gap justifies reopening.
+
+## Start here
+Repository: https://github.com/anzthebest0-cpu/wawp-forecast-engine
+Research branch: codex/local-weather-signature-research
+Last verified research head before this handover: 262fee27f93435ffa57212907eb4d9a250455165
+Operational main at checkpoint: 93bf6f252b7e37bc79367e28f41844e637ad9a68
+Read audit/local_weather_signatures/OBSERVATION_FIRST_EXECUTION_CHECKPOINT_20261213.md first, then POST_ASTRA_DECISION_REGISTER.md, NWP_PROSPECTIVE_PROTOCOL_DRAFT.md, NWP_REAL_VALIDATION_READINESS.md, NWP_NATIVE_GFS_DECEMBER_AWOS.md, PHASE5R1_OBSERVATION_SEMANTICS.md and docs/RAINFALL_METRIC_CONTRACT.md. Check live branch head and workflow history; later verified evidence supersedes this dated handover. Do not trust a green workflow as a scientific gate pass. No active research job at last verified check.
+
+## A — Local prediction (P0)
+Primary question: does pressure tendency improve next-60-minute rainfall >=0.5 mm prediction beyond surface state, persistence and climatology? Historical pressure logistic gain ~1.3–1.5% Brier, exploratory; not prospectively proven. Retain fixed state vs state+pressure; no new learners. Follow v2 clock: target t, cutoff t-2min, endpoint t-3min, 65 exact minutes, first receipt by cutoff, external seal before t. Reconcile archived vs live RA, QNH datum, wind averaging, UTC/WITA and sensor era. Original hourly RA36 end-labelled preceding-hour convention provisionally supported; minute accumulation cannot be summed; verify source documentation. Rebuild with exact deployment lag only after semantics and access gates. Signed freeze, training provenance, independent timestamps and authorization precede excluded pilot; proposed full annual cycle and 14-day block uncertainty (7/28 sensitivity). Do not reuse obsolete Phase 9 clock or call a retrospective replay prospective.
+
+## B — NWP calibration (P0)
+Primary candidate: Hour30 temperature correction versus identical seven-feed family-equal raw baseline; related IFS feeds share family weight. Historical MAE 1.402 to 0.808 C (~42.4% improvement), development only. Dewpoint and RH methods, probabilistic low wind and uncertainty intervals secondary; deterministic wind mixed; rainfall calibration underpowered; visibility excluded. Draft prospective criteria in repository, not approved or activated: gain 0.15 C, positive paired block CI lower bound and >=80% scheduled paired coverage; year-long study following excluded pilot; do not tune on prospective outcomes. Resolve seven-feed source availability, original AWOS freshness, custody, first receipts and freeze before actual pilot. Numerical dependency lock verified but not full runner/OS freeze.
+Last diagnostic run 49069182209: jobs native-gfs and december-awos both succeeded. Artifact 16657705215: 104/293 elapsed hourly records, 102 valid temperature and 104 rain, last valid age 183h as of that run, not current instrument status. Artifact 16657093696: 12/12 NOAA GFS messages decoded, 3 leads, 15 requests, ~11.25MB, not same as Open-Meteo interpolation or proof of full horizon availability. Earlier GFS core rejection insufficient primary fields, final exact reason unresolved; no automatic replacement, no repeated probe without reason. Restore original 000HLY.202612.dat through existing authorized private inbox; do not backfill predictions or relax core gate. Drive connector could locate inbox folder but no visible children; do not infer actual archive absent.
+
+## C — Spatial rainfall validation (P1)
+Available original IMERG Final V07B file IMERG_Final_V07B_Kolaka_201401_202509.nc (32,864,902 bytes, SHA256 49c0a8032a6a3b395078891445d1e83540491fc4d89c018888b017b725d067fe); 205,968 half-hours, 102,984 hours, Jan2014–Sep2025 WITA, 14x14 grid. Astra original pilot reproduced. Cached Uji_GSMaP_V8_IMERG_Final_Kolaka_Teluk_Bone_20261118_Data_Kode.zip contains paired Gauge V8 and IMERG for 600 complete dates, Jan2024–Aug2025; 14,400 hours; cached IMERG agreement within 0.0001 mm. Existing GSMaP processing converted negative codes to zero, quality masks unresolved; gauge-adjusted products share inputs; not independent ground validation.
+Research outputs in prior chat/Library (retrieve by exact filename, do not assume old sandbox paths):
+- TITAN_Observation_First_Rainfall_Matching.zip: satellite_hourly_end_utc.csv, Pomalaa_existing_aggregate.csv, documentation. UTC interval start/end; GSMaP unavailable hours blank. No WAWP observations joined.
+- TITAN_R1_Robustness_20261213.zip
+- TITAN_R1_Phase_and_GSMaP_Pilot.zip
+- TITAN_R1_R7_Parallel_Checkpoint.zip
+- TITAN_R7_Coastline_and_Acquisition.zip
+- TITAN_Rainfall_Research.pdf and original handovers.
+Exploratory findings: full IMERG nearest vs 25 km mean wet-union disagreement 35.31% at 0.5 mm/h; matched comparison 31.92% IMERG vs 15.64% GSMaP; nominal 7-day block contrast +13.44 to +19.34 pp. Coastal diurnal contrast consistent across sectors/years but not ground-validated. Preserve, do not expand. Start actual verification only with authorized overlapping original WAWP hourly rainfall (2024–2025 priority). Keep Pomalaa HQ separate (different station). Confirm source time conventions and identity, gauge independence, fixed matching and missingness rules, no lag/footprint tuning on evaluation. Complete hourly/3h/day windows; POD/FAR/CSI, bias/MAE, event denominators and block uncertainty. No skill claimed yet. No new external downloads.
+
+## Immediate execution
+1. Read current repo state, actual new runs and artifacts; report what changed and actual blockers.
+2. A/B share AWOS measurement and archive dependency; work concurrently on legitimate nonduplicative tasks. B: fresh December original and exact core source; A: measurement crosswalk and corrected clock. C: historical overlap inventory and matching using existing data. No raw station files committed to GitHub; use only authorized private archive routes.
+3. Do not launch repetitive synthetic workflows, change operational weights, TAF, live forecasts, main, storage policy or acquire additional bulk data. Do not infer approvals from consent to prepare research. No automatic pilot activation. Seek human/institutional signoff where required.
+4. Check actual evidence before making progress claims; label numerical results as development, exploratory, excluded pilot or prospective. Missing observations are unknown, not dry. Never invent artifacts, measurements, access or workflow status.
+5. Before starting a new experiment, specify problem, intended forecast decision, available sources, baseline, validation, resource budget and stopping rule. If a gate fails, stop and resolve it rather than adding complexity.
+6. Maintain a concise dated handover/checkpoint in the research branch for future chat limits. Use actual current files as source of truth. Do not copy secrets or CDS tokens. CDS account/test pressure download succeeded on user Windows; no further ERA5 needed. GEE unavailable, not a blocker for current priorities.
+
+Monitoring: TITAN Research Readiness condition watch created 2026-12-13, six-hour cadence, read-only, notify meaningful changes only, no automatic action. Separate existing storage monitor is unrelated. Check existing automation before creating a duplicate. Stop research watch at genuine excluded-pilot readiness and report for human review.
+
+## New chat instruction
+Continue TITAN from this handover. Read the latest research branch and checkpoint first. Use existing resources, advance A/B/C independently wherever evidence and permissions allow, and stop at scientific or access gates. Give exact results, links, limitations and next concrete step. Do not restart completed experiments or expand the research scope merely to appear productive.
