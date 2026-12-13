@@ -1,0 +1,16 @@
+{
+  "schema": "wawp-post-astra-robustness-v1",
+  "parent_sha": "36a69c640b57aadadce06af67fd4cc22bb2c5393",
+  "commit_message": "Execute bounded parallel calibration and pressure robustness comparisons",
+  "tracks": [
+    "lag",
+    "joint"
+  ],
+  "basis": "user_requested_parallel_continuation_same_historical_scope",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}
