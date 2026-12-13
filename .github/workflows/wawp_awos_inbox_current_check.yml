@@ -1,0 +1,84 @@
+name: WAWP AWOS Inbox Current Check
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_awos_inbox_current_check.yml'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    if: github.event.head_commit.message == 'Check current AWOS inbox and December coverage once' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare existing parser and archive client
+        run: |
+          test "$(git rev-parse HEAD^)" = d8b638ed511804a45e479f76a47cc1b6ff54d892
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Read-only inbox inventory and bounded current month QC
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/awos-current"
+          mkdir -p "$w"
+          trap 'rm -rf "$w"' EXIT
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          export RCLONE_CONFIG="$w/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          PYTHONPATH=. python - "$w" <<'PY'
+          import collections, datetime as dt, hashlib, json, pathlib, re, subprocess, sys
+          from scripts.research_nwp_december_awos_freshness import summarize
+          from src.shadow_research import read_obs
+          w=pathlib.Path(sys.argv[1])
+          def run(*args):
+              return subprocess.run(['rclone',*args],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True,timeout=90).stdout
+          def stat(remote):
+              return json.loads(run('lsjson',remote,'--stat','--hash'))
+          now=dt.datetime.now(dt.timezone.utc)
+          rows=json.loads(run('lsjson','wawp:awos-inbox','--files-only'))
+          hour=[r for r in rows if re.fullmatch(r'000HLY\.\d{6}\.dat',r['Name'])]
+          minute=[r for r in rows if re.fullmatch(r'000OneMinute\.\d{8}\.dat',r['Name'])]
+          months=collections.Counter(r['Name'].split('.')[1][:6] for r in minute)
+          out=dict(checked_utc=now.isoformat(),hourly_file_count=len(hour),minute_file_count=len(minute),other_file_count=len(rows)-len(hour)-len(minute),latest_hourly_files=[{k:r.get(k) for k in ('Name','Size','ModTime')} for r in sorted(hour,key=lambda r:r['Name'],reverse=True)[:4]],latest_minute_files=[{k:r.get(k) for k in ('Name','Size','ModTime')} for r in sorted(minute,key=lambda r:r['Name'],reverse=True)[:5]],recent_minute_counts_by_file_month=dict(sorted(months.items())[-4:]),duplicate_hourly_names=sum(n-1 for n in collections.Counter(r['Name'] for r in hour).values() if n>1),duplicate_minute_names=sum(n-1 for n in collections.Counter(r['Name'] for r in minute).values() if n>1),raw_rows_exported=0)
+          name='000HLY.202612.dat'; matches=[r for r in hour if r['Name']==name]
+          if len(matches)!=1:
+              out['december_status']='absent_from_inventory' if not matches else 'duplicate_names_quarantined'
+          else:
+              remote='wawp:awos-inbox/'+name
+              a=stat(remote)
+              if a.get('IsDir') is not False or type(a.get('Size')) is not int or not 0<a['Size']<=1000000:
+                  raise ValueError('December byte cap')
+              run('copyto',remote,str(w/name),'--max-transfer','1000000','--cutoff-mode','hard','--retries','1','--low-level-retries','1','--log-level','ERROR')
+              b=stat(remote)
+              p=w/name
+              h=(a.get('Hashes') or {}).get('MD5')
+              if p.stat().st_size!=a['Size'] or any(a.get(k)!=b.get(k) for k in ('Size','ModTime')) or h!=(b.get('Hashes') or {}).get('MD5') or (h and hashlib.md5(p.read_bytes()).hexdigest()!=h):
+                  raise ValueError('Unstable export')
+              obs,_=read_obs(w)
+              out['december_status']='parsed'
+              out['december_qc']=summarize(obs,now)
+              out['december_file_md5_checked']=bool(h)
+          out['limitations']=['Inbox filename and modification time are not observation coverage. Only December hourly content read. Minute file content not read. Not evidence of instrument health or independent receipt. No archive writes.']
+          p=pathlib.Path('artifacts/awos-current/aggregate.json');p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(out,indent=2,allow_nan=False)+'\n')
+          print('Current inbox aggregate prepared')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-awos-inbox-current-aggregate
+          path: artifacts/awos-current/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
