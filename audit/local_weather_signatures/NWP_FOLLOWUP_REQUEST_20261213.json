@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-nwp-followup-v1",
+  "parent_sha": "a4404f11073cd69be1dedcb60a0400213829465d",
+  "commit_message": "Execute bounded NWP followup and public historical archive feasibility",
+  "tracks": [
+    "joint"
+  ],
+  "basis": "user_confirmed_parallel_followup_existing_historical_scope",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}

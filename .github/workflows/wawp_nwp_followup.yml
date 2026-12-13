@@ -1,0 +1,93 @@
+name: WAWP NWP Followup and Archive Feasibility
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_FOLLOWUP_REQUEST_20261213.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  isolated:
+    if: github.event.head_commit.message == 'Execute bounded NWP followup and public historical archive feasibility' && github.run_attempt == 1
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [joint]
+    name: historical-${{ matrix.track }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      TRACK: ${{ matrix.track }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - name: Validate one-time gate and retrieval fixtures
+        run: |
+          set -euo pipefail
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_recovery.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_joint_replay.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_lagged.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_variable_calibration.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_refinement.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_followup.py -v
+          PYTHONPATH=. python scripts/research_nwp_followup_once.py --track "$TRACK" --mode gate --work "$RUNNER_TEMP/astra-$TRACK" --out "artifacts/$TRACK/aggregate.json"
+      - name: Inventory and retrieve isolated inputs
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PYTHONPATH=. python scripts/research_nwp_followup_once.py --track "$TRACK" --mode retrieve --work "$RUNNER_TEMP/astra-$TRACK" --out "artifacts/$TRACK/aggregate.json"
+      - name: Numerical replay without credentials
+        run: |
+          set -euo pipefail
+          umask 077
+          PYTHONPATH=. python scripts/research_nwp_followup_once.py --track "$TRACK" --mode analyze --work "$RUNNER_TEMP/astra-$TRACK" --out "artifacts/$TRACK/aggregate.json"
+      - name: Remove private temporary inputs
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/astra-$TRACK"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: wawp-nwp-followup-aggregate
+          path: artifacts/${{ matrix.track }}/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+      - name: Report incomplete numerical tracks after safe aggregate release
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          x=json.loads(Path('artifacts/joint/aggregate.json').read_text())
+          if x["failed_tracks"]:raise SystemExit("One or more numerical tracks failed; successful aggregates retained")
+          PY
+  public-archive-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Bounded public index and point feasibility
+        run: python scripts/research_nwp_public_archive_probe.py artifacts/public/probe.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-public-archive-feasibility
+          path: artifacts/public/probe.json
+          if-no-files-found: error
+          retention-days: 7
