@@ -1,0 +1,115 @@
+name: WAWP Native ICON and AWOS Readiness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_native_icon_awos_once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: wawp-readiness-once
+  cancel-in-progress: false
+jobs:
+  icon:
+    if: github.event.head_commit.message == 'Run bounded native ICON and recovered AWOS transfer checks' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare existing GRIB decoder
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 6b3ddfd8b9dc60a76d04ffee56b276e0fa903c58
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt eccodes
+          python -m py_compile scripts/research_nwp_native_icon_temperature.py
+      - name: Bounded three-lead native point extraction
+        run: PYTHONPATH=. python scripts/research_nwp_native_icon_temperature.py artifacts/icon/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-native-icon-temperature-aggregate
+          path: artifacts/icon/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  awos:
+    if: github.event.head_commit.message == 'Run bounded native ICON and recovered AWOS transfer checks' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare existing observation QC
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 6b3ddfd8b9dc60a76d04ffee56b276e0fa903c58
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Verify one original December export, no archive writes
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/awos-native-readiness"
+          mkdir -p "$w"
+          trap 'rm -rf "$w"' EXIT
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          export RCLONE_CONFIG="$w/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          PYTHONPATH=. python - "$w" <<'PY'
+          import datetime as dt, hashlib, json, pathlib, re, subprocess, sys
+          from scripts.research_nwp_december_awos_freshness import summarize
+          from src.shadow_research import read_obs
+          w=pathlib.Path(sys.argv[1]);name="000HLY.202612.dat";remote="wawp:awos-inbox/"+name
+          expected="6dc14c4f726cbeb681cbd4069ebdb2e1bca96082646251b2c654c6c6b9522f6b"
+          out={"status":"unresolved","raw_rows_exported":0,"requests":[]}
+          def call(stage,args):
+              try:
+                  p=subprocess.run(["rclone",*args,"--contimeout","10s","--timeout","20s","--retries","1","--low-level-retries","1","--log-level","ERROR"],capture_output=True,timeout=45)
+              except subprocess.TimeoutExpired:
+                  out["requests"].append({"stage":stage,"status":"timeout"});raise RuntimeError("timeout")
+              if p.returncode:
+                  s=p.stderr.decode("utf-8","replace")
+                  tags=[k for k in ("rateLimitExceeded","userRateLimitExceeded","quotaExceeded","insufficientFilePermissions","insufficientPermissions","invalid_grant","invalidCredentials","notFound","forbidden") if re.search(r"\b"+k+r"\b",s,re.I)]
+                  out["requests"].append({"stage":stage,"status":"blocked","reason_categories":tags,"exit_code":p.returncode});raise RuntimeError("archive_blocked")
+              out["requests"].append({"stage":stage,"status":"ok"});return p.stdout
+          def stat(stage):
+              x=json.loads(call(stage,["lsjson",remote,"--stat","--hash"]))
+              if x.get("IsDir") is not False or type(x.get("Size")) is not int or not 0<x["Size"]<=1000000:raise ValueError("metadata_cap")
+              return x
+          stage="pre_stat"
+          try:
+              a=stat(stage);stage="transfer"
+              call(stage,["copyto",remote,str(w/name),"--max-transfer","1000000","--cutoff-mode","hard"])
+              stage="post_stat";b=stat(stage)
+              f=w/name;raw=f.read_bytes();h=(a.get("Hashes") or {}).get("MD5")
+              if len(raw)!=a["Size"] or any(a.get(k)!=b.get(k) for k in ("Size","ModTime")) or h!=(b.get("Hashes") or {}).get("MD5") or (h and hashlib.md5(raw).hexdigest()!=h):raise ValueError("unstable_export")
+              stage="parse";obs,_=read_obs(w)
+              out.update(status="parsed",file_bytes=len(raw),md5_checked=bool(h),matches_direct_connector_sha256=hashlib.sha256(raw).hexdigest()==expected,qc=summarize(obs,dt.datetime.now(dt.timezone.utc)))
+          except Exception as e:
+              out.update(status="unresolved",failed_stage=stage,error_class=type(e).__name__)
+          finally:
+              (w/name).unlink(missing_ok=True)
+          out["limits"]=["One original file only; no duplicate-name or full-inventory proof","No archive writes or raw station output","Freshness is valid time, not independent receipt; no pilot activation"]
+          p=pathlib.Path("artifacts/awos/aggregate.json");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(out,indent=2,allow_nan=False)+"\n")
+          print("AWOS transfer check:",out["status"],flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-awos-transfer-readiness-aggregate
+          path: artifacts/awos/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
