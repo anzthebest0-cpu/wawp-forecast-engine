@@ -1,0 +1,67 @@
+name: WAWP Parallel Secondary Validation Readiness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_SECONDARY_PILOT_PREPARATION.md'
+permissions:
+  contents: read
+jobs:
+  secondary:
+    if: github.event.head_commit.message == 'Parallel synthetic secondary validation and custody readiness' && github.run_attempt == 1
+    strategy:
+      fail-fast: false
+      matrix:
+        track: [moisture, wind, uncertainty]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - name: Execute independent synthetic parameter ledger
+        run: PYTHONPATH=. python scripts/research_nwp_secondary_pilot.py ${{ matrix.track }} artifacts/secondary/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-secondary-${{ matrix.track }}
+          path: artifacts/secondary/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Ledger contracts and prior clock regression
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_secondary_ledger.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_validation_ledger.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_clock_v2.py -v
+  reproducibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - name: Record exact code digests and installed versions
+        run: python scripts/research_nwp_reproducibility.py artifacts/reproducibility/manifest.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-validation-reproducibility-inventory
+          path: artifacts/reproducibility/manifest.json
+          if-no-files-found: error
+          retention-days: 7
