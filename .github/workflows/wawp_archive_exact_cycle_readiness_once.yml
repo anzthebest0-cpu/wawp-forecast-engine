@@ -1,0 +1,150 @@
+name: WAWP Bounded Archive and Exact Cycle Readiness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_archive_exact_cycle_readiness_once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: wawp-readiness-once
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.event.head_commit.message == 'Run one bounded archive and exact cycle readiness diagnostic' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify scope and prepare archive client
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 92b97cd4bf833166572907844e76453e4794bff4
+          sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Minimal read-only archive diagnostics
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/wawp-readiness"
+          mkdir -p "$w"
+          trap 'rm -rf "$w"' EXIT
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          export RCLONE_CONFIG="$w/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          python - <<'PY'
+          import json, re, subprocess, pathlib, datetime
+          allowed={
+            "rateLimitExceeded":"rate_limit","userRateLimitExceeded":"user_rate_limit",
+            "dailyLimitExceeded":"daily_limit","quotaExceeded":"quota_exceeded",
+            "storageQuotaExceeded":"storage_quota","downloadQuotaExceeded":"download_quota",
+            "insufficientFilePermissions":"insufficient_file_permissions",
+            "insufficientPermissions":"insufficient_permissions","accessNotConfigured":"api_not_configured",
+            "invalid_grant":"invalid_grant","invalidCredentials":"invalid_credentials",
+            "authError":"authentication_error","notFound":"not_found",
+            "teamDriveFileNotFound":"shared_drive_not_found","forbidden":"forbidden",
+            "backendError":"backend_error","internalError":"internal_error",
+          }
+          def probe(args):
+              try:
+                  p=subprocess.run(["rclone",*args,"--contimeout","10s","--timeout","20s","--retries","1","--low-level-retries","1","--log-level","ERROR"],capture_output=True,timeout=45)
+              except subprocess.TimeoutExpired:
+                  return {"status":"timeout"},None
+              if p.returncode==0:
+                  try:return {"status":"ok"},json.loads(p.stdout)
+                  except (ValueError,TypeError):return {"status":"invalid_json"},None
+              s=p.stderr.decode("utf-8","replace")
+              tags=sorted({v for k,v in allowed.items() if re.search(r"(?<![A-Za-z])"+re.escape(k)+r"(?![A-Za-z])",s,re.I)})
+              codes=sorted(set(re.findall(r"(?:HTTP(?: status)?\s*|Error\s*|status(?: code)?\s*[:=]?\s*)(401|403|404|429|500|502|503|504)\b",s,re.I)))
+              return {"status":"blocked","reason_categories":tags,"http_codes":codes,"exit_code":p.returncode},None
+          result={"checked_utc":datetime.datetime.now(datetime.timezone.utc).isoformat(),"requests":[],"raw_downloads":0}
+          a,root=probe(["about","wawp:","--json"])
+          result["requests"].append({"stage":"root_about",**a})
+          if a["status"]=="ok":
+              b,meta=probe(["lsjson","wawp:awos-inbox/000HLY.202612.dat","--stat","--hash"])
+              rec={"stage":"exact_december_stat",**b}
+              if b["status"]=="ok" and isinstance(meta,dict):
+                  rec["file_size_bytes"]=meta.get("Size")
+                  rec["is_directory"]=meta.get("IsDir")
+                  rec["modified_utc"]=meta.get("ModTime")
+                  rec["matches_direct_connector_size"]=meta.get("Size")==27754
+              result["requests"].append(rec)
+          else:
+              result["exact_file_status"]="skipped_after_root_failure"
+          result["limitations"]=["No raw error text, credentials, quota values or observation data released","Metadata success is not data download success; no forecast activation","No retries or permission changes; unclassified reasons remain unknown"]
+          p=pathlib.Path("artifacts/archive/aggregate.json");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(result,indent=2)+"\n")
+          print("Archive stages:",[(x["stage"],x["status"]) for x in result["requests"]])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-readiness-archive-aggregate
+          path: artifacts/archive/aggregate.json
+          retention-days: 7
+          if-no-files-found: error
+  exact-cycle:
+    if: github.event.head_commit.message == 'Run one bounded archive and exact cycle readiness diagnostic' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify scope and prepare unchanged validator
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 92b97cd4bf833166572907844e76453e4794bff4
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - name: Check one elapsed exact cycle without retaining model values
+        run: |
+          PYTHONPATH=. python - <<'PY'
+          import datetime as dt, json, math, pathlib, time, urllib.request, urllib.error
+          from src.archive_single_runs import request_url,inspect_response,MAX_RESPONSE_BYTES
+          from src.shadow_research import CORE,PARAMS
+          init=dt.datetime(2026,12,13,0,tzinfo=dt.timezone.utc)
+          records=[];stop=False
+          for model in CORE:
+              r={"model":model}
+              if stop:
+                  records.append({**r,"status":"not_attempted_after_rate_or_access_limit"});continue
+              try:
+                  req=urllib.request.Request(request_url(model,init),headers={"User-Agent":"wawp-single-run-archive/1.0"})
+                  with urllib.request.urlopen(req,timeout=35) as resp:body=resp.read(MAX_RESPONSE_BYTES+1)
+                  if len(body)>MAX_RESPONSE_BYTES:raise ValueError("response cap")
+                  detail=inspect_response(body,model,init)
+                  p=json.loads(body);h=p["hourly"];u=p["hourly_units"]
+                  vals=h.get("temperature_2m",[])
+                  good=lambda x:type(x) in (float,int) and math.isfinite(x) and PARAMS["temperature_2m"][1]<=x<=PARAMS["temperature_2m"][2]
+                  valid_temp=sum(good(x) for x in vals[12:97]) if u.get("temperature_2m")==PARAMS["temperature_2m"][0] else 0
+                  r.update(status="accepted",hours_returned=detail["hours_returned"],valid_temperature_leads_12_96=valid_temp,temperature_all_85_leads=valid_temp==85,primary_nonnull={k:detail["nonnull_counts"].get(k,0) for k in ("temperature_2m","wind_speed_10m")})
+              except urllib.error.HTTPError as e:
+                  r.update(status="http_error",http=e.code)
+                  if e.code in (401,403,429):stop=True
+              except (ValueError,TypeError,KeyError) as e:
+                  reason=str(e)
+                  allowed={"insufficient primary data","primary parameter unit mismatch","unexpected forecast horizon","axis does not resolve to requested initialization","provider error or non-UTC response","response cap"}
+                  r.update(status="validation_rejected",reason=reason if reason in allowed else "other_validation_rejection")
+              except OSError:
+                  r.update(status="transport_error")
+              records.append(r)
+              if not stop:time.sleep(2)
+          result={"cycle_utc":init.isoformat(),"records":records,"accepted":sum(r["status"]=="accepted" for r in records),"expected":len(CORE),"requests_attempted":sum(not r["status"].startswith("not_attempted") for r in records),"complete_temp_core":all(r.get("temperature_all_85_leads",False) for r in records),"limits":["Historical retrieval at diagnostic time, not evidence of availability at original issue","No model values retained or forecasts issued, no retries or substitutions","No observations accessed, no scoring or prospective activation"]}
+          p=pathlib.Path("artifacts/exact-cycle/aggregate.json");p.parent.mkdir(parents=True,exist_ok=True);p.write_text(json.dumps(result,indent=2)+"\n")
+          print("Core accepted",result["accepted"],"/",result["expected"],"complete temperature core:",result["complete_temp_core"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-readiness-exact-cycle-aggregate
+          path: artifacts/exact-cycle/aggregate.json
+          retention-days: 7
+          if-no-files-found: error
