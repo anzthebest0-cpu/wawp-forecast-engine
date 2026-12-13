@@ -96,7 +96,7 @@ def run(track,w,out,mode):
         batches=[ordered[i:i+16] for i in range(0,len(ordered),16)]
         for j,batch in enumerate(batches,1):
             names=w/(folder.name+".txt")
-            names.write_text("\\n".join(x["Name"] for x in batch)+"\\n")
+            names.write_text("\n".join(x["Name"] for x in batch)+"\n")
             print("BATCH stage="+stage+" index="+str(j)+"/"+str(len(batches))+" files="+str(len(batch)),flush=True)
             cmd(["rclone","copy",remote,str(folder),"--files-from",str(names),"--transfers","1","--checkers","2","--retries","1","--low-level-retries","1","--tpslimit","4","--contimeout","20s","--timeout","90s","--log-level","ERROR"],retry=True,timeout=480)
             integrity(folder,batch,"drive")
