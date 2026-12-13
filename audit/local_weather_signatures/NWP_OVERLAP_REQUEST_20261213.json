@@ -1,0 +1,12 @@
+{
+  "schema": "wawp-overlap-candidate-v1",
+  "parent_sha": "7f7d306b00acc7a4326a7fafeb08af3b2c9ec5a3",
+  "commit_message": "Audit observation overlap and consolidate candidates with bounded GFS decode",
+  "basis": "user_approved_observation_first_audit_and_public_decode",
+  "private_scope": "existing_original_hourly_202412_202611_only_earlier_filename_inventory_only",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "no_new_private_archive_periods": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true
+}
