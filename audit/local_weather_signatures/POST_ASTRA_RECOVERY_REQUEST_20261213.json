@@ -1,0 +1,17 @@
+{
+  "schema": "wawp-post-astra-recovery-v1",
+  "parent_sha": "4448c20c5134d73866bce51da282c28a86f64f9a",
+  "failed_run": 49038291507,
+  "commit_message": "Isolate historical replay retrieval and expose sanitized diagnostic stages",
+  "tracks": [
+    "lag",
+    "joint"
+  ],
+  "basis": "user_confirmed_corrected_historical_replay_same_scope",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}
