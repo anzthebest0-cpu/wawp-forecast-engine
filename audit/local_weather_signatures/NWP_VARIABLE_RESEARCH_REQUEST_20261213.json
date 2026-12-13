@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-nwp-variable-research-v1",
+  "parent_sha": "9a4c27e4c97bd5830f7fbea4b79274e416dabee6",
+  "commit_message": "Execute bounded wind rainfall and ensemble historical calibration research",
+  "tracks": [
+    "joint"
+  ],
+  "basis": "user_approved_parallel_wind_rainfall_ensemble_existing_scope",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}
