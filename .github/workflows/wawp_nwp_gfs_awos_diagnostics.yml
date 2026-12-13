@@ -1,0 +1,55 @@
+name: WAWP GFS and AWOS Readiness Diagnostics
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_GFS_AWOS_READINESS_DIAGNOSTICS.md'
+permissions:
+  contents: read
+jobs:
+  gfs-public-probe:
+    if: github.event.head_commit.message == 'Probe archived GFS completeness and inventory AWOS metadata without collection' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - name: Compare archived original GFS request and bounded diagnostic
+        run: PYTHONPATH=. python scripts/research_nwp_gfs_public_diagnostic.py artifacts/gfs/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-gfs-public-diagnostic
+          path: artifacts/gfs/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  awos-metadata:
+    if: github.event.head_commit.message == 'Probe archived GFS completeness and inventory AWOS metadata without collection' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Inventory existing inbox and release only
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/metadata"
+          trap 'rm -rf "$w"' EXIT
+          python scripts/research_nwp_awos_metadata_inventory.py "$w" artifacts/awos/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-awos-metadata-inventory
+          path: artifacts/awos/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
