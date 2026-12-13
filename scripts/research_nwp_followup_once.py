@@ -2,8 +2,8 @@
 import argparse,hashlib,json,os,re,subprocess,sys
 from pathlib import Path
 from datetime import datetime,timezone
-REQUEST=Path("audit/local_weather_signatures/NWP_FOLLOWUP_REQUEST_20261213.json")
-EXPECTED=json.loads("{\"schema\":\"wawp-nwp-followup-v1\",\"parent_sha\":\"a4404f11073cd69be1dedcb60a0400213829465d\",\"commit_message\":\"Execute bounded NWP followup and public historical archive feasibility\",\"tracks\":[\"joint\"],\"basis\":\"user_confirmed_parallel_followup_existing_historical_scope\",\"institutional_authority_independently_verified\":false,\"temporary_only\":true,\"restricted_aggregate_release_only\":true,\"no_production_changes\":true,\"no_locked_atmospheric_access\":true,\"no_new_provider_calls\":true}")
+REQUEST=Path("audit/local_weather_signatures/NWP_FOLLOWUP_CORRECTED_REQUEST_20261213.json")
+EXPECTED=json.loads("{\"schema\":\"wawp-nwp-followup-corrected-v1\",\"parent_sha\":\"5692e287914dad5a7129bea73f7bcc1d6eb85ee6\",\"commit_message\":\"Correct followup fallback test and execute one isolated historical replay\",\"tracks\":[\"joint\"],\"basis\":\"same_user_approved_followup_failed_synthetic_gate_no_private_retrieval\",\"institutional_authority_independently_verified\":false,\"temporary_only\":true,\"restricted_aggregate_release_only\":true,\"no_production_changes\":true,\"no_locked_atmospheric_access\":true,\"no_new_provider_calls\":true}")
 STAGES=("gate","tools","credentials","drive_inventory","release_inventory","station_plan","nwp_inventory","nwp_plan","checkpoint_inventory","checkpoint_plan","drive_transfer","release_transfer","station_integrity","nwp_transfer","nwp_integrity","checkpoint_transfer","checkpoint_integrity","analysis","aggregate")
 CHECKPOINT_SHA="96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa"
 CHECKPOINT="wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst"
@@ -11,7 +11,7 @@ def gate():
     def git(*args):return subprocess.check_output(["git",*args],text=True).strip()
     p=git("rev-parse","HEAD^");head=git("rev-parse","HEAD")
     if json.loads(REQUEST.read_text())!=EXPECTED or p!=EXPECTED["parent_sha"] or git("log","-1","--format=%B")!=EXPECTED["commit_message"] or git("diff","--diff-filter=A","--name-only",p,head,"--",str(REQUEST))!=str(REQUEST):raise ValueError("request identity")
-    required={"GITHUB_ACTIONS":"true","GITHUB_EVENT_NAME":"push","GITHUB_REPOSITORY":"anzthebest0-cpu/wawp-forecast-engine","GITHUB_REF":"refs/heads/codex/local-weather-signature-research","RUNNER_ENVIRONMENT":"github-hosted","GITHUB_RUN_ATTEMPT":"1","GITHUB_WORKFLOW":"WAWP NWP Followup and Archive Feasibility","GITHUB_SHA":head}
+    required={"GITHUB_ACTIONS":"true","GITHUB_EVENT_NAME":"push","GITHUB_REPOSITORY":"anzthebest0-cpu/wawp-forecast-engine","GITHUB_REF":"refs/heads/codex/local-weather-signature-research","RUNNER_ENVIRONMENT":"github-hosted","GITHUB_RUN_ATTEMPT":"1","GITHUB_WORKFLOW":"WAWP Corrected NWP Followup","GITHUB_SHA":head}
     if any(os.environ.get(k)!=v for k,v in required.items()):raise ValueError("execution identity")
 def select(rows,track,source):
     name,size=("Name","Size") if source=="drive" else ("name","size")

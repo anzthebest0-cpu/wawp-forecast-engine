@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-nwp-followup-corrected-v1",
+  "parent_sha": "5692e287914dad5a7129bea73f7bcc1d6eb85ee6",
+  "commit_message": "Correct followup fallback test and execute one isolated historical replay",
+  "tracks": [
+    "joint"
+  ],
+  "basis": "same_user_approved_followup_failed_synthetic_gate_no_private_retrieval",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}
