@@ -1,0 +1,84 @@
+{
+  "schema": "wawp-prospective-protocol-draft-v1",
+  "status": "draft_blocked_not_signed_not_activated",
+  "primary": {
+    "target": "temperature_2m",
+    "candidate": "family_equal_hour30",
+    "baseline": "family_equal_raw",
+    "metric": "paired_MAE_gain_degC",
+    "minimum_worthwhile_gain_degC": 0.15,
+    "decision": "lower_95pct_block_interval_above_zero_and_point_gain_at_least_margin",
+    "margin_status": "proposed_needs_custodian_signoff"
+  },
+  "secondary": [
+    "capped_hour30_T_Td_vs_raw",
+    "log30_T_Td_secondary",
+    "scalar_bias_direction_wind_vs_raw",
+    "lowwind_logistic_vs_vote_and_climatology",
+    "prequential_global80_vs_raw_member_interval"
+  ],
+  "excluded": [
+    "rainfall_calibration_until_independent_wet_support",
+    "visibility",
+    "official_TAF",
+    "hybrid_pending_receipt_and_label_contract"
+  ],
+  "schedule": {
+    "station": "WAWP",
+    "core": [
+      "CMA_GRAPES_GLOBAL",
+      "ECMWF_HRES",
+      "ECMWF_IFS_9KM",
+      "GFS_GLOBAL",
+      "ICON_SEAMLESS",
+      "METEOFRANCE_ARPEGE_WORLD",
+      "UKMO_GLOBAL_10KM"
+    ],
+    "cycle_hours_utc": [
+      0,
+      12
+    ],
+    "planned_issue_delay_h": 8,
+    "issue_deadline_delay_minutes": 500,
+    "lead_hours": [
+      12,
+      96
+    ],
+    "training_outcome_cutoff": "init_minus_1h_with_receipt_at_or_before_cutoff",
+    "fixed_cohort": true,
+    "days_initial": 365,
+    "blinded_extension_days": [
+      548,
+      730
+    ]
+  },
+  "verification": {
+    "primary_block_days": 14,
+    "sensitivity_block_days": [
+      7,
+      28
+    ],
+    "bootstrap_replicates": 5000,
+    "min_blocks": 8,
+    "primary_coverage_floor": 0.8,
+    "coverage_floor_status": "proposed_needs_signoff",
+    "paired_common_cases": true,
+    "planned_denominator_all_slots": true,
+    "report_abstentions": true,
+    "missing_is_not_zero": true,
+    "wet_and_dry_strata_descriptive": true,
+    "secondary_multiplicity": "Holm_within_predeclared_family_no_promotion_from_exploratory_results"
+  },
+  "activation_gates": [
+    "institutional_authorization",
+    "independent_label_custody",
+    "station_metadata_and_measurement_compatibility",
+    "pinned_code_and_dependency_lock",
+    "independent_trusted_time_witness",
+    "restore_and_tamper_test",
+    "excluded_pilot_7_to_14_days",
+    "signed_protocol_and_start_date"
+  ],
+  "no_production": true,
+  "no_live_activation": true
+}

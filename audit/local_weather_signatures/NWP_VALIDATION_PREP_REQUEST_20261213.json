@@ -1,0 +1,12 @@
+{
+  "schema": "wawp-validation-preparation-v1",
+  "parent_sha": "a2f14c6eb457ea36315696ff6b6c2982ae54fd06",
+  "commit_message": "Prepare prospective validation protocol ledger and bounded AWOS reconciliation",
+  "basis": "user_approved_parallel_validation_preparation",
+  "scope": "previously_processed_hourly_202604_202611_and_pinned_checkpoint_only",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "no_production_changes": true,
+  "no_live_activation": true,
+  "no_locked_atmospheric_access": true
+}

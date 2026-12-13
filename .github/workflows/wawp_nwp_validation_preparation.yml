@@ -1,0 +1,94 @@
+name: WAWP Validation Preparation
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_VALIDATION_PREP_REQUEST_20261213.json'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  archive-reconciliation:
+    if: github.event.head_commit.message == 'Prepare prospective validation protocol ledger and bounded AWOS reconciliation' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y rclone zstd
+      - name: Audit previous hourly sources and pinned checkpoint
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          umask 077
+          PYTHONPATH=. python scripts/research_nwp_validation_reconcile.py --work "$RUNNER_TEMP/reconcile" --out artifacts/reconciliation/aggregate.json
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/reconcile"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: wawp-validation-archive-reconciliation
+          path: artifacts/reconciliation/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  protocol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify draft protocol and candidate provenance
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$RUNNER_TEMP/validation-protocol"
+          mkdir -p "$work" artifacts/protocol
+          trap 'rm -rf "$work"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16654146259/zip" > "$work/register.zip"
+          python - "$work" <<'PY'
+          import hashlib,json,sys,zipfile
+          from pathlib import Path
+          p=Path(sys.argv[1])/'register.zip'
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=='d406ab5c018d2f873766d5fc675489137f70268ca5451ce9638504b82f3f70d2'
+          with zipfile.ZipFile(p) as z:
+              r=json.loads(z.read('register.json'))
+          assert r['status']=='fixed_recipe_proposed_not_prospective_activation'
+          protocol=Path('audit/local_weather_signatures/NWP_PROSPECTIVE_PROTOCOL_DRAFT.json')
+          q=json.loads(protocol.read_text())
+          assert q['status']=='draft_blocked_not_signed_not_activated' and q['no_live_activation'] and q['no_production']
+          out={'status':'draft_verified_not_signed','protocol_sha256':hashlib.sha256(protocol.read_bytes()).hexdigest(),'candidate_register_sha256':hashlib.sha256(p.read_bytes()).hexdigest(),'activation_gates':q['activation_gates']}
+          Path('artifacts/protocol/status.json').write_text(json.dumps(out,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-validation-protocol-draft
+          path: artifacts/protocol/status.json
+          retention-days: 7
+  synthetic-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test synthetic ledger and prior v2 clock contracts
+        run: |
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_nwp_validation_ledger.py -v
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_clock_v2.py -v
