@@ -1,0 +1,70 @@
+name: WAWP Real Validation Readiness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_REAL_VALIDATION_READINESS.md'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  existing-shadow-readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify existing aggregate and assess gates
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/ready"
+          mkdir -p "$w"
+          trap 'rm -rf "$w"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16647791688/zip" > "$w/status.zip"
+          python scripts/research_nwp_real_readiness.py "$w/status.zip" artifacts/readiness/status.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-real-readiness-assessment
+          path: artifacts/readiness/status.json
+          if-no-files-found: error
+          retention-days: 7
+  numerical-lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.16'
+      - name: Resolve pinned numerical wheels, hash and install offline
+        run: |
+          set -euo pipefail
+          w="$RUNNER_TEMP/wawp-lock"
+          mkdir -p "$w/wheels" artifacts/lock
+          trap 'rm -rf "$w"' EXIT
+          python -m pip download --only-binary=:all: --no-deps --dest "$w/wheels" -r audit/local_weather_signatures/requirements-numerical-pinned.txt
+          python scripts/research_nwp_numerical_lock.py audit/local_weather_signatures/requirements-numerical-pinned.txt "$w/wheels" artifacts/lock
+          python -m venv "$w/venv"
+          "$w/venv/bin/python" -m pip install --no-index --find-links "$w/wheels" --require-hashes -r artifacts/lock/requirements-numerical-hashed.txt
+          "$w/venv/bin/python" -m pip check
+          "$w/venv/bin/python" - <<'PY'
+          import json,sys,platform
+          from importlib.metadata import version
+          from pathlib import Path
+          import numpy,scipy,sklearn,joblib,threadpoolctl
+          p={k:version(k) for k in ('numpy','scipy','scikit-learn','joblib','threadpoolctl')}
+          assert p=={'numpy':'2.3.5','scipy':'1.17.0','scikit-learn':'1.8.0','joblib':'1.6.0','threadpoolctl':'3.8.0'}
+          Path('artifacts/lock/verification.json').write_text(json.dumps({'python':sys.version.split()[0],'platform':platform.platform(),'packages':p,'offline_hash_install':True,'pip_check':True,'scope':'numerical stack only; full runner and OS not locked'},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-numerical-hash-lock
+          path: artifacts/lock/
+          if-no-files-found: error
+          retention-days: 7
