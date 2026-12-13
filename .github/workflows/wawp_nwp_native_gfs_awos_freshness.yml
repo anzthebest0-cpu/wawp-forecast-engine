@@ -1,0 +1,58 @@
+name: WAWP Native GFS and December AWOS Freshness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_NATIVE_GFS_DECEMBER_AWOS.md'
+permissions:
+  contents: read
+jobs:
+  native-gfs:
+    if: github.event.head_commit.message == 'Test native GFS surface fields and bounded December AWOS freshness' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt eccodes
+      - name: Bounded native surface GRIB extraction
+        run: PYTHONPATH=. python scripts/research_nwp_native_gfs_surface.py artifacts/gfs/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-native-gfs-surface-diagnostic
+          path: artifacts/gfs/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
+  december-awos:
+    if: github.event.head_commit.message == 'Test native GFS surface fields and bounded December AWOS freshness' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - run: sudo apt-get update -qq && sudo apt-get install -y rclone
+      - name: Check one existing December export only
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/december"
+          trap 'rm -rf "$w"' EXIT
+          PYTHONPATH=. python scripts/research_nwp_december_awos_freshness.py "$w" artifacts/awos/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-december-awos-freshness-aggregate
+          path: artifacts/awos/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
