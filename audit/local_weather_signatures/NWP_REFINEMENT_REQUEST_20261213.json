@@ -1,0 +1,15 @@
+{
+  "schema": "wawp-nwp-refinement-v1",
+  "parent_sha": "785fcf01e46921e268b99718e1db40a48e55c97d",
+  "commit_message": "Execute bounded rainfall attrition wind distribution and uncertainty research",
+  "tracks": [
+    "joint"
+  ],
+  "basis": "user_confirmed_next_parallel_refinement_existing_historical_scope",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "restricted_aggregate_release_only": true,
+  "no_production_changes": true,
+  "no_locked_atmospheric_access": true,
+  "no_new_provider_calls": true
+}
