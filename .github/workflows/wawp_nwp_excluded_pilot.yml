@@ -1,0 +1,29 @@
+name: WAWP Excluded Synthetic Pilot Rehearsal
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - 'audit/local_weather_signatures/NWP_EXCLUDED_PILOT_PREPARATION.md'
+permissions:
+  contents: read
+jobs:
+  synthetic-pilot:
+    if: github.event.head_commit.message == 'Rehearse excluded prospective pilot and register archive custody decisions' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+      - name: Offline synthetic 14-day rehearsal
+        run: PYTHONPATH=. python scripts/research_nwp_excluded_pilot.py artifacts/pilot/aggregate.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-excluded-synthetic-pilot
+          path: artifacts/pilot/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
