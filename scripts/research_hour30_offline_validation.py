@@ -47,6 +47,10 @@ def fit(rows, init, lead):
         except (TypeError,ValueError): continue
         local=v.astimezone(LOCAL)
         eligible.append((local.date(),local.hour,raw-r['obs']))
+    return bias_from_eligible(eligible,target_hour)
+
+def bias_from_eligible(eligible,target_hour):
+    """Shared arithmetic only; caller must separately establish eligibility."""
     if len(eligible)<100 or len({x[0] for x in eligible})<15: return None
     cell=[x for x in eligible if x[1]==target_hour]
     active=len({x[0] for x in cell})>=10
