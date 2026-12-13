@@ -1,0 +1,77 @@
+name: WAWP Satellite AWOS Exploratory Verification
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths:
+      - '.github/workflows/wawp_satellite_awos_checkpoint_once.yml'
+permissions:
+  contents: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  compare:
+    if: github.event.head_commit.message == 'Run one bounded satellite AWOS checkpoint comparison' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check exact scope and numerical invariants
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 43ac2fb805139d5d086391e07c81d19c41a9790c
+          python -m pip install numpy pandas -c requirements-preview-constraints.txt
+          python scripts/research_satellite_awos_checkpoint.py --selftest
+      - name: Restore existing private inputs once and compute aggregate scores
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/satellite-awos-once"
+          mkdir -p "$w"
+          trap 'rm -rf "$w"' EXIT
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone zstd
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          export RCLONE_CONFIG="$w/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          checkpoint="wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst"
+          sat="wawp:TITAN_Observation_First_Rainfall_Matching.zip"
+          echo "Checking existing input metadata against byte caps"
+          rclone lsjson "$checkpoint" --stat --log-level ERROR > "$w/checkpoint.json" 2>"$w/private.log"
+          rclone lsjson "$sat" --stat --log-level ERROR > "$w/sat.json" 2>>"$w/private.log"
+          python - "$w" <<'PY'
+          import sys,json
+          from pathlib import Path
+          w=Path(sys.argv[1])
+          for f,cap in [('checkpoint.json',300000000),('sat.json',1100000)]:
+              x=json.loads((w/f).read_text())
+              if x.get('IsDir') is not False or type(x.get('Size')) is not int or not 0<x['Size']<=cap:
+                  raise SystemExit('Input metadata or transfer cap failed')
+          print('Input byte caps passed')
+          PY
+          rclone copyto "$checkpoint" "$w/checkpoint.zst" --max-transfer 300000000 --cutoff-mode hard --retries 1 --low-level-retries 1 --log-level ERROR >>"$w/private.log" 2>&1
+          rclone copyto "$sat" "$w/satellite.zip" --max-transfer 1100000 --cutoff-mode hard --retries 1 --low-level-retries 1 --log-level ERROR >>"$w/private.log" 2>&1
+          printf '%s  %s\n' 96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa "$w/checkpoint.zst" 8947304d6336e9d51a8acbbbad24f1ad445d940e9bd141723ad58fe27f61d382 "$w/satellite.zip" | sha256sum -c --status
+          rm -f "$RCLONE_CONFIG"
+          unset RCLONE_CONFIG RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID WAWP_ARCHIVE_FOLDER_ID
+          echo "Pinned inputs verified; restoring private checkpoint"
+          zstd -d --no-progress "$w/checkpoint.zst" -o "$w/source.db" >>"$w/private.log" 2>&1
+          python scripts/research_satellite_awos_checkpoint.py --sat "$w/satellite.zip" --checkpoint "$w/checkpoint.zst" --db "$w/source.db" --out artifacts/satellite-awos/aggregate.json >"$w/analysis.log" 2>&1 || { echo "Comparison failed; private details withheld"; exit 1; }
+          echo "Aggregate verification completed"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wawp-satellite-awos-exploratory-aggregate
+          path: artifacts/satellite-awos/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
