@@ -1,0 +1,12 @@
+{
+  "schema": "wawp-validation-reconciliation-recovery-v1",
+  "parent_sha": "8de9c0faf3b90bc38ae91781a477b46cde3a7f5b",
+  "commit_message": "Correct AWOS reconciliation aggregate output and regression test conflicts",
+  "basis": "user_approved_correction_of_failed_aggregate_same_scope",
+  "scope": "previously_processed_hourly_202604_202611_and_pinned_checkpoint_only",
+  "institutional_authority_independently_verified": false,
+  "temporary_only": true,
+  "no_production_changes": true,
+  "no_live_activation": true,
+  "no_locked_atmospheric_access": true
+}
