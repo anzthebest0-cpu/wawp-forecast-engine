@@ -1,0 +1,46 @@
+name: TITAN offline candidate execution preparation
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_offline_candidate_preparation_once.yml']
+permissions:
+  contents: read
+jobs:
+  rainfall:
+    if: github.event.head_commit.message == 'Run offline candidate preparations in parallel' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Rainfall probability moisture and hurdle fixture tests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = c03f1031bd783249bddb71ddffe3beec5bba9630
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_exact_cycle_rain_candidates.py
+  atmosphere-local:
+    if: github.event.head_commit.message == 'Run offline candidate preparations in parallel' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Existing temperature and local clock tests plus candidate connections
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = c03f1031bd783249bddb71ddffe3beec5bba9630
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_hour30_offline_validation.py
+          PYTHONPATH=. python scripts/research_atmosphere_local_candidates.py
+          PYTHONPATH=. python -m unittest discover -s tests -p test_research_astra_clock_v2.py
