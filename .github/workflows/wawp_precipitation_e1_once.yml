@@ -1,0 +1,84 @@
+name: TITAN precipitation E1 bounded checkpoint replay
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_precipitation_e1_once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wawp-precipitation-e1-private
+  cancel-in-progress: false
+jobs:
+  replay:
+    if: github.event.head_commit.message == 'Run one bounded precipitation E1 checkpoint replay' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify research scope and synthetic invariants
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 2c5f566069435573120b0a4ba3efa3f9581dd9e8
+          python -m pip install numpy pandas -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_precipitation_e1.py --self-test
+          PYTHONPATH=. python -c 'from src.rainfall_shadow_replay import load_historical_rain_pairs, ACTIVE_MODELS; assert len(ACTIVE_MODELS)==8'
+      - name: Restore one pinned private checkpoint and run E1
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/precipitation-e1"
+          mkdir -p "$w" artifacts/precipitation-e1
+          trap 'rm -rf "$w"' EXIT
+          sudo apt-get update -qq
+          sudo apt-get install -y rclone zstd
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          export RCLONE_CONFIG="$w/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          checkpoint="wawp:checkpoints/wawp_forecasts-45206519366-1.db.zst"
+          if ! rclone lsjson "$checkpoint" --stat --retries 1 --low-level-retries 1 --log-level ERROR > "$w/metadata.json" 2>"$w/private.log"; then
+            if grep -Eqi 'rate.?limit|quota|429' "$w/private.log"; then echo 'Blocked: archive quota or rate limit'; else echo 'Blocked: checkpoint metadata unavailable'; fi
+            exit 1
+          fi
+          python - "$w/metadata.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1]) as f: x=json.load(f)
+          if x.get("IsDir") is not False or type(x.get("Size")) is not int or not 0<x["Size"]<=250000000:
+              raise SystemExit("Checkpoint metadata or transfer cap failed")
+          print("Checkpoint size within approved single-file cap:",x["Size"])
+          PY
+          if ! rclone copyto "$checkpoint" "$w/checkpoint.zst" --max-transfer 250000000 --cutoff-mode hard --transfers 1 --checkers 1 --tpslimit 2 --retries 1 --low-level-retries 1 --log-level ERROR >>"$w/private.log" 2>&1; then
+            if grep -Eqi 'rate.?limit|quota|429' "$w/private.log"; then echo 'Blocked: archive quota or rate limit'; else echo 'Blocked: checkpoint transfer failed'; fi
+            exit 1
+          fi
+          printf '%s  %s\n' 96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa "$w/checkpoint.zst" | sha256sum -c --status
+          rm -f "$RCLONE_CONFIG"
+          unset RCLONE_CONFIG RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID WAWP_ARCHIVE_FOLDER_ID
+          echo "Pinned compressed checksum verified"
+          zstd -d --no-progress "$w/checkpoint.zst" -o "$w/source.db" >>"$w/private.log" 2>&1
+          digest="$(sha256sum "$w/source.db" | cut -d ' ' -f1)"
+          PYTHONPATH=. python scripts/research_precipitation_e1.py --database "$w/source.db" --expected-sha256 "$digest" --out artifacts/precipitation-e1/aggregate.json > "$w/analysis.log" 2>&1 || { echo 'E1 analysis blocked; private diagnostics withheld'; exit 1; }
+          python - <<'PY'
+          import json
+          with open('artifacts/precipitation-e1/aggregate.json') as f: r=json.load(f)
+          print('Aggregate-only replay:',r['available_member_hours'],'available;',r['all_member_hours'],'complete')
+          for q in ('0.1','0.5','1.0','1.5','5.0','10.0','20.0'):
+              x=r['thresholds'][q]
+              print('Threshold',q,'wet',x['observed_wet'],'all missed',x['all_members_missed'],'median missed with member hit',x['median_missed_with_member_hit'])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-precipitation-e1-aggregate-only
+          path: artifacts/precipitation-e1/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
