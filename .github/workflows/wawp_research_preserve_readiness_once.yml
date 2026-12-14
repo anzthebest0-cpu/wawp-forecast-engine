@@ -1,0 +1,106 @@
+name: TITAN evidence preservation and existing shadow readiness
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_research_preserve_readiness_once.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    if: github.event.head_commit.message == 'Preserve research evidence and inspect existing shadow readiness' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Preserve exact existing aggregate ZIP bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 3cad564f21446a72e73e041c00eb45e55eeecccd
+          umask 077
+          PYTHONPATH=. python - <<'PY'
+          import hashlib,json,os,subprocess,zipfile
+          from pathlib import Path
+          from scripts.research_precipitation_evidence_audit import PINS
+          pins=dict(PINS)
+          pins.update(closeout=(16821141886,"c6a03350d6c186ac0efbec34773cb9e65d53b934126a28a05525c614c2870df1",1498),moisture=(16819988056,"67625cc7906984c2ef6741f5af7b6e3460d68877a79dbfc50330a5f8dcae4b6c",1032))
+          repo=os.environ["GITHUB_REPOSITORY"]; dest=Path("artifacts/preserved");dest.mkdir(parents=True)
+          manifest={}
+          for k,(aid,digest,size) in pins.items():
+              root=f"repos/{repo}/actions/artifacts/{aid}"
+              meta=json.loads(subprocess.check_output(["gh","api",root]))
+              assert meta["id"]==aid and not meta["expired"] and meta["digest"]=="sha256:"+digest and meta["size_in_bytes"]==size
+              path=dest/f"{k}-{aid}.zip"
+              with path.open("xb") as f:subprocess.run(["gh","api",root+"/zip"],stdout=f,check=True)
+              assert path.stat().st_size==size and hashlib.sha256(path.read_bytes()).hexdigest()==digest
+              with zipfile.ZipFile(path) as z:
+                  files=[i for i in z.infolist() if not i.is_dir()]
+                  assert len(files)==1 and files[0].filename.endswith(".json") and files[0].file_size<5_000_000
+                  obj=json.loads(z.read(files[0]));assert isinstance(obj,dict)
+              manifest[k]={"original_id":aid,"sha256":digest,"size":size,"file":path.name}
+              print("Preserved aggregate",k,aid,size)
+          (dest/"manifest.json").write_text(json.dumps({"status":"verified_original_aggregate_bytes","archives":manifest,"raw_data":False,"retention_requested_days":90},indent=2))
+          print("Preserved eight original aggregates, bytes:",sum(v["size"] for v in manifest.values()))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-verified-historical-evidence-bundle
+          path: artifacts/preserved/
+          if-no-files-found: error
+          retention-days: 90
+  readiness:
+    if: github.event.head_commit.message == 'Preserve research evidence and inspect existing shadow readiness' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Verify latest available existing shadow aggregate only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 3cad564f21446a72e73e041c00eb45e55eeecccd
+          umask 077
+          w="$RUNNER_TEMP/titan-readiness"
+          mkdir -p "$w" artifacts/readiness
+          trap 'rm -rf "$w"' EXIT
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16704791789/zip" > "$w/status.zip"
+          python - "$w/status.zip" <<'PY'
+          import hashlib,json,sys,zipfile
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          assert p.stat().st_size==1470
+          assert hashlib.sha256(p.read_bytes()).hexdigest()=="23497c8da2f7423d56c977f1696ff8c6f4e9c7e3c211a18d54ea1280a2e156ce"
+          with zipfile.ZipFile(p) as z:
+              assert z.namelist()==["status.json"];s=json.loads(z.read("status.json"))
+          a=s["source_acquisition"];m=s["matching"]
+          assert m["total"]==m["elapsed"]+m["future_valid"]
+          assert m["elapsed"]==sum(m[k] for k in ("matched","awaiting_awos","before_awos_archive","missing_awos_hour","invalid_or_unavailable_observation","no_awos_archive"))
+          assert a["core_accepted"]==a["core_expected"]==7 and s["awos_freshness_gate_passed"]
+          # These are evidence from the old runner, not the new proposed schedule.
+          out={"status":"prospective_activation_not_authorized","existing_run":49181464210,"artifact":16704791789,
+              "initialization_utc":s["initialization_utc"],"core_accepted":a["core_accepted"],"core_expected":a["core_expected"],
+              "legacy_awos_freshness_passed":s["awos_freshness_gate_passed"],"legacy_matching":m,
+              "legacy_elapsed_match_fraction":m["matched"]/m["elapsed"],"raw_rows":s["raw_rows"],"candidate_rows":s["candidate_rows"],
+              "integrated_review_minimum_met":s["integrated"]["review_minimum_sample_met"],
+              "temperature_review_minimum_met":s["temperature_portfolio"]["review_minimum_sample_met"],
+              "new_schedule_receipt_deadline_verified":False,"new_scheduled_paired_coverage_verified":False,"independent_witness_verified":False,
+              "signed_freeze_verified":False,"metadata_reconciliation":"deferred_by_user","new_provider_calls":0,
+              "limitations":["Historical status snapshot, not current live state","No raw data acquisition or new prospective run","No activation or promotion"]}
+          Path("artifacts/readiness/aggregate.json").write_text(json.dumps(out,indent=2))
+          print("Readiness",json.dumps(out))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-existing-shadow-readiness-aggregate
+          path: artifacts/readiness/aggregate.json
+          if-no-files-found: error
+          retention-days: 90
