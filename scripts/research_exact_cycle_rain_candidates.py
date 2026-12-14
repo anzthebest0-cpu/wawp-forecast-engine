@@ -135,7 +135,7 @@ def selftest():
     for day in range(3,150):
         j=i-day*24*H
         for l in ENDS:
-            e=j+l*H;wet=(day+l//6)%3==0
+            e=j+l*H;wet=(int(e.timestamp())//21600)%3==0
             history.append({"init":j,"lead":l,"issue":j+8*H,"records":fixture(j,l,wet),"obs":3. if wet else 0.,
                  "label_qc":True,"label_start":e-6*H,"label_end":e,"label_unit":"mm","label_receipt":e+H})
     current={l:fixture(i,l,l%12==0) for l in ENDS}
