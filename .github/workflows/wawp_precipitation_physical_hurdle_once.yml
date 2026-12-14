@@ -1,0 +1,67 @@
+name: TITAN precipitation physical predictors and hurdle distribution
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_precipitation_physical_hurdle_once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wawp-precipitation-e1-private
+  cancel-in-progress: false
+jobs:
+  replay:
+    if: github.event.head_commit.message == 'Run bounded physical predictor and hurdle rainfall research' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify research scope and synthetic invariants
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 2a16fe95137a3ab40a44c33c7803a473264004d5
+          python -m pip install numpy pandas scipy scikit-learn lightgbm==4.6.0 -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_precipitation_e1.py --self-test
+          PYTHONPATH=. python scripts/research_precipitation_physical_hurdle.py --self-test
+          PYTHONPATH=. python -c 'from src.rainfall_shadow_replay import load_historical_rain_pairs, ACTIVE_MODELS; assert len(ACTIVE_MODELS)==8'
+      - name: Restore one pinned release checkpoint and run E1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/precipitation-e1-release"
+          mkdir -p "$w" artifacts/precipitation-e1
+          trap 'rm -rf "$w"' EXIT
+          command -v zstd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y zstd; }
+          asset=783511406
+          filename=wawp_forecasts-45206519366-1.db.zst
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$asset" > "$w/metadata.json"
+          python - "$w/metadata.json" <<'PY'
+          import json,sys
+          with open(sys.argv[1]) as f: x=json.load(f)
+          assert x["id"] == 783511406 and x["name"] == "wawp_forecasts-45206519366-1.db.zst"
+          assert x["size"] == 73925955 and x["digest"] == "sha256:96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa"
+          print("Pinned GitHub release asset metadata verified")
+          PY
+          gh release download latest-db --repo "$GITHUB_REPOSITORY" --pattern "$filename" --dir "$w" >"$w/private.log" 2>&1 || { echo "Blocked: GitHub release asset retrieval failed"; exit 1; }
+          mv "$w/$filename" "$w/checkpoint.zst"
+          test "$(stat -c %s "$w/checkpoint.zst")" = 73925955
+          printf '%s  %s\n' 96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa "$w/checkpoint.zst" | sha256sum -c --status
+          unset GH_TOKEN
+          echo "Pinned compressed checksum verified"
+          zstd -d --no-progress "$w/checkpoint.zst" -o "$w/source.db" >>"$w/private.log" 2>&1
+          digest="$(sha256sum "$w/source.db" | cut -d ' ' -f1)"
+          PYTHONPATH=. python scripts/research_precipitation_physical_hurdle.py --database "$w/source.db" --expected-sha256 "$digest" --out artifacts/precipitation-e1/aggregate.json > "$w/analysis.log" 2>&1 || { echo 'Physical and hurdle analysis blocked; private diagnostics withheld'; exit 1; }
+          grep -E '^(Physical |Hurdle |QC summary)' "$w/analysis.log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-precipitation-physical-hurdle-aggregate-only
+          path: artifacts/precipitation-e1/aggregate.json
+          if-no-files-found: error
+          retention-days: 7
