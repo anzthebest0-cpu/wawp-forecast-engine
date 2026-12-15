@@ -1,0 +1,110 @@
+{
+  "schema": "titan-offline-candidate-config-v1",
+  "status": "draft_configuration_pin_not_signed_not_activated",
+  "source_commit": "8809ed3bc5a73d52f91aec8a2cc5749295e12c97",
+  "operational_main": "93bf6f252b7e37bc79367e28f41844e637ad9a68",
+  "station": "WAWP",
+  "metadata_reconciliation": "deferred_by_user",
+  "no_live_activation": true,
+  "no_production": true,
+  "source_blobs": {
+    "scripts/research_hour30_offline_validation.py": "8533836de4d84dd945c62a6b67f68d676d1eb38e",
+    "scripts/research_atmosphere_local_candidates.py": "abae2c4f9f19d7e515d414e3331a9cb31b140056",
+    "scripts/research_exact_cycle_rain_candidates.py": "4c6fd1211b025aa795fded6b5a3e26362f9ed9a8",
+    "scripts/research_astra_clock_v2.py": "43c9b7557652d720dc26783b00eda8ec0c665b75",
+    "scripts/research_astra_lagged.py": "ece36c5aff35219cf8e570e65d35ba6ba407cbc2",
+    "scripts/research_historical_robustness.py": "ea152ac0a2678f1a8320186d653e4abf175abc74",
+    "scripts/research_nwp_validation_ledger.py": "119ceb79a914905cf3fd9e4be8c6e0d905cfb2e9",
+    "scripts/research_nwp_secondary_ledger.py": "04644e2319eb2ee04c8c5e410fa188e8c4a82d20",
+    "audit/local_weather_signatures/requirements-numerical-hashed-linux-cp312.txt": "d8f0ee6b29d4a74a8264038eb506efa2def5a5c2",
+    "audit/local_weather_signatures/NWP_PROSPECTIVE_PROTOCOL_DRAFT.json": "01aeac6121660bd3fca1ab9d8336db4a16a5a30d",
+    "audit/local_weather_signatures/HISTORICAL_CLOSEOUT_FINAL_20261215.md": "cd075cea28dbda14080dfd2763c86e902bc5dd20",
+    "audit/local_weather_signatures/OFFLINE_CANDIDATE_EXECUTION_PREP_20261215.md": "59a5974cdef321260f05b99c014cfab265e2a2d9"
+  },
+  "numerical_environment": {
+    "python": "3.12",
+    "platform": "Linux x86_64",
+    "lock": "audit/local_weather_signatures/requirements-numerical-hashed-linux-cp312.txt",
+    "scope": "numerical wheels only, not full host lock"
+  },
+  "tracks": {
+    "temperature": {
+      "primary": "family_equal_hour30",
+      "leads": [
+        12,
+        96
+      ],
+      "history_days": 30,
+      "minimum_pairs": 100,
+      "minimum_dates": 15,
+      "local_hour_dates": 10
+    },
+    "dewpoint": {
+      "secondary": "joint_complete_case_capped_hour30",
+      "constraint": "Td<=T"
+    },
+    "rainfall": {
+      "primary": "adaptive_intercept90_vote_logmean",
+      "cycle_hours": [
+        0,
+        12
+      ],
+      "ends": [
+        18,
+        24,
+        30,
+        36,
+        42,
+        48
+      ],
+      "threshold_mm": 1,
+      "monthly_cutoff": "origin_minus_1h",
+      "older_slopes_disjoint_recent_intercept_days": 90,
+      "ridge_C": 1,
+      "weighting": "equal_valid_end_transfer_choice_pending_exact_cycle_validation",
+      "support": "100 pairs,20 distinct wet and dry ends,10 wet dates; prior stricter protocol gates remain pending",
+      "fallback": "raw vote separate; no candidate score if absent"
+    },
+    "moisture": {
+      "secondary": "matched_UKMO_DPD_RH"
+    },
+    "hurdle": {
+      "secondary": "pooled_empirical_primary_occurrence_only",
+      "censor_below_mm": 1,
+      "min_wet_ends": 30,
+      "min_wet_dates": 10
+    },
+    "local": {
+      "primary": "state_vs_pressure_logistic",
+      "threshold_mm": 0.5,
+      "horizon_minutes": 60,
+      "feature_end_lag_minutes": 3,
+      "cutoff_lag_minutes": 2,
+      "exact_minutes": 65,
+      "training_partition": "2025 Jan-Sep WITA; synthetic only pending private fitted bundle"
+    }
+  },
+  "schedule": {
+    "planned_issue_delay_h": 8,
+    "witness_deadline_minutes": 500,
+    "training_outcomes_received_before": "init_minus_1h",
+    "pilot_days": [
+      7,
+      14
+    ],
+    "annual_days": 365,
+    "blinded_extension_days": [
+      548,
+      730
+    ]
+  },
+  "unresolved": [
+    "approved compatible exact-cycle training inputs and real support",
+    "independent source/label receipts and custody",
+    "signed fitted-model or adaptive recipe freeze and start date",
+    "independent AWOS climatology scoring baseline",
+    "full dependency and execution environment lock",
+    "real issuance and reporting integration",
+    "institutional approval"
+  ]
+}
