@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   support:
-    if: github.event.head_commit.message == 'Run one bounded shared actual candidate preparation' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'Resume existing bounded candidate support after quota interruption' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -28,7 +28,7 @@ jobs:
       - name: Prepare existing read-only tools
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = 57031a6ca3debc11d0491907f85723eca4c32590
+          test "$(git rev-parse HEAD^)" = c847d46c724b3bf825cca000357dac466d8ae9d7
           python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
           python -m py_compile scripts/research_actual_candidate_support.py
           command -v rclone >/dev/null && command -v zstd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y rclone zstd; }
@@ -53,6 +53,8 @@ jobs:
               except subprocess.TimeoutExpired:raise RuntimeError("timeout")
               if p.returncode:
                   s=p.stderr.lower()
+                  categories=(("daily_limit",b"dailylimitexceeded"),("user_rate_limit",b"userratelimitexceeded"),("rate_limit",b"ratelimitexceeded"),("download_quota",b"downloadquotaexceeded"),("quota_exceeded",b"quotaexceeded"),("http_429",b"429"))
+                  status["error_categories"]=[k for k,v in categories if v in s]
                   why="rate_or_quota" if any(x in s for x in (b"ratelimit",b"quota",b"429",b"too many requests")) else "transfer_or_access"
                   raise RuntimeError(why)
               return p.stdout
@@ -82,7 +84,9 @@ jobs:
               if not raw or not os.environ.get("WAWP_ARCHIVE_FOLDER_ID"):raise RuntimeError("missing_authorized_archive_route")
               config=w/"rclone.conf";config.write_text(raw);config.chmod(0o600)
               os.environ["RCLONE_CONFIG"]=str(config);os.environ["RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID"]=os.environ["WAWP_ARCHIVE_FOLDER_ID"]
+              status["stage"]="awos_inventory"
               d=inv("wawp:awos-inbox")
+              status["stage"]="historical_nwp_inventory"
               n=inv("wawp:historical-single-runs")
               hours=[x for x in d if re.fullmatch(r"000HLY\.2026(0[4-9]|1[01])\.dat",x["Name"])]
               bundles=[x for x in n if (m:=re.fullmatch(r"single-runs-(\d{8})-(\d{8})-.+\.zip",x["Name"])) and m[1]>="20260401" and m[2]<="20261130"]
@@ -90,17 +94,21 @@ jobs:
               # Only Jan-Sep training; include original 2025 hourly files if accessible.
               localhours=[x for x in d if (m:=re.fullmatch(r"000HLY\.(\d{6})\.dat",x["Name"])) and "202412"<=m[1]<="202510"]
               print("Archive inventory",len(hours),len(bundles),len(minutes),len(localhours),flush=True)
+              status["stage"]="hourly_awos_transfer"
               retrieve("wawp:awos-inbox",w/"hourly",hours,5_000_000,8)
+              status["stage"]="historical_nwp_transfer"
               retrieve("wawp:historical-single-runs",w/"historical",bundles,100_000_000,160)
               # The exact previously verified compressed checkpoint is on GitHub, not Drive.
+              status["stage"]="checkpoint_transfer"
               meta=json.loads(call(["gh","api",f"repos/{repo}/releases/assets/783511406"]))
               assert meta["size"]==73925955 and meta["digest"]=="sha256:96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa"
               call(["gh","release","download","latest-db","--repo",repo,"--pattern","wawp_forecasts-45206519366-1.db.zst","--dir",str(w)],timeout=360)
               p=w/"wawp_forecasts-45206519366-1.db.zst"
               assert p.stat().st_size==73925955 and digest(p,"sha256")=="96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa"
               p.rename(w/"checkpoint.db.zst");status["checkpoint"]="ready";status["nwp"]="ready"
+              status["stage"]="minute_awos_transfer"
               retrieve("wawp:awos-inbox",w/"minute",minutes+localhours,60_000_000,290)
-              status["local"]="ready"
+              status["local"]="ready";status["stage"]="complete"
           except Exception as e:
               allowed={"timeout","rate_or_quota","transfer_or_access","inventory_count","inventory_cap","size_check","hash_check","missing_authorized_archive_route"}
               status["blocker"]=str(e) if str(e) in allowed else type(e).__name__
