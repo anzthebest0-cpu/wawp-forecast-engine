@@ -1,0 +1,127 @@
+name: TITAN bounded real archive candidate preparation
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_actual_candidate_support_once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: wawp-full-minute-research
+  cancel-in-progress: false
+jobs:
+  support:
+    if: github.event.head_commit.message == 'Run one bounded shared actual candidate preparation' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OMP_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare existing read-only tools
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 57031a6ca3debc11d0491907f85723eca4c32590
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          python -m py_compile scripts/research_actual_candidate_support.py
+          command -v rclone >/dev/null && command -v zstd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y rclone zstd; }
+      - name: One shared archive staging with hard stop on transfer limit
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/titan-real-candidates"
+          mkdir -p "$w"/{hourly,minute,historical,empty}
+          export W="$w"
+          PYTHONPATH=. python - <<'PY'
+          import os,json,hashlib,subprocess,re
+          from pathlib import Path
+          w=Path(os.environ["W"]);repo=os.environ["GITHUB_REPOSITORY"]
+          status={"nwp":"not_attempted","local":"not_attempted","checkpoint":"not_attempted","new_provider_calls":0}
+          def call(cmd,timeout=120):
+              try:p=subprocess.run(cmd,capture_output=True,timeout=timeout)
+              except subprocess.TimeoutExpired:raise RuntimeError("timeout")
+              if p.returncode:
+                  s=p.stderr.lower()
+                  why="rate_or_quota" if any(x in s for x in (b"ratelimit",b"quota",b"429",b"too many requests")) else "transfer_or_access"
+                  raise RuntimeError(why)
+              return p.stdout
+          def inv(remote):
+              z=json.loads(call(["rclone","lsjson",remote,"--files-only","--hash","--retries","1","--low-level-retries","1","--tpslimit","2"]))
+              return z
+          def digest(p,algorithm):
+              with p.open("rb") as f:return hashlib.file_digest(f,algorithm).hexdigest()
+          def retrieve(remote,folder,rows,cap,maxfiles):
+              if not rows or len(rows)>maxfiles or len({x["Name"] for x in rows})!=len(rows):raise RuntimeError("inventory_count")
+              if any(Path(x["Name"]).name!=x["Name"] or type(x["Size"]) is not int or x["Size"]<=0 for x in rows) or sum(x["Size"] for x in rows)>cap:raise RuntimeError("inventory_cap")
+              rows=sorted(rows,key=lambda x:x["Name"])
+              # One canary, then small sequential batches; never retry on a limit.
+              batches=[rows[:1]]+[rows[i:i+16] for i in range(1,len(rows),16)]
+              for j,b in enumerate(batches):
+                  f=w/"selection.txt";f.write_text("\n".join(x["Name"] for x in b)+"\n")
+                  call(["rclone","copy",remote,str(folder),"--files-from",str(f),"--transfers","1","--checkers","1","--retries","1","--low-level-retries","1","--tpslimit","2","--contimeout","15s","--timeout","60s","--log-level","ERROR"],timeout=360)
+                  for x in b:
+                      p=folder/x["Name"]
+                      if not p.is_file() or p.is_symlink() or p.stat().st_size!=x["Size"]:raise RuntimeError("size_check")
+                      md5=(x.get("Hashes") or {}).get("MD5")
+                      if md5 and digest(p,"md5")!=md5:raise RuntimeError("hash_check")
+                  if j==0:print("Canary verified",folder.name,flush=True)
+              print("Staged",folder.name,len(rows),sum(x["Size"] for x in rows),flush=True)
+          try:
+              raw=os.environ.pop("WAWP_RCLONE_CONFIG","")
+              if not raw or not os.environ.get("WAWP_ARCHIVE_FOLDER_ID"):raise RuntimeError("missing_authorized_archive_route")
+              config=w/"rclone.conf";config.write_text(raw);config.chmod(0o600)
+              os.environ["RCLONE_CONFIG"]=str(config);os.environ["RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID"]=os.environ["WAWP_ARCHIVE_FOLDER_ID"]
+              d=inv("wawp:awos-inbox")
+              n=inv("wawp:historical-single-runs")
+              hours=[x for x in d if re.fullmatch(r"000HLY\.2026(0[4-9]|1[01])\.dat",x["Name"])]
+              bundles=[x for x in n if (m:=re.fullmatch(r"single-runs-(\d{8})-(\d{8})-.+\.zip",x["Name"])) and m[1]>="20260401" and m[2]<="20261130"]
+              minutes=[x for x in d if (m:=re.fullmatch(r"000OneMinute\.(\d{8})\.dat",x["Name"])) and "20241231"<=m[1]<="20251001"]
+              # Only Jan-Sep training; include original 2025 hourly files if accessible.
+              localhours=[x for x in d if (m:=re.fullmatch(r"000HLY\.(\d{6})\.dat",x["Name"])) and "202412"<=m[1]<="202510"]
+              print("Archive inventory",len(hours),len(bundles),len(minutes),len(localhours),flush=True)
+              retrieve("wawp:awos-inbox",w/"hourly",hours,5_000_000,8)
+              retrieve("wawp:historical-single-runs",w/"historical",bundles,100_000_000,160)
+              # The exact previously verified compressed checkpoint is on GitHub, not Drive.
+              meta=json.loads(call(["gh","api",f"repos/{repo}/releases/assets/783511406"]))
+              assert meta["size"]==73925955 and meta["digest"]=="sha256:96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa"
+              call(["gh","release","download","latest-db","--repo",repo,"--pattern","wawp_forecasts-45206519366-1.db.zst","--dir",str(w)],timeout=360)
+              p=w/"wawp_forecasts-45206519366-1.db.zst"
+              assert p.stat().st_size==73925955 and digest(p,"sha256")=="96cff9544501828db36a62aaad54d2fe536739d5705a87a51be267531419deaa"
+              p.rename(w/"checkpoint.db.zst");status["checkpoint"]="ready";status["nwp"]="ready"
+              retrieve("wawp:awos-inbox",w/"minute",minutes+localhours,60_000_000,290)
+              status["local"]="ready"
+          except Exception as e:
+              allowed={"timeout","rate_or_quota","transfer_or_access","inventory_count","inventory_cap","size_check","hash_check","missing_authorized_archive_route"}
+              status["blocker"]=str(e) if str(e) in allowed else type(e).__name__
+          finally:
+              (w/"rclone.conf").unlink(missing_ok=True);(w/"selection.txt").unlink(missing_ok=True)
+              (w/"transfer_status.json").write_text(json.dumps(status))
+              print("Transfer status",json.dumps(status),flush=True)
+          PY
+      - name: Independent numerical analyses on successfully staged inputs
+        run: |
+          set -euo pipefail
+          umask 077
+          w="$RUNNER_TEMP/titan-real-candidates"
+          PYTHONPATH=. python scripts/research_actual_candidate_support.py --work "$w" --out artifacts/real-candidates/aggregate.json > "$w/analysis.log" 2>&1 || { echo "Analysis blocked; private diagnostics withheld"; exit 1; }
+          grep '^Candidate support ' "$w/analysis.log"
+      - name: Clean all temporary private inputs
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/titan-real-candidates"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-real-candidate-support-aggregate-only
+          path: artifacts/real-candidates/aggregate.json
+          if-no-files-found: error
+          retention-days: 30
