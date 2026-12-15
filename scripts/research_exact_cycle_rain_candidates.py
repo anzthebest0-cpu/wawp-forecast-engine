@@ -11,11 +11,20 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from scripts.research_hour30_offline_validation import CORE, H, LOCAL, cycle, utc
-from scripts.research_precipitation_physical_hurdle import dist,crps_discrete
+
 
 ENDS=(18,24,30,36,42,48)
 Q=1.
 WEIGHTS=np.array([.5 if m.startswith("ECMWF_") else 1. for m in CORE])/6
+
+def dist(p,wet,q):
+    """Same empirical atom construction as the pinned historical hurdle.
+    Keep this offline adapter independent of historical ML experiment imports."""
+    wet=np.asarray(wet,dtype=float)
+    if wet.ndim!=1 or len(wet)==0 or not np.isfinite(wet).all() or np.any(wet<q) or not 0<=p<=1:
+        raise ValueError("Invalid hurdle")
+    v,c=np.unique(wet,return_counts=True)
+    return np.r_[0.,v],np.r_[1-p,p*c/c.sum()]
 
 def number(x,lo,hi):
     return type(x) in (int,float) and math.isfinite(x) and lo<=x<=hi
@@ -125,6 +134,7 @@ def fixture(i,l,wet):
         for m in CORE for j in range(6)]
 
 def selftest():
+    v,w=dist(.3,[1.,2.,2.],1.);assert np.allclose(v,[0.,1.,2.]) and np.allclose(w,[.7,.1,.2])
     i=cycle("2030-07-01T00:00:00+00:00");r=fixture(i,18,True);b=block(i,18,i+8*H,r)
     assert abs(b["x"][0]-1)<1e-12 and b["moisture"]==[3.,85.]
     for bad in (r[:-1],r+[r[0]], [dict(r[0],first_receipt=i+9*H)]+r[1:]):
