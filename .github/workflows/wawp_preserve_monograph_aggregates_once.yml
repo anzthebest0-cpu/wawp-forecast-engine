@@ -1,0 +1,64 @@
+name: TITAN preserve remaining monograph evidence
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_preserve_monograph_aggregates_once.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    if: github.event.head_commit.message == 'Preserve five reviewed monograph aggregates before expiry' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Preserve only five already-reviewed aggregate archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4c33fdd3a7f342f0ee89a8b115fc1bb4d3cc0440
+          umask 077
+          python - <<'PY'
+          import hashlib,json,os,subprocess,zipfile
+          from pathlib import Path
+          pins={
+            "joint":(16647085707,"03cabec6a703f8ebe6409170a3d50c9edf6cd049a8f173e11a9e4ce0e881306e",2188),
+            "tides":(16518015095,"9951ddbf51320f85343de238deaeb948b5a79cdee9d3ce9553125326554416d7",5352),
+            "lag":(16647618674,"b9a01ce19fd5fc8495921d7c131957a77550fcbf1740d5fa33c5d1c5fa7faa13",4264),
+            "wind_uncertainty":(16653396103,"d34adb592a7103e23a2d2ad33dbc0bab464ff39d7e34f5f4598b890525574405",9038),
+            "satellite":(16670850095,"c3a4572ae26f29b7906c1224b1b72995fb35bc3e39050bf277b5d4d2fd4d50f7",7515),
+          }
+          dest=Path("artifacts/monograph-preserved")
+          dest.mkdir(parents=True)
+          manifest={}
+          for name,(aid,digest,size) in pins.items():
+              root=f"repos/{os.environ['GITHUB_REPOSITORY']}/actions/artifacts/{aid}"
+              meta=json.loads(subprocess.check_output(["gh","api",root]))
+              assert meta["id"]==aid and not meta["expired"] and meta["size_in_bytes"]==size and meta["digest"]=="sha256:"+digest
+              path=dest/f"{name}-{aid}.zip"
+              with path.open("xb") as f:
+                  subprocess.run(["gh","api",root+"/zip"],stdout=f,check=True,timeout=60)
+              assert path.stat().st_size==size and hashlib.sha256(path.read_bytes()).hexdigest()==digest
+              with zipfile.ZipFile(path) as z:
+                  files=[i for i in z.infolist() if not i.is_dir()]
+                  assert 1<=len(files)<=10
+                  assert sum(i.file_size for i in files)<2_000_000
+                  for i in files:
+                      assert i.filename.endswith(".json") and not Path(i.filename).is_absolute() and ".." not in Path(i.filename).parts
+                      assert isinstance(json.loads(z.read(i)),dict)
+              manifest[name]={"original_artifact":aid,"sha256":digest,"size":size,"file":path.name,"original_expiry_utc":meta["expires_at"]}
+              print("Verified aggregate",name,aid,size)
+          (dest/"manifest.json").write_text(json.dumps({"status":"verified_original_aggregate_bytes","scope":"five previously reviewed aggregate artifacts only","research_commit":"4c33fdd3a7f342f0ee89a8b115fc1bb4d3cc0440","archives":manifest,"no_raw_archive_access":True,"no_new_provider_calls":True,"no_live_activation":True,"retention_requested_days":90},indent=2))
+          print("All five original aggregates preserved",sum(v["size"] for v in manifest.values()))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: titan-monograph-nonrainfall-verified-aggregate-bundle
+          path: artifacts/monograph-preserved/
+          if-no-files-found: error
+          retention-days: 90
