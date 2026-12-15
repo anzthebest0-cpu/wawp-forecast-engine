@@ -6,7 +6,7 @@ from datetime import timedelta
 import math
 import numpy as np
 from scripts.research_hour30_offline_validation import cycle,utc,H,LOCAL
-from scripts.research_exact_cycle_rain_candidates import ENDS,Q,WEIGHTS,number,dist
+from scripts.research_exact_cycle_rain_candidates import ENDS,Q,number,dist
 
 def slots(cycles):
     keys=[(cycle(i),l) for i in cycles for l in ENDS]
@@ -116,7 +116,7 @@ def selftest():
         else:raise AssertionError("invalid fixture accepted")
     history=[]
     for d in range(40):
-        t=cycle("2029-06-15T12:00:00+00:00")+d*24*H
+        t=cycle("2029-06-15T12:00:00+00:00")+6*H+d*24*H
         history.append(dict(end=t,start=t-6*H,receipt=t+H,obs=2.,qc=True,unit="mm"))
     b=climate(history,v,i-H)
     assert b is not None and 0<b["p"]<1 and b["hurdle"] is not None
