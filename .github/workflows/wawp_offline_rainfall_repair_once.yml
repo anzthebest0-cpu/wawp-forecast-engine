@@ -1,0 +1,26 @@
+name: TITAN offline rainfall candidate dependency repair
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_offline_rainfall_repair_once.yml']
+permissions:
+  contents: read
+jobs:
+  rainfall:
+    if: github.event.head_commit.message == 'Verify repaired offline rainfall candidate track' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify corrected candidate and synthetic guards only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = ff75b7d0b5dbe2c26769f81830fb36841c9c072d
+          python -m pip install numpy scipy scikit-learn -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_exact_cycle_rain_candidates.py
