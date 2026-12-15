@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   support:
-    if: github.event.head_commit.message == 'Resume existing bounded candidate support after quota interruption' && github.run_attempt == 1
+    if: github.event.head_commit.message == 'Retry existing bounded candidate support once after rate limit' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -28,7 +28,7 @@ jobs:
       - name: Prepare existing read-only tools
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = c847d46c724b3bf825cca000357dac466d8ae9d7
+          test "$(git rev-parse HEAD^)" = 947af9b79ea961b1df6300fc3765cf79b7fecf25
           python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
           python -m py_compile scripts/research_actual_candidate_support.py
           command -v rclone >/dev/null && command -v zstd >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y rclone zstd; }
