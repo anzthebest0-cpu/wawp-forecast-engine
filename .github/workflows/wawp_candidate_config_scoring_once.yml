@@ -1,0 +1,88 @@
+name: TITAN candidate configuration and offline scoring preparation
+on:
+  push:
+    branches: [codex/local-weather-signature-research]
+    paths: ['.github/workflows/wawp_candidate_config_scoring_once.yml']
+permissions:
+  contents: read
+jobs:
+  configuration:
+    if: github.event.head_commit.message == 'Verify pinned candidate configuration and rainfall scoring contract' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify source pins and unchanged original code
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4723751058537a317959df1baf61e005d5a9cfa9
+          python - <<'PY'
+          import hashlib,json,subprocess
+          from pathlib import Path
+          p=Path("audit/local_weather_signatures/OFFLINE_CANDIDATE_CONFIG_PIN_20261215.json")
+          q=json.loads(p.read_text())
+          assert q["no_live_activation"] and q["no_production"] and q["status"]=="draft_configuration_pin_not_signed_not_activated"
+          base=q["source_commit"]
+          assert not subprocess.check_output(["git","diff","--name-only","--diff-filter=MDTR",base,"HEAD"]).strip()
+          for path,sha in q["source_blobs"].items():
+              assert subprocess.check_output(["git","rev-parse","HEAD:"+path],text=True).strip()==sha
+          print("Configuration source pins verified:",len(q["source_blobs"]))
+          print("Configuration SHA256",hashlib.sha256(p.read_bytes()).hexdigest())
+          print("Existing tracked source unchanged; configuration draft only, not fitted model freeze.")
+          PY
+  rainfall-scoring:
+    if: github.event.head_commit.message == 'Verify pinned candidate configuration and rainfall scoring contract' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify scoring using existing hashed numerical lock
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4723751058537a317959df1baf61e005d5a9cfa9
+          python -m venv "$RUNNER_TEMP/titan-numeric"
+          "$RUNNER_TEMP/titan-numeric/bin/python" -m pip install --require-hashes --only-binary=:all: -r audit/local_weather_signatures/requirements-numerical-hashed-linux-cp312.txt
+          "$RUNNER_TEMP/titan-numeric/bin/python" -m pip check
+          PYTHONPATH=. "$RUNNER_TEMP/titan-numeric/bin/python" scripts/research_rainfall_verification_fixture.py
+  existing-contract-review:
+    if: github.event.head_commit.message == 'Verify pinned candidate configuration and rainfall scoring contract' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Reconcile existing candidate contracts and planned denominators
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = 4723751058537a317959df1baf61e005d5a9cfa9
+          PYTHONPATH=. python - <<'PY'
+          import json
+          from pathlib import Path
+          from scripts.research_hour30_offline_validation import CORE
+          from scripts.research_astra_clock_v2 import expected
+          from datetime import datetime,timedelta,timezone
+          p=Path("audit/local_weather_signatures")
+          a=json.loads((p/"OFFLINE_CANDIDATE_CONFIG_PIN_20261215.json").read_text())
+          b=json.loads((p/"NWP_PROSPECTIVE_PROTOCOL_DRAFT.json").read_text())
+          assert tuple(b["schedule"]["core"])==CORE and len(CORE)==7
+          assert a["schedule"]["witness_deadline_minutes"]==b["schedule"]["issue_deadline_delay_minutes"]
+          assert a["tracks"]["temperature"]["leads"]==b["schedule"]["lead_hours"]
+          assert a["tracks"]["rainfall"]["ends"]==[18,24,30,36,42,48]
+          assert a["tracks"]["local"]["feature_end_lag_minutes"]==3 and a["tracks"]["local"]["cutoff_lag_minutes"]==2
+          s=datetime(2030,1,1,tzinfo=timezone.utc)
+          local=len(expected(s,s+timedelta(days=14),["direct_hourly_60"]))
+          assert local==336
+          print("14-day planned slots: temperature",28*85,"rainfall",28*6,"local",local)
+          print("Existing temperature and local contracts reused; no source or receipt validation performed.")
+          PY
