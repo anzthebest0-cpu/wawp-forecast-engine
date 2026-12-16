@@ -1,0 +1,65 @@
+name: WAWP Diurnal Portfolio Research
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wawp-diurnal-portfolio-research
+  cancel-in-progress: false
+
+jobs:
+  research:
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.head.ref == 'codex/diurnal-calibration-portfolio'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install minimal dependencies and test chronology
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y rclone zstd
+          python -m pip install -r requirements.txt -c requirements-preview-constraints.txt
+          PYTHONPATH=. python scripts/research_diurnal_portfolio.py --self-test
+      - name: Restore fixed archived checkpoint and run read-only replay
+        env:
+          WAWP_RCLONE_CONFIG: ${{ secrets.WAWP_ARCHIVE_RCLONE_CONFIG }}
+          WAWP_ARCHIVE_FOLDER_ID: ${{ vars.WAWP_ARCHIVE_FOLDER_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$WAWP_RCLONE_CONFIG" && test -n "$WAWP_ARCHIVE_FOLDER_ID"
+          umask 077
+          work="$RUNNER_TEMP/multiyear-research"
+          mkdir -p "$work"
+          export RCLONE_CONFIG="$work/rclone.conf"
+          export RCLONE_CONFIG_WAWP_ROOT_FOLDER_ID="$WAWP_ARCHIVE_FOLDER_ID"
+          trap 'rm -f "$RCLONE_CONFIG" "$work/research.db"' EXIT
+          printf '%s\n' "$WAWP_RCLONE_CONFIG" > "$RCLONE_CONFIG"
+          unset WAWP_RCLONE_CONFIG
+          name="wawp_forecasts-45279365274-1.db.zst"
+          rclone copyto "wawp:checkpoints/$name" "$work/$name" --transfers 1
+          rclone copyto "wawp:checkpoints/$name.json" "$work/$name.json" --transfers 1
+          PYTHONPATH=. python -m src.storage_snapshot restore "$work/$name" "$work/research.db"
+          rclone copy "wawp:historical-single-runs" "$work/historical" --include "single-runs-*.zip" --transfers 8
+          rclone copy "wawp:awos-inbox" "$work/obs" --include "000HLY.*.dat" --transfers 4
+          PYTHONPATH=. python scripts/research_diurnal_portfolio.py --db "$work/research.db" --archive "$work/historical" --obs "$work/obs" --out artifacts/diurnal-portfolio/summary.json
+      - name: Upload aggregate scores only
+        uses: actions/upload-artifact@v4
+        with:
+          name: diurnal-portfolio-aggregates
+          path: artifacts/diurnal-portfolio/summary.json
+          retention-days: 30
+          if-no-files-found: error
